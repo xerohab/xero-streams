@@ -6,6 +6,8 @@ import React, { useRef, useState, useEffect, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery } from "@tanstack/react-query";
 import useHls from "@/hooks/useHls";
+import { resolvePlaybackMediaUrl } from "@/lib/playbackMediaUrl";
+import { encodeVideoUrl } from "@/lib/encodeVideoUrl";
 import { useNavigate, useLocation } from "react-router-dom";
 import { CalendarClock, Loader2, PictureInPicture2, SkipForward, Cast } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -74,7 +76,7 @@ export default function Watch() {
         if(!context.getCurrentSession())await context.requestSession();
         const session=context.getCurrentSession();
         if(!session)throw new Error('No receiver selected');
-        const source=new URL(playbackSource);
+        const source=new URL(resolvePlaybackMediaUrl(encodeVideoUrl(playbackSource)));
         if(source.protocol!=='https:')throw new Error('Unsupported cast source');
         const ext=source.pathname.toLowerCase();
         const mime=ext.endsWith('.m3u8')?'application/x-mpegURL':ext.endsWith('.webm')?'video/webm':'video/mp4';
@@ -277,7 +279,7 @@ export default function Watch() {
     setPlaybackIssue(null);
     const player = videoRef.current;
     if (!hlsSrc || !player) return;
-    const showIssue = () => setPlaybackIssue("The stream couldn't be loaded.");
+    const showIssue = () => setPlaybackIssue(resolvePlaybackMediaUrl(encodeVideoUrl(hlsSrc)) !== encodeVideoUrl(hlsSrc) ? "This MKV is being prepared for streaming or its MP4 companion is unavailable. Try again shortly." : "The stream couldn't be loaded.");
     const clearIssue = () => setPlaybackIssue(null);
     const startupTimer = window.setTimeout(() => {
       if (player.played.length || player.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA || player.error) return;

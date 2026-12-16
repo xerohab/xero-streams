@@ -1,10 +1,11 @@
 import { useEffect, useRef } from "react";
 import Hls from "hls.js";
 import { encodeVideoUrl } from "@/lib/encodeVideoUrl";
+import { resolvePlaybackMediaUrl } from "@/lib/playbackMediaUrl";
 
 /**
  * Attaches HLS.js to a video element for m3u8 streams.
- * Falls back to native for mp4, mkv, webm, and other formats.
+ * Uses MP4 companions for hosted MKV uploads; other formats use native playback.
  * Tuned for large files (up to 3GB+) with generous buffer settings.
  */
 export default function useHls(videoRef, src, playerKey, attempt) {
@@ -87,8 +88,8 @@ export default function useHls(videoRef, src, playerKey, attempt) {
       }
     } else {
       // Native: mp4, mkv, webm, mov, avi, etc.
-      const safeSrc = encodeVideoUrl(src);
-      console.log("[useHls] Native playback for:", safeSrc);
+      const safeSrc = resolvePlaybackMediaUrl(encodeVideoUrl(src));
+
       video.src = safeSrc;
       video.load();
       video.play().catch(() => {});

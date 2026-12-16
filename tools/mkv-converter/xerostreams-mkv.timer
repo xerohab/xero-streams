@@ -1,0 +1,8 @@
+[Unit]
+Description=Check for completed XeroStreams MKV uploads
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=1min
+Unit=xerostreams-mkv.service
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,22 @@
+[Unit]
+Description=Prepare completed XeroStreams MKV uploads for playback
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/sbin/xerostreams-mkv-convert.py
+StateDirectory=xerostreams-mkv
+TimeoutStartSec=12h
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+CPUQuota=150%
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/vids2/public_html/movies /home/vids2/public_html/tvshows
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+NoNewPrivileges=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_UNIX
