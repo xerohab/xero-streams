@@ -15,10 +15,13 @@ import FranchiseSearchSelect from "@/components/admin/FranchiseSearchSelect";
 import GenreSelect from "@/components/admin/GenreSelect";
 import { fetchMediaAutoFill, mediaInfoUpdates } from "@/lib/mediaAutoFill";
 import { detectVideoQuality } from "@/lib/qualityDetection";
+import { VIDEO_FILE_ACCEPT, MKV_UPLOAD_NOTE, uploadVideoFile } from "@/lib/videoUpload";
 import { announceNewRelease } from "@/lib/discordAnnouncements";
 
 export default function VideoUploadForm({ seriesList, franchises = [], onSuccess }) {
   const [uploading, setUploading] = useState(false);
+  const [uploadStatus, setUploadStatus] = useState("");
+  const [uploadedName, setUploadedName] = useState("");
   const [uploadingThumb, setUploadingThumb] = useState(false);
   const [form, setForm] = useState({
     title: "",
@@ -55,12 +58,20 @@ export default function VideoUploadForm({ seriesList, franchises = [], onSuccess
 
   const handleFileUpload = async (e) => {
     const file = e.target.files[0];
-    if (!file) return;
+    if (!file || uploading) return;
+    e.target.value = "";
     setUploading(true);
-    const { file_url } = await base44.integrations.Core.UploadFile({ file });
-    setForm((prev) => ({ ...prev, video_url: file_url }));
-    setUploading(false);
-    toast.success("Video uploaded successfully");
+    try {
+      const url = await uploadVideoFile(file, payload => base44.integrations.Core.UploadFile(payload), setUploadStatus);
+      setForm(prev => ({ ...prev, video_url: url }));
+      setUploadedName(file.name);
+      toast.success("Video ready to stream");
+    } catch (error) {
+      toast.error(error.message || "Video upload failed. Please retry.");
+    } finally {
+      setUploading(false);
+      setUploadStatus("");
+    }
   };
 
   const handleThumbnailUpload = async (e) => {
@@ -74,6 +85,7 @@ export default function VideoUploadForm({ seriesList, franchises = [], onSuccess
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (uploading) return;
     const seriesId = form.series_id?.trim() || undefined;
     if (form.content_type === "episode" && !seriesId) {
       toast.error("Select a series for this episode first.");
@@ -165,6 +177,7 @@ export default function VideoUploadForm({ seriesList, franchises = [], onSuccess
       genres: [],
       season_number: "",
     });
+    setUploadedName("");
     onSuccess?.();
   };
 
@@ -376,7 +389,7 @@ export default function VideoUploadForm({ seriesList, franchises = [], onSuccess
             <TabsTrigger value="upload" className="flex-1 gap-2">
               <Upload className="w-4 h-4" /> Upload
             </TabsTrigger>
-            <TabsTrigger value="link" className="flex-1 gap-2">
+            <TabsTrigger value="link" disabled={uploading} className="flex-1 gap-2">
               <LinkIcon className="w-4 h-4" /> Link
             </TabsTrigger>
           </TabsList>
@@ -385,29 +398,26 @@ export default function VideoUploadForm({ seriesList, franchises = [], onSuccess
               {uploading ? (
                 <div className="flex items-center justify-center gap-2 text-muted-foreground">
                   <Loader2 className="w-5 h-5 animate-spin" />
-                  Uploading video...
+                  {uploadStatus || "Preparing video…"}
                 </div>
-              ) : form.video_url && !form.video_url.startsWith("http") ? (
-                <p className="text-sm text-green-400">Video uploaded ✓</p>
               ) : (
-                <>
+                <label className="relative block cursor-pointer">
                   <Upload className="w-8 h-8 mx-auto text-muted-foreground mb-2" />
-                  <p className="text-sm text-muted-foreground mb-2">Click to upload video file</p>
-                  <input
-                    type="file"
-                    accept="video/*"
-                    onChange={handleFileUpload}
-                    className="absolute inset-0 opacity-0 cursor-pointer"
-                    style={{ position: "relative" }}
-                  />
-                </>
+                  <span className={uploadedName ? "text-sm text-green-400" : "text-sm text-muted-foreground"}>
+                    {uploadedName ? `${uploadedName} — ready. Click to replace` : "Click to upload video (MP4, MKV, and more)"}
+                  </span>
+                  <input aria-label="Upload video" type="file" accept={VIDEO_FILE_ACCEPT}
+                    onChange={handleFileUpload} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+                </label>
               )}
+              <p className="text-xs text-muted-foreground mt-2">{MKV_UPLOAD_NOTE}</p>
             </div>
           </TabsContent>
           <TabsContent value="link" className="mt-3">
             <Input
               value={form.video_url}
-              onChange={(e) => update("video_url", e.target.value)}
+              onChange={(e) => { setUploadedName(""); update("video_url", e.target.value); }}
+              disabled={uploading}
               placeholder="https://... or YouTube/Vimeo embed URL"
               className="bg-secondary border-border"
             />

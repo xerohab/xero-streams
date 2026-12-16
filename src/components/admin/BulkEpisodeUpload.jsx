@@ -12,6 +12,7 @@ import { Plus, Trash2, Upload, Link as LinkIcon, Loader2, CheckCircle, Sparkles 
 import toast from "react-hot-toast";
 import { detectVideoQuality } from "@/lib/qualityDetection";
 import { announceNewRelease, resolveCreatedRelease } from "@/lib/discordAnnouncements";
+import { VIDEO_FILE_ACCEPT, MKV_UPLOAD_NOTE, uploadVideoFile } from "@/lib/videoUpload";
 import GenreSelect from "@/components/admin/GenreSelect";
 import { fetchMediaAutoFill, mediaInfoUpdates } from "@/lib/mediaAutoFill";
 
@@ -26,6 +27,7 @@ const emptyEpisode = () => ({
   quality_notes: "",
   genres: [],
   uploading: false,
+  uploadStatus: "",
   uploaded: false,
   coming_soon: false,
   release_date: "",
@@ -39,6 +41,7 @@ export default function BulkEpisodeUpload({ seriesList, isMovieMode = false, onS
   const [fetchingAiFor, setFetchingAiFor] = useState(null);
   const [fetchingAiAll, setFetchingAiAll] = useState(false);
   const [seriesGenres, setSeriesGenres] = useState([]);
+  const anyUploading = episodes.some(ep => ep.uploading);
 
   const updateEp = (index, field, value) => {
     setEpisodes((prev) => prev.map((ep, i) => i === index ? { ...ep, [field]: value } : ep));
@@ -119,10 +122,19 @@ export default function BulkEpisodeUpload({ seriesList, isMovieMode = false, onS
 
   const handleVideoFileUpload = async (index, e) => {
     const file = e.target.files[0];
-    if (!file) return;
+    if (!file || anyUploading || saving) return;
+    e.target.value = "";
     updateEp(index, "uploading", true);
-    const { file_url } = await base44.integrations.Core.UploadFile({ file });
-    setEpisodes((prev) => prev.map((ep, i) => i === index ? { ...ep, video_url: file_url, uploading: false, uploaded: true } : ep));
+    try {
+      const url = await uploadVideoFile(file, payload => base44.integrations.Core.UploadFile(payload),
+        status => updateEp(index, "uploadStatus", status));
+      setEpisodes(prev => prev.map((ep, i) => i === index ? { ...ep, video_url: url, uploaded: true } : ep));
+      toast.success("Video ready to stream");
+    } catch (error) {
+      toast.error(error.message || "Video upload failed. Please retry.");
+    } finally {
+      setEpisodes(prev => prev.map((ep, i) => i === index ? { ...ep, uploading: false, uploadStatus: "" } : ep));
+    }
   };
 
   const handleThumbUpload = async (index, e) => {
@@ -134,6 +146,7 @@ export default function BulkEpisodeUpload({ seriesList, isMovieMode = false, onS
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (anyUploading || saving) return;
     if (!isMovieMode && !selectedSeries) { toast.error("Please select a series"); return; }
     const valid = episodes.filter((ep) => ep.title && (ep.video_url || ep.coming_soon));
     if (valid.length === 0) { toast.error("Add at least one item with a title and video (or Coming Soon)"); return; }
@@ -222,7 +235,7 @@ export default function BulkEpisodeUpload({ seriesList, isMovieMode = false, onS
           <Label>Video Source Mode</Label>
           <Tabs value={sourceTab} onValueChange={setSourceTab} className="w-full">
             <TabsList className="bg-secondary">
-              <TabsTrigger value="link" className="gap-2"><LinkIcon className="w-4 h-4" /> Links</TabsTrigger>
+              <TabsTrigger value="link" disabled={anyUploading || saving} className="gap-2"><LinkIcon className="w-4 h-4" /> Links</TabsTrigger>
               <TabsTrigger value="upload" className="gap-2"><Upload className="w-4 h-4" /> Upload Files</TabsTrigger>
             </TabsList>
           </Tabs>
@@ -246,7 +259,7 @@ export default function BulkEpisodeUpload({ seriesList, isMovieMode = false, onS
             <div className="flex items-center justify-between">
               <span className="text-sm font-semibold text-foreground">Episode {index + 1}</span>
               {episodes.length > 1 && (
-                <Button type="button" variant="ghost" size="icon" className="text-destructive hover:text-destructive h-7 w-7" onClick={() => removeEpisode(index)}>
+                <Button type="button" variant="ghost" size="icon" className="text-destructive hover:text-destructive h-7 w-7" disabled={anyUploading || saving} onClick={() => removeEpisode(index)}>
                   <Trash2 className="w-4 h-4" />
                 </Button>
               )}
@@ -291,15 +304,16 @@ export default function BulkEpisodeUpload({ seriesList, isMovieMode = false, onS
                 ) : (
                   <div className="relative border-2 border-dashed border-border rounded-md p-3 text-center hover:border-primary/50 transition-colors">
                     {ep.uploading ? (
-                      <span className="text-xs text-muted-foreground flex items-center justify-center gap-1"><Loader2 className="w-3 h-3 animate-spin" /> Uploading...</span>
+                      <span className="text-xs text-muted-foreground flex items-center justify-center gap-1"><Loader2 className="w-3 h-3 animate-spin" /> {ep.uploadStatus || "Preparing video…"}</span>
                     ) : ep.uploaded || ep.video_url ? (
                       <span className="text-xs text-green-400 flex items-center justify-center gap-1"><CheckCircle className="w-3 h-3" /> Uploaded</span>
                     ) : (
-                      <span className="text-xs text-muted-foreground">Click to upload video</span>
+                      <span className="text-xs text-muted-foreground">Click to upload MP4 or MKV</span>
                     )}
-                    <input type="file" accept="video/*" onChange={(e) => handleVideoFileUpload(index, e)} className="absolute inset-0 opacity-0 cursor-pointer" />
+                    <input type="file" aria-label="Upload video" accept={VIDEO_FILE_ACCEPT} disabled={anyUploading || saving} onChange={(e) => handleVideoFileUpload(index, e)} className="absolute inset-0 opacity-0 cursor-pointer" />
                   </div>
                 )}
+                {sourceTab === "upload" && <p className="text-xs text-muted-foreground">{MKV_UPLOAD_NOTE}</p>}
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">Thumbnail</Label>
@@ -358,11 +372,11 @@ export default function BulkEpisodeUpload({ seriesList, isMovieMode = false, onS
         ))}
       </div>
 
-      <Button type="button" variant="outline" onClick={addEpisode} className="w-full border-dashed border-border gap-2">
+      <Button type="button" variant="outline" onClick={addEpisode} disabled={anyUploading || saving} className="w-full border-dashed border-border gap-2">
         <Plus className="w-4 h-4" /> Add Another Episode
       </Button>
 
-      <Button type="submit" className="w-full bg-primary hover:bg-primary/90 font-bold" disabled={saving}>
+      <Button type="submit" className="w-full bg-primary hover:bg-primary/90 font-bold" disabled={saving || anyUploading}>
         {saving ? <><Loader2 className="w-4 h-4 animate-spin mr-2" /> Saving...</> : `Save ${episodes.length} Episode${episodes.length > 1 ? "s" : ""}`}
       </Button>
     </form>
