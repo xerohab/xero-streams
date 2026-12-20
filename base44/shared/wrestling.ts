@@ -13,7 +13,11 @@ export function wrestlingSection(title:string){
 }
 async function group(db:any,title:string,parent_id:string|null,art=''){
  const arr=await db.Franchise.filter({title},'id',20),hits=arr.filter((f:any)=>(f.parent_id||null)===parent_id&&!f.is_adult);
- if(hits.length!==0)return hits[0];
+ if(hits.length!==0){
+  const existing=hits[0];
+  if(art&&!existing.cover_image){await db.Franchise.update(existing.id,{cover_image:art});return {...existing,cover_image:art};}
+  return existing;
+ }
  return db.Franchise.create({title,...(parent_id?{parent_id}:{}),genres:['Wrestling','Sports'],...(art?{cover_image:art}:{})});
 }
 export const wweGroup=(db:any,c:any,meta:any)=>wrestlingGroup(db,c,meta);
@@ -59,22 +63,23 @@ export async function wrestlingGroup(db:any,c:any,meta:any){
  const detected=wrestlingPromotion({...c,...meta,title:c.title||meta.title});
  const promotion=detected==='Documentaries'||c.wrestling_promotion==='Documentaries'?'Documentaries':c.wrestling_promotion||detected;
  if(!promotion||!WRESTLING_SECTIONS.includes(promotion))return null;
- const root=await group(db,'Wrestling',null);
- let section=await group(db,promotion,root.id);
+ const art=meta.cover_image||meta.thumbnail_url||'';
+ const root=await group(db,'Wrestling',null,art);
+ let section=await group(db,promotion,root.id,art||root.cover_image||'');
  if(promotion==='Others'){
   const t=normalizeTitle(meta.title);
   const sub=[['WCW',/^wcw\b/],['ECW',/^ecw\b/],['Ring of Honor',/^(?:roh|ring of honor)\b/],['CMLL',/^cmll\b/],['GCW',/^(?:gcw|game changer wrestling)\b/],['MLW',/^(?:mlw|major league wrestling)\b/],['STARDOM',/^(?:stardom|world wonder ring stardom)\b/],['Pro Wrestling NOAH',/^(?:noah|pro wrestling noah)\b/],['DDT',/^ddt\b/],['Lucha Libre AAA',/^(?:aaa|lucha libre aaa)\b/],['Tokyo Joshi Pro-Wrestling',/^(?:tjpw|tokyo joshi pro wrestling)\b/]].find(([,re]:any)=>re.test(t));
-  if(sub)section=await group(db,String(sub[0]),section.id);
+  if(sub)section=await group(db,String(sub[0]),section.id,art||section.cover_image||root.cover_image||'');
  }
- const art=meta.cover_image||meta.thumbnail_url||'';
+ const fallbackArt=art||section.cover_image||root.cover_image||'';
  if(promotion==='Documentaries'){
-  return c.kind==='tv'?group(db,meta.title,section.id,art):section;
+  return c.kind==='tv'?group(db,meta.title,section.id,fallbackArt):section;
  }
  if(c.kind==='tv'){
   const name=c.external_id===4656?'WWE Monday Night Raw':meta.title;
-  return group(db,name,section.id,art);
+  return group(db,name,section.id,fallbackArt);
  }
- const ppv=await group(db,promotion==='WWE'?'WWE PPVs & Premium Live Events':section.title+' Events & PPVs',section.id);
+ const ppv=await group(db,promotion==='WWE'?'WWE PPVs & Premium Live Events':section.title+' Events & PPVs',section.id,fallbackArt);
  const name=promotion==='WWE'?wrestlingSection(meta.title)[1]:specificEvents[promotion]?.find(([,re])=>re.test(normalizeTitle(meta.title)))?.[0]||'Other '+section.title+' Events';
- return group(db,name,ppv.id,art);
+ return group(db,name,ppv.id,fallbackArt||ppv.cover_image||'');
 }

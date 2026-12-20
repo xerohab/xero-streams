@@ -22,3 +22,14 @@ test('date-only release metadata now waits 24 hours',async()=>{
  assert.equal(releaseDelayElapsed('2026-12-20',new Date('2026-12-20T23:59:59Z')),false);
  assert.equal(releaseDelayElapsed('2026-12-20',new Date('2026-12-21T00:00:00Z')),true);
 });
+test('wrestling collections keep existing artwork and inherit artwork for blank or new children',async()=>{
+ const {wrestlingGroup}=await import('../base44/shared/wrestling.ts');
+ const rows=[{id:'root',title:'Wrestling',cover_image:'root.jpg'},{id:'a',title:'AEW',parent_id:'root',cover_image:'aew.jpg'},{id:'p',title:'AEW Events & PPVs',parent_id:'a',cover_image:''}];
+ const db={Franchise:{filter:async({title})=>rows.filter(r=>r.title===title),update:async(id,data)=>Object.assign(rows.find(r=>r.id===id),data),create:async(data)=>{const item={...data,id:'new'+rows.length};rows.push(item);return item;}}};
+ const movie=await wrestlingGroup(db,{title:'AEW All In',kind:'movie'},{title:'AEW All In'});
+ assert.equal(movie.cover_image,'aew.jpg');
+ assert.equal(rows.find(r=>r.id==='p').cover_image,'aew.jpg');
+ await wrestlingGroup(db,{title:'AEW Dynamite',kind:'tv'},{title:'AEW Dynamite',cover_image:'dynamite.jpg'});
+ assert.equal(rows.find(r=>r.id==='a').cover_image,'aew.jpg');
+ assert.equal(rows.find(r=>r.title==='AEW Dynamite').cover_image,'dynamite.jpg');
+});
