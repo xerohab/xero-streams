@@ -1,4 +1,4 @@
-import {wrestlingFranchiseIds} from '@/lib/wrestlingCatalogue';
+import {wrestlingFranchiseIds,wrestlingAirDates,wrestlingCollectionComparator} from '@/lib/wrestlingCatalogue';
 import { getWatched } from "@/hooks/useContinueWatching";
 import {useProfileFavourites} from "@/lib/useProfileFavourites";
 import React, { useState, useEffect } from "react";
@@ -67,17 +67,23 @@ export default function FranchiseDetail() {
     queryFn: () => loadMediaRecords(base44.entities.Franchise, "-created_date", 1000),
   });
 
+  const wrestlingIds = React.useMemo(() => wrestlingFranchiseIds(allFranchises), [allFranchises]);
+  const wrestling = wrestlingIds.has(franchiseId) && franchise?.title !== 'Wrestling';
+  const airDates = React.useMemo(() => wrestling ? wrestlingAirDates(allFranchises,allSeries,allVideos) : new Map(), [wrestling,allFranchises,allSeries,allVideos]);
+  const defaultSort = (a,b) => (a.sort_order || 0) - (b.sort_order || 0) || a.title.localeCompare(b.title);
+  const recentSort = (a,b) => (airDates.get(b.id)||0)-(airDates.get(a.id)||0)||a.title.localeCompare(b.title);
+
   const subFranchises = allFranchises
     .filter((f) => f.parent_id === franchiseId)
-    .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0) || a.title.localeCompare(b.title));
+    .sort(wrestling ? wrestlingCollectionComparator(airDates,franchise?.title) : defaultSort);
 
   const franchiseSeries = allSeries
     .filter((s) => s.franchise_id === franchiseId)
-    .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0) || a.title.localeCompare(b.title));
+    .sort(wrestling ? recentSort : defaultSort);
 
   const franchiseMovies = allVideos
     .filter((v) => v.franchise_id === franchiseId && !v.series_id)
-    .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+    .sort(wrestling ? recentSort : (a,b) => (a.sort_order || 0) - (b.sort_order || 0));
 
   if (loadingFranchise || loadingSeries || loadingVideos || loadingFranchises) {
     return (
