@@ -8,9 +8,14 @@ export default async function(req:Request){
  if(!u?.id||u.is_banned||u.role!=='admin')return json({error:'Forbidden'},403);
  const key=Deno.env.get('TMDB_API_KEY');
  if(b.action==='list'){
-  const status=['pending','approved','skipped','added','existing'].includes(b.status)?b.status:'pending';
+  const status=['all','pending','approved','skipped','added','existing'].includes(b.status)?b.status:'pending';
   const page=Number.isSafeInteger(b.page)&&b.page>=0&&b.page<10000?b.page:0;
-  const rows=await db.DiscoveryCandidate.filter({status,...(b.anime===true?{anime:true}:{})},'-first_seen',100,page*100);
+  const filter:any=status==='all'?{}:{status};
+  if(b.type==='anime'||b.anime===true)filter.anime=true;
+  else if(['movie','tv'].includes(b.type)){filter.kind=b.type;filter.anime={$ne:true};}
+  const term=typeof b.query==='string'?b.query.trim().slice(0,120):'';
+  if(term)filter.title={$regex:term.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),$options:'i'};
+  const rows=await db.DiscoveryCandidate.filter(filter,'-first_seen',100,page*100);
   return json({config:await getDiscoveryControl(db),configured:!!key,rows,next:rows.length===100?page+1:null});
  }
  if(b.action==='configure'){
