@@ -560,6 +560,7 @@ export default function Watch() {
   const purchaseRequired = Boolean(video.is_for_sale && !isPurchased && user?.role !== 'admin');
   const isComingSoon = video.coming_soon || (!localSource && !frameEmbed && !purchaseRequired);
   const playerUnavailable = isComingSoon || purchaseRequired || !serverAvailable;
+  const localServerMissing=playerServer===1&&!serverAvailable&&!video.coming_soon&&!purchaseRequired;
   const embedUrl = !playerUnavailable&&!usingFrame ? getEmbedUrl(playbackSource) : null;
   const isEmbedded=Boolean(embedUrl||usingFrame);
 
@@ -578,12 +579,12 @@ export default function Watch() {
                 >
                   <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
                   <div className="relative z-10 flex flex-col items-center gap-3 text-center px-6">
-                    <CalendarClock className="w-14 h-14 text-amber-400" />
-                    <h2 className="text-white text-2xl md:text-3xl font-black">{purchaseRequired && !video.coming_soon ? 'Purchase required' : video.coming_soon ? 'Coming Soon' : 'Playback unavailable'}</h2>
+                    {!localServerMissing&&<CalendarClock className="w-14 h-14 text-amber-400" />}
+                    <h2 className="text-white text-2xl md:text-3xl font-black">{localServerMissing ? 'Please select another server' : purchaseRequired && !video.coming_soon ? 'Purchase required' : video.coming_soon ? 'Coming Soon' : 'Playback unavailable'}</h2>
                     {video.coming_soon&&<p className="text-amber-400 text-base font-semibold">{expectedPublishLabel(video)}</p>}
-                    <p className="text-white/60 text-sm max-w-xs">
+                    {!localServerMissing&&<p className="text-white/60 text-sm max-w-xs">
                       {video.coming_soon ? RELEASE_DISCLAIMER : !serverAvailable ? (playerServer===1 ? "Please select another server" : "This server is unavailable for this title. Please select another server.") : "No working playback source is currently available for this title."}
-                    </p>
+                    </p>}
                   </div>
                 </div>
               ) : usingFrame ? (
