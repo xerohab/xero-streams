@@ -9,6 +9,16 @@ export async function approvalQueue(db:any){
  const rows=rowsOf(await db.DiscoveryCandidate.filter({status:'approved'},'id',500));
  if(!Array.isArray(rows))throw Error('Queue unavailable');
  const jobs=rows.filter(eligible).sort((a,b)=>a.kind===b.kind?String(a.import_updated||'').localeCompare(String(b.import_updated||'')):a.kind==='movie'?-1:1);
+ // When initial imports finish, revisit the last completed season daily for new episodes.
+ if(!jobs.length){
+  const done=rowsOf(await db.DiscoveryCandidate.filter({status:'added',kind:'tv',auto_import_authorized:true},'import_updated',100))||[];
+  const row=done.find(r=>r.catalog_id&&r.source==='tmdb'&&validId(r.external_id)&&Number.isFinite(Date.parse(r.import_updated||''))&&Date.now()-Date.parse(r.import_updated)>=86400000);
+  if(row){
+   const season=Math.max(1,(row.import_season||1)-1);
+   await db.DiscoveryCandidate.update(row.id,{status:'approved',import_season:season,import_episode:0,import_updated:now(),import_error:''});
+   jobs.push({...row,status:'approved',import_season:season,import_episode:0});
+  }
+ }
  // One bounded import per worker tick; avoid bursting the backend during large catalog scans.
  return {jobs:jobs.slice(0,1).map(r=>({id:r.id,kind:r.kind,tmdb_id:r.external_id,season:r.import_season||1,episode:r.import_episode||0}))};
 }
@@ -21,13 +31,15 @@ async function mappings(db:any,videos:any[],tmdbId:number,actor:string){
   const mapping=validateMapping(v,tmdbId);if(!mapping)throw Error('Invalid mapping');
   const matches=rows.filter(r=>r.video_id===v.id);
   if(matches.length>1)throw Error('Conflicting mapping');
+  if(matches.length===1&&matches[0].enabled===false)continue;
   if(matches.length===0)creates.push({video_id:v.id,provider:'framextv',...mapping,enabled:true,authorized:true,updated_by:actor,updated_at:now()});
  }
  if(creates.length){await db.LicensedEmbedSource.bulkCreate(creates);rows=await list();}
  for(const v of videos){const mapping=validateMapping(v,tmdbId),matches=rows.filter(r=>r.video_id===v.id),r=matches[0];
+  if(matches.length===1&&r.enabled===false)continue;
   if(matches.length!==1||!mapping||r.provider!=='framextv'||r.authorized!==true||r.enabled!==true||r.tmdb_id!==tmdbId||r.season!==mapping.season||r.episode!==mapping.episode)throw Error('Mapping not verified');
  }
- for(let i=0;i<videos.length;i+=5)await Promise.all(videos.slice(i,i+5).filter(v=>!v.has_external_playback).map(v=>db.Video.update(v.id,{has_external_playback:true,coming_soon:!aired(v.release_date),content_updated_at:now()})));
+ for(let i=0;i<videos.length;i+=5)await Promise.all(videos.slice(i,i+5).filter(v=>!v.has_external_playback&&rows.some(r=>r.video_id===v.id&&r.enabled===true&&r.authorized===true)).map(v=>db.Video.update(v.id,{has_external_playback:true,coming_soon:!aired(v.release_date),content_updated_at:now()})));
 }
 export async function markImportFailure(db:any,id:any){
  if(typeof id!=='string'||id.length>256)return {status:'invalid'};
@@ -77,11 +89,11 @@ export async function ingestApproved(db:any,b:any){
  const own=[];
  for(const ep of batch){const matches=verified.filter(v=>Number(v.episode_number)===ep.episode_number);
   if(matches.length!==1)throw Error('Missing or conflicting episode');
-  if(matches[0].discovery_import_id===row.id)own.push(matches[0]);
+  if(matches[0].discovery_import_id===row.id&&!matches[0].has_external_playback)own.push(matches[0]);
  }
  await mappings(db,own,row.external_id,actor);
  const more=remaining.length>batch.length,next=more?season:season+1,done=!more&&!seasons.some(n=>n>=next);
- await save({import_season:next,import_episode:more?batch[batch.length-1].episode_number:0,imported_episodes:(row.imported_episodes||0)+own.length,...(done?{status:'added'}:{})});
+ await save({import_season:next,import_episode:more?batch[batch.length-1].episode_number:0,imported_episodes:(row.imported_episodes||0)+creates.length,...(done?{status:'added'}:{})});
  return {status:done?'added':'progress',created:creates.length,season};
  }catch{return markImportFailure(db,row.id);}
 }

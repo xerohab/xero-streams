@@ -1,5 +1,5 @@
 import {createClientFromRequest} from 'npm:@base44/sdk@0.8.52';
-import {discoveryScan,getDiscoveryControl,getCatalogRows,isExisting} from '../../shared/catalogDiscoveryScan.ts';
+import {animeDiscoveryScan,discoveryScan,getDiscoveryControl,getCatalogRows,isExisting} from '../../shared/catalogDiscoveryScan.ts';
 const json=(body:any,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'no-store'}});
 export default async function(req:Request){
  try{
@@ -21,6 +21,7 @@ export default async function(req:Request){
   return json({ok:true});
  }
  if(b.action==='scan')return json(await discoveryScan(db,key,true));
+ if(b.action==='scanAnime')return json(await animeDiscoveryScan(db,key));
  if(b.action==='review'||b.action==='add'){
   if(!Array.isArray(b.ids)||!b.ids.length||b.ids.length>20||b.ids.some((id:any)=>typeof id!=='string'||!id||id.length>256))return json({error:'Select 1–20 candidates'},400);
   if(b.action==='review'&&b.status==='approved'&&(b.authorized!==true||!(await getDiscoveryControl(db))?.authorized))return json({error:'Confirm distribution rights for the selected titles before approval.'},400);

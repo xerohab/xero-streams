@@ -24,8 +24,9 @@ export async function getCatalogRows(db:any){
  const [video,series]=await Promise.all([read(db.Video),read(db.Series)]);
  return {movie:video.filter(v=>!v.series_id&&v.content_type!=='episode'&&v.content_type!=='book'),tv:series};
 }
-async function tmdbList(path:string,key:string,page:number){
+async function tmdbList(path:string,key:string,page:number,params:Record<string,string>={}){
  const url=new URL('https://api.themoviedb.org/3/'+path);url.searchParams.set('api_key',key);url.searchParams.set('language','en-GB');url.searchParams.set('page',String(page));
+ for(const [k,v] of Object.entries(params))url.searchParams.set(k,v);
  let r;try{r=await fetch(url,{headers:{accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(12000)});}catch(e){throw Error('Metadata provider connection failed');}
  if(!r.ok)throw Error('Metadata provider returned HTTP '+r.status);
  const data=await r.json();if(!Array.isArray(data.results))throw Error('Invalid metadata response');return data.results.slice(0,20);
@@ -90,4 +91,19 @@ export async function ingestWorkerDiscovery(db:any,lists:any,page:any,now=new Da
  try{const catalog=await getCatalogRows(db);phase='candidate records';const {added,existing}=await ingestLists(db,catalog,lists,stamp);
  await db.DiscoveryControl.update(config.id,{last_success:stamp,last_error:'',next_page:page===10?1:page+1,added_count:added,existing_count:existing});return {status:'ok',added,existing};}
  catch(e){const safe=['Incomplete library scan','Library scan limit reached','Incomplete candidate scan','Candidate scan limit reached'];const msg=e instanceof Error&&safe.includes(e.message)?e.message:'Worker scan failed during '+phase+'.';await db.DiscoveryControl.update(config.id,{last_error:msg});return {status:'error',error:msg};}
+}
+
+
+// Metadata-only discovery. Playback rights/availability are not asserted by this scan.
+export async function animeDiscoveryScan(db:any,key:string|undefined){
+ const cfg=await getDiscoveryControl(db);
+ if(!cfg?.authorized||!key)return {status:'disabled'};
+ const params={with_genres:'16',with_original_language:'ja',include_adult:'false',sort_by:'popularity.desc'};
+ const lists:any[]=[];
+ for(let page=1;page<=4;page++){
+  const pair=await Promise.all([tmdbList('discover/movie',key,page,params),tmdbList('discover/tv',key,page,params)]);
+  lists.push(...pair.map(list=>list.filter(item=>item.original_language==='ja'&&Array.isArray(item.genre_ids)&&item.genre_ids.includes(16))));
+ }
+ const catalog=await getCatalogRows(db);
+ return {status:'ok',scanned:lists.reduce((n,list)=>n+list.length,0),...await ingestLists(db,catalog,lists,new Date().toISOString())};
 }
