@@ -24,6 +24,8 @@ import Navbar from "@/components/browse/Navbar";
 import { format } from "date-fns";
 import {expectedPublishLabel,RELEASE_DISCLAIMER} from '@/lib/upcomingRelease';
 import FrameXTVPlayer from "@/components/browse/FrameXTVPlayer";
+import VidyPlayer from "@/components/browse/VidyPlayer";
+import {vidyUrl} from "@/lib/vidy";
 import EpisodeDiscussion from "@/components/browse/EpisodeDiscussion";
 import SubtitleSettings from "@/components/browse/SubtitleSettings";
 import ReviewSection from "@/components/browse/ReviewSection";
@@ -265,6 +267,14 @@ export default function Watch() {
   const playbackSubtitles = useProtectedSource ? approvedSource?.subtitles : [];
   const frameEmbed = !kids && useProtectedSource && !playbackSource && !video?.has_playback ? approvedSource?.embed : null;
   const usingFrame=Boolean(frameEmbed&&!playbackSource);
+  const hasVidy=usingFrame&&Boolean(vidyUrl(frameEmbed));
+  const playerKey=JSON.stringify([videoId,playbackProfileId,user?.id,frameEmbed?.tmdb_id,frameEmbed?.season,frameEmbed?.episode]);
+  const [playerChoice,setPlayerChoice]=useState(null);
+  const currentChoice=playerChoice?.key===playerKey?playerChoice:null;
+  const playerLocation=hasVidy&&currentChoice?.location===3?3:2;
+  useEffect(()=>{setPlayerChoice(null);},[playerKey]);
+  const selectLocation=location=>setPlayerChoice({key:playerKey,location,automatic:false});
+  const fallbackToVidy=()=>{if(hasVidy)setPlayerChoice(choice=>choice?.key===playerKey&&choice.location===3?choice:{key:playerKey,location:3,automatic:true});};
 
   // HLS hook — stop local playback when cast overlay is open
   const hlsSrc = (() => {
@@ -574,7 +584,7 @@ export default function Watch() {
                   </div>
                 </div>
               ) : usingFrame ? (
-                frameEmbed.provider==='youtube' && /^[A-Za-z0-9_-]{11}$/.test(frameEmbed.youtube_id||'') ? <iframe key={frameEmbed.youtube_id} src={'https://www.youtube-nocookie.com/embed/'+frameEmbed.youtube_id+'?rel=0'} title={video.title} className="w-full h-full" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen/> : <FrameXTVPlayer key={videoId+':'+playbackProfileId} mapping={frameEmbed} video={video} profileId={playbackProfileId} canReport={Boolean(user)}/>
+                frameEmbed.provider==='youtube' && /^[A-Za-z0-9_-]{11}$/.test(frameEmbed.youtube_id||'') ? <iframe key={frameEmbed.youtube_id} src={'https://www.youtube-nocookie.com/embed/'+frameEmbed.youtube_id+'?rel=0'} title={video.title} className="w-full h-full" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen/> : playerLocation===3 ? <VidyPlayer key={playerKey+":3"} mapping={frameEmbed} video={video} profileId={playbackProfileId}/> : <FrameXTVPlayer key={playerKey+":2"} mapping={frameEmbed} video={video} profileId={playbackProfileId} canReport={Boolean(user)} onFailure={hasVidy?fallbackToVidy:undefined}/>
               ) : embedUrl ? (
                 <iframe
                   src={embedUrl}
@@ -695,7 +705,14 @@ export default function Watch() {
 
         </div>
         <div className="xero-container">
-          {!playerUnavailable&&(playbackSource||usingFrame)&&<div className="flex items-center py-2"><span className="rounded border border-primary/40 bg-muted/40 px-3 py-1.5 text-xs font-semibold">{usingFrame?(frameEmbed.provider==="youtube"?"Location 2 · YouTube":"Location 2"):"Location 1 · XeroStreams"}</span></div>}
+          {!playerUnavailable&&(playbackSource||usingFrame)&&<div className="flex flex-wrap items-center gap-2 py-2">
+            {hasVidy ? <>
+              <div role="group" aria-label="Playback location" className="flex flex-wrap gap-2">
+                {[2,3].map(n=><button key={n} type="button" aria-pressed={playerLocation===n} onClick={()=>selectLocation(n)} className={"rounded border px-3 py-1.5 text-xs font-semibold transition-colors "+(playerLocation===n?"border-primary bg-primary/15 text-primary":"border-border bg-muted/40 hover:border-primary/60")}>{n===2?"Location 2 · frameXTV":"Location 3 · Vidy"}</button>)}
+              </div>
+              {playerLocation===3&&currentChoice?.automatic&&<span role="status" className="text-xs text-muted-foreground">Location 2 unavailable — switched to Location 3.</span>}
+            </> : <span className="rounded border border-primary/40 bg-muted/40 px-3 py-1.5 text-xs font-semibold">{usingFrame?(frameEmbed.provider==="youtube"?"Location 2 · YouTube":"Location 2"):"Location 1 · XeroStreams"}</span>}
+          </div>}
           {!usingFrame&&autoplayBlocked && !playerUnavailable && <button className="xero-action px-3 py-2" onClick={()=>videoRef.current?.play().then(()=>setAutoplayBlocked(false)).catch(()=>{})}>Play video</button>}
           {!usingFrame&&castNotice && !kids && <p role="status" className="py-2 text-sm text-muted-foreground">{castNotice}</p>}
           {user && !playerUnavailable && !isEmbedded && !video.is_adult && <WatchPartyControls key={videoId} videoId={videoId} videoRef={videoRef} />}
