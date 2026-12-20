@@ -1,5 +1,6 @@
 import CommunityModeration from "@/components/admin/CommunityModeration";
 import ScheduledPublishing from "@/components/admin/ScheduledPublishing";
+import CatalogDiscovery from "@/components/admin/CatalogDiscovery";
 import AuthorizedImporter from "@/components/admin/AuthorizedImporter";
 import ConversionDashboard from "@/components/admin/ConversionDashboard";
 import BulkCatalogLabels from "@/components/admin/BulkCatalogLabels";
@@ -110,7 +111,8 @@ const ADMIN_SECTIONS = [
         "label": "Mass Links"
       },
       {
-        "id": "authorized-importer", "label": "Media Importer" },
+        "id": "catalogue-discovery", "label": "Catalogue Discovery" },
+      { "id": "authorized-importer", "label": "Media Importer" },
       { "id": "conversion-status",
         "label": "Media Processing"
       },
@@ -364,6 +366,7 @@ export default function Admin() {
 
           <TabsContent value="community-moderation"><CommunityModeration /></TabsContent>
           <TabsContent value="scheduled-publishing"><ScheduledPublishing /></TabsContent>
+          <TabsContent value="catalogue-discovery"><CatalogDiscovery /></TabsContent>
           <TabsContent value="authorized-importer"><AuthorizedImporter seriesList={seriesList}/></TabsContent>
           <TabsContent value="conversion-status"><ConversionDashboard /></TabsContent>
           <TabsContent value="bulk-labels"><BulkCatalogLabels /></TabsContent>

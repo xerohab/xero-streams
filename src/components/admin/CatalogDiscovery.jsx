@@ -1,0 +1,30 @@
+import React,{useState} from "react";
+import {useQuery} from "@tanstack/react-query";
+import {base44} from "@/api/base44Client";
+import {Button} from "@/components/ui/button";
+const statuses=["pending","approved","skipped","added","existing"];
+async function call(action,data={}){
+ const r=await base44.functions.invoke("catalogDiscovery",{action,...data});if(!r.data||r.data.error&&r.data.status!=="error")throw Error(r.data?.error||"Discovery unavailable");return r.data;
+}
+export default function CatalogDiscovery(){
+ const [status,S]=useState("pending"),[page,P]=useState(0),[selected,T]=useState([]),[consent,C]=useState(false),[confirm,F]=useState(false),[busy,B]=useState(false),[notice,N]=useState("");
+ const q=useQuery({queryKey:["catalogue-discovery",status,page],queryFn:()=>call("list",{status,page}),retry:false,refetchInterval:60000});
+ const act=async(action,data)=>{B(true);N("");try{const r=await call(action,data);N(action==="scan"?(r.status==="ok"?`Found ${r.added} new candidates; ${r.existing} already in your library.`:r.error||r.status.replaceAll("_"," ")):action==="add"?`Created ${r.results.filter(x=>x.status==="added").length} metadata entries.`:"Saved");T([]);F(false);await q.refetch();}catch(e){N(e.message);}finally{B(false);}};
+ const config=q.data?.config;
+ const rows=q.data?.rows||[];
+ const choose=id=>T(prev=>prev.includes(id)?prev.filter(x=>x!==id):prev.length<20?[...prev,id]:prev);
+ return <section className="space-y-5"><div><h2 className="text-xl font-bold">Catalogue discovery</h2><p className="text-sm text-muted-foreground">Find missing titles using TMDB metadata. Review and approve candidates before creating catalogue records. This does not discover, download or attach streams.</p></div>
+ {notice&&<p role="status" className="rounded border p-3 break-words">{notice}</p>}
+ {q.isLoading?<p>Loading discovery…</p>:q.isError?<p role="alert">Discovery unavailable.</p>:<>
+ <div className="rounded-xl border bg-card p-4 space-y-3">
+ <p className="font-semibold">Daily scan: {config?.enabled?"Enabled":"Disabled"}</p><p className="text-sm">{q.data.configured?"TMDB credential configured":"TMDB_API_KEY is missing from Base44 secrets"}</p>
+ <p className="text-sm text-muted-foreground">Last successful scan: {config?.last_success?new Date(config.last_success).toLocaleString():"Never"} {config?.last_error?" · "+config.last_error:""}</p>
+ {!config?.enabled&&<label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={consent} onChange={e=>C(e.target.checked)}/>I confirm my TMDB API use is permitted for Xero Streams, including any applicable commercial licence.</label>}
+ <div className="flex flex-wrap gap-2"><Button disabled={busy||(!config?.enabled&&(!consent||!q.data.configured))} onClick={()=>act("configure",{enabled:!config?.enabled,authorized:consent})}>{config?.enabled?"Disable daily scan":"Enable daily scan"}</Button><Button variant="outline" disabled={busy||!config?.enabled||!q.data.configured} onClick={()=>act("scan",{})}>Scan now</Button></div></div>
+ <div className="flex flex-wrap items-center gap-2">{statuses.map(s=><Button key={s} size="sm" variant={status===s?"default":"outline"} onClick={()=>{S(s);P(0);T([]);F(false);}}>{s[0].toUpperCase()+s.slice(1)}</Button>)}</div>
+ {["pending","approved","skipped"].includes(status)&&<div className="rounded border p-3 space-y-2"><div className="flex flex-wrap items-center gap-2"><span className="text-sm">{selected.length} selected (max 20)</span><Button variant="outline" size="sm" onClick={()=>T(rows.slice(0,20).map(r=>r.id))}>Select first 20</Button><Button variant="outline" size="sm" onClick={()=>T([])}>Clear</Button>{status!=="approved"&&<Button size="sm" disabled={busy||!selected.length} onClick={()=>act("review",{ids:selected,status:"approved"})}>Approve selected</Button>}{status!=="skipped"&&<Button size="sm" variant="outline" disabled={busy||!selected.length} onClick={()=>act("review",{ids:selected,status:"skipped"})}>Skip selected</Button>}{status==="skipped"&&<Button size="sm" variant="outline" disabled={busy||!selected.length} onClick={()=>act("review",{ids:selected,status:"pending"})}>Return to pending</Button>}</div>
+ {status==="approved"&&<><label className="flex gap-2 items-start text-sm"><input type="checkbox" checked={confirm} onChange={e=>F(e.target.checked)}/>Create metadata-only catalogue entries. Movies appear as Coming Soon; TV series will be empty until authorised episodes are uploaded. Neither has a playable stream.</label><Button disabled={busy||!selected.length||!confirm} onClick={()=>act("add",{ids:selected,confirm:true})}>Add selected metadata</Button></>}</div>}
+ <div className="grid gap-3 sm:grid-cols-2">{rows.map(r=><article key={r.id} className="rounded-lg border border-border p-3 flex gap-3 bg-card">{["pending","approved","skipped"].includes(status)&&<input aria-label={"Select "+r.title} type="checkbox" className="mt-1 self-start" checked={selected.includes(r.id)} onChange={()=>choose(r.id)}/>}<div className="min-w-0"><h3 className="font-semibold break-words">{r.title}</h3><p className="text-sm text-muted-foreground">{r.kind==="movie"?"Movie":"TV series"}{r.year?" · "+r.year:""} · TMDB {r.external_id}</p><p className="text-sm line-clamp-3">{r.overview}</p></div></article>)}</div>{!rows.length&&<p className="text-muted-foreground">No {status} candidates.</p>}
+ <div className="flex items-center justify-between"><Button size="sm" variant="outline" disabled={page===0} onClick={()=>{P(x=>x-1);T([]);}}>Previous</Button><span>Page {page+1}</span><Button size="sm" variant="outline" disabled={q.data.next===null} onClick={()=>{P(x=>x+1);T([]);}}>Next</Button></div>
+ </>}<div className="border-t pt-4 flex gap-3 items-center text-xs text-muted-foreground"><img src="https://www.themoviedb.org/assets/2/v4/logos/v2/blue_square_2-d537fb228cf3ded904ef09b136fe3fec72548ebc1fea3fbbd1ad9e36364db38b.svg" alt="TMDB" className="w-10 h-10 object-contain"/><span>This product uses the TMDB API but is not endorsed or certified by TMDB.</span></div></section>;
+}

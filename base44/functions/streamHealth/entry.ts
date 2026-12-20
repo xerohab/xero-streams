@@ -1,3 +1,4 @@
+import {discoveryScan} from '../../shared/catalogDiscoveryScan.ts';
 import {publishDue} from '../../shared/scheduledPublishing.ts';
 import {createClientFromRequest} from 'npm:@base44/sdk@0.8.52';
 export default async function(req:Request){
@@ -13,6 +14,10 @@ try{
  const b=await req.json(),db=base.asServiceRole.entities;
  const offset=b.offset??0;
  if(!Number.isSafeInteger(offset)||offset<0||offset>500000)return Response.json({error:'Invalid offset'},{status:400});
+ if(b.action==='catalogDiscoveryScan'){
+  if(!worker)return Response.json({error:'Forbidden'},{status:403});
+  return Response.json(await discoveryScan(db,Deno.env.get('TMDB_API_KEY')));
+ }
  if(b.action==='conversionReport'){
   if(!worker)return Response.json({error:'Forbidden'},{status:403});
   const counts=['mkv_count','mp4_count','queued','free_bytes','total_bytes'];

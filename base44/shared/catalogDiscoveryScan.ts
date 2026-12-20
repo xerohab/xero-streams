@@ -1,0 +1,59 @@
+const source='tmdb';
+export const normalizeTitle=(x:unknown)=>String(x||'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+const yearOf=(v:unknown)=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)?Number(v.slice(0,4)):0;
+export function isExisting(candidate:any,rows:any[]){
+ const title=normalizeTitle(candidate.title);
+ return Boolean(title&&rows.some(r=>normalizeTitle(r.title)===title&&(!candidate.year||!r.release_year||Number(r.release_year)===candidate.year)));
+}
+export function normalizeCandidate(kind:string,item:any){
+ if(!item||item.adult!==false||!Number.isSafeInteger(item.id)||item.id<=0||!['movie','tv'].includes(kind))return null;
+ const title=String(kind==='movie'?item.title||'':item.name||'').trim().slice(0,200);
+ if(!title)return null;
+ return {source,external_id:item.id,kind,title,year:yearOf(kind==='movie'?item.release_date:item.first_air_date),overview:String(item.overview||'').slice(0,1000),poster_path:typeof item.poster_path==='string'&&/^\/[A-Za-z0-9_-]+\.(jpg|png|webp)$/.test(item.poster_path)?item.poster_path:''};
+}
+export async function getDiscoveryControl(db:any){
+ const rows=await db.DiscoveryControl.filter({key:'tmdb'},'id',2);
+ if(rows.length>1)throw Error('Conflicting discovery settings');
+ return rows[0]||null;
+}
+export async function getCatalogRows(db:any){
+ const read=async(entity:any)=>{
+  const rows=[];for(let i=0;i<40;i++){const page=await entity.list('id',500,i*500);if(!Array.isArray(page)||page.length>500)throw Error('Incomplete library scan');rows.push(...page);if(page.length<500)return rows;}
+  throw Error('Library scan limit reached');
+ };
+ const [video,series]=await Promise.all([read(db.Video),read(db.Series)]);
+ return {movie:video.filter(v=>!v.series_id&&v.content_type!=='episode'&&v.content_type!=='book'),tv:series};
+}
+async function tmdbList(path:string,key:string,page:number){
+ const url=new URL('https://api.themoviedb.org/3/'+path);url.searchParams.set('api_key',key);url.searchParams.set('language','en-GB');url.searchParams.set('page',String(page));
+ const r=await fetch(url,{headers:{accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(6000)});
+ if(!r.ok)throw Error('Metadata provider returned HTTP '+r.status);
+ const data=await r.json();if(!Array.isArray(data.results))throw Error('Invalid metadata response');return data.results.slice(0,20);
+}
+export async function discoveryScan(db:any,key:string|undefined,manual=false,now=new Date()){
+ const config=await getDiscoveryControl(db);
+ if(!config?.enabled||!config.authorized)return {status:'disabled'};
+ if(!key)return {status:'missing_key'};
+ const elapsed=now.getTime()-Date.parse(config.last_attempt||'');
+ if(Number.isFinite(elapsed)&&elapsed<(manual?300000:20*3600000))return {status:'recently_scanned'};
+ const page=Math.max(1,Math.min(10,Number(config.next_page)||1));const stamp=now.toISOString();
+ await db.DiscoveryControl.update(config.id,{last_attempt:stamp,last_error:''});
+ try{
+  const catalog=await getCatalogRows(db);
+  const lists=await Promise.all([tmdbList('movie/now_playing',key,1),tmdbList('tv/on_the_air',key,1),tmdbList('movie/popular',key,page),tmdbList('tv/popular',key,page)]);
+  const collected=new Map<string,any>();
+  lists.forEach((list,i)=>{const kind=i%2?'tv':'movie';for(const item of list){const data=normalizeCandidate(kind,item);if(data)collected.set(kind+':'+data.external_id,data);}});
+  let added=0,existing=0;
+  for(const candidate of collected.values()){
+   const old=await db.DiscoveryCandidate.filter({source,kind:candidate.kind,external_id:candidate.external_id},'id',2);
+   if(old.length>1)continue;
+   if(isExisting(candidate,catalog[candidate.kind])){
+    existing++;if(old[0]&&['pending','approved'].includes(old[0].status))await db.DiscoveryCandidate.update(old[0].id,{status:'existing',last_seen:stamp});continue;
+   }
+   if(old.length){if(old[0].status==='pending')await db.DiscoveryCandidate.update(old[0].id,{...candidate,last_seen:stamp});continue;}
+   await db.DiscoveryCandidate.create({...candidate,status:'pending',first_seen:stamp,last_seen:stamp});added++;
+  }
+  await db.DiscoveryControl.update(config.id,{last_success:stamp,last_error:'',next_page:page===10?1:page+1,added_count:added,existing_count:existing});
+  return {status:'ok',added,existing};
+ }catch(e){const msg=e instanceof Error&&/^Metadata provider returned HTTP \d{3}$/.test(e.message)?e.message:'Scan could not be completed. Retry later.';await db.DiscoveryControl.update(config.id,{last_error:msg});return {status:'error',error:msg};}
+}

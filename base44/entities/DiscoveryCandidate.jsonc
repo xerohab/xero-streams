@@ -1,0 +1,79 @@
+{
+  "name": "DiscoveryCandidate",
+  "type": "object",
+  "properties": {
+    "source": {
+      "type": "string"
+    },
+    "external_id": {
+      "type": "number"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "movie",
+        "tv"
+      ]
+    },
+    "title": {
+      "type": "string"
+    },
+    "year": {
+      "type": "number"
+    },
+    "overview": {
+      "type": "string"
+    },
+    "poster_path": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "approved",
+        "skipped",
+        "added",
+        "existing"
+      ]
+    },
+    "first_seen": {
+      "type": "string"
+    },
+    "last_seen": {
+      "type": "string"
+    },
+    "catalog_id": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "source",
+    "external_id",
+    "kind",
+    "title",
+    "status"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "service_only"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "service_only"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "service_only"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "service_only"
+      }
+    }
+  }
+}

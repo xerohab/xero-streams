@@ -1,0 +1,60 @@
+{
+  "name": "DiscoveryControl",
+  "type": "object",
+  "properties": {
+    "key": {
+      "type": "string"
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "authorized": {
+      "type": "boolean"
+    },
+    "last_attempt": {
+      "type": "string"
+    },
+    "last_success": {
+      "type": "string"
+    },
+    "last_error": {
+      "type": "string"
+    },
+    "next_page": {
+      "type": "number"
+    },
+    "added_count": {
+      "type": "number"
+    },
+    "existing_count": {
+      "type": "number"
+    }
+  },
+  "required": [
+    "key",
+    "enabled",
+    "authorized"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "service_only"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "service_only"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "service_only"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "service_only"
+      }
+    }
+  }
+}

@@ -1,0 +1,48 @@
+import {createClientFromRequest} from 'npm:@base44/sdk@0.8.52';
+import {discoveryScan,getDiscoveryControl,getCatalogRows,isExisting} from '../../shared/catalogDiscoveryScan.ts';
+const json=(body:any,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'no-store'}});
+export default async function(req:Request){
+ try{
+ if(req.method!=='POST')return json({error:'Method not allowed'},405);
+ const base=createClientFromRequest(req),u=await base.auth.me().catch(()=>null),db=base.asServiceRole.entities,b=await req.json();
+ if(!u?.id||u.is_banned||u.role!=='admin')return json({error:'Forbidden'},403);
+ const key=Deno.env.get('TMDB_API_KEY');
+ if(b.action==='list'){
+  const status=['pending','approved','skipped','added','existing'].includes(b.status)?b.status:'pending';
+  const page=Number.isSafeInteger(b.page)&&b.page>=0&&b.page<10000?b.page:0;
+  const rows=await db.DiscoveryCandidate.filter({status},'-first_seen',100,page*100);
+  return json({config:await getDiscoveryControl(db),configured:!!key,rows,next:rows.length===100?page+1:null});
+ }
+ if(b.action==='configure'){
+  if(typeof b.enabled!=='boolean'||(b.enabled&&b.authorized!==true))return json({error:'Confirm metadata usage permission first'},400);
+  if(b.enabled&&!key)return json({error:'TMDB_API_KEY is not configured in Base44'},400);
+  const config=await getDiscoveryControl(db),data={key:'tmdb',enabled:b.enabled,authorized:b.enabled&&b.authorized===true};
+  if(config)await db.DiscoveryControl.update(config.id,data);else await db.DiscoveryControl.create({...data,next_page:1});
+  return json({ok:true});
+ }
+ if(b.action==='scan')return json(await discoveryScan(db,key,true));
+ if(b.action==='review'||b.action==='add'){
+  if(!Array.isArray(b.ids)||!b.ids.length||b.ids.length>20||b.ids.some((id:any)=>typeof id!=='string'||!id||id.length>256))return json({error:'Select 1–20 candidates'},400);
+  if(b.action==='review'&&!['approved','skipped','pending'].includes(b.status))return json({error:'Invalid review status'},400);
+  if(b.action==='add'&&b.confirm!==true)return json({error:'Confirm metadata-only catalogue creation; no stream will be added'},400);
+  const rows=await db.DiscoveryCandidate.filter({id:{$in:[...new Set(b.ids)]}},'id',20),catalog=b.action==='add'?await getCatalogRows(db):null;
+  const results=[];
+  for(const row of rows){
+   if(b.action==='review'){
+    if(['added','existing'].includes(row.status))continue;
+    await db.DiscoveryCandidate.update(row.id,{status:b.status});results.push({id:row.id,status:b.status});continue;
+   }
+   if(row.status!=='approved')continue;
+   if(isExisting(row,catalog[row.kind])){await db.DiscoveryCandidate.update(row.id,{status:'existing'});results.push({id:row.id,status:'existing'});continue;}
+   const data={title:row.title,...(row.year?{release_year:row.year}:{}),is_adult:false};
+   // Metadata only. Deliberately do not create or populate a protected media source.
+   const created=row.kind==='movie'?await db.Video.create({...data,content_type:'movie',coming_soon:true,has_playback:false}):await db.Series.create(data);
+   if(!created?.id)throw Error('Created catalogue record ID missing');
+   catalog[row.kind].push(created);
+   await db.DiscoveryCandidate.update(row.id,{status:'added',catalog_id:created.id});results.push({id:row.id,status:'added'});
+  }
+  return json({results});
+ }
+ return json({error:'Unknown action'},400);
+ }catch{return json({error:'Catalogue discovery unavailable'},500);}
+}
