@@ -59,7 +59,7 @@ async function candidateIndex(db:any){
  if(page.length<500)return map;}
  throw Error('Candidate scan limit reached');
 }
-async function ingestLists(db:any,catalog:any,lists:any[],stamp:string){
+async function ingestLists(db:any,catalog:any,lists:any[],stamp:string,includeExistingMovies=false){
  const index=await candidateIndex(db);
   const collected=new Map<string,any>();
   lists.forEach((list,i)=>{const kind=i%2?'tv':'movie';for(const item of list){const data=normalizeCandidate(kind,item);if(data)collected.set(kind+':'+data.external_id,data);}});
@@ -68,7 +68,7 @@ async function ingestLists(db:any,catalog:any,lists:any[],stamp:string){
    const old=index.get(source+':'+candidate.kind+':'+candidate.external_id)||[];
    if(old.length>1)continue;
    if(isExisting(candidate,catalog[candidate.kind])){
-    existing++;if(old[0]&&['pending','approved'].includes(old[0].status)&&!(old[0].status==='approved'&&old[0].auto_import_authorized===true))await db.DiscoveryCandidate.update(old[0].id,{status:'existing',last_seen:stamp});else if(!old.length&&candidate.kind==='tv')creates.push({...candidate,status:'existing',first_seen:stamp,last_seen:stamp});continue;
+    existing++;if(old[0]&&['pending','approved'].includes(old[0].status)&&!(old[0].status==='approved'&&old[0].auto_import_authorized===true))await db.DiscoveryCandidate.update(old[0].id,{status:'existing',last_seen:stamp});else if(!old.length&&(candidate.kind==='tv'||includeExistingMovies))creates.push({...candidate,status:'existing',first_seen:stamp,last_seen:stamp});continue;
    }
    if(old.length){if(old[0].status==='pending')await db.DiscoveryCandidate.update(old[0].id,{...candidate,last_seen:stamp});continue;}
    creates.push({...candidate,status:'pending',first_seen:stamp,last_seen:stamp});added++;
@@ -115,4 +115,17 @@ export async function ingestWorkerAnime(db:any,lists:any){
  const validated=lists.map(list=>list.filter(item=>item?.original_language==='ja'&&Array.isArray(item.genre_ids)&&item.genre_ids.includes(16)));
  const catalog=await getCatalogRows(db);
  return {status:'ok',scanned:validated.reduce((n,list)=>n+list.length,0),...await ingestLists(db,catalog,validated,new Date().toISOString())};
+}
+
+
+export async function workerSearchResult(db:any,b:any){
+ const cfg=await getDiscoveryControl(db);
+ if(!cfg?.authorized||cfg.search_status!=='queued'||b.id!==cfg.search_id)return {status:'ignored'};
+ if(b.failed===true){await db.DiscoveryControl.update(cfg.id,{search_status:'failed'});return {status:'failed'};}
+ if(!Array.isArray(b.lists)||b.lists.length!==2||b.lists.some((list:any)=>!Array.isArray(list)||list.length>20))return {status:'invalid'};
+ const catalog=await getCatalogRows(db);
+ const result=await ingestLists(db,catalog,b.lists,new Date().toISOString(),true);
+ const count=b.lists.reduce((n:number,list:any[],i:number)=>n+list.filter(item=>normalizeCandidate(i?'tv':'movie',item)).length,0);
+ await db.DiscoveryControl.update(cfg.id,{search_status:'complete',search_count:count});
+ return {status:'complete',...result,count};
 }

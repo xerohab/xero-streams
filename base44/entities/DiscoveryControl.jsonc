@@ -28,6 +28,21 @@
     },
     "existing_count": {
       "type": "number"
+    },
+    "search_query": {
+      "type": "string"
+    },
+    "search_id": {
+      "type": "string"
+    },
+    "search_status": {
+      "type": "string"
+    },
+    "search_requested_at": {
+      "type": "string"
+    },
+    "search_count": {
+      "type": "number"
     }
   },
   "required": [

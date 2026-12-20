@@ -7,6 +7,7 @@ const rowsOf=(r:any)=>Array.isArray(r)?r:r?.items;
 const eligible=(r:any)=>r?.status==='approved'&&r.auto_import_authorized===true&&r.source==='tmdb'&&validId(r.external_id)&&['movie','tv'].includes(r.kind);
 export async function approvalQueue(db:any){
  const cfg=await getDiscoveryControl(db);if(!cfg?.authorized)return {jobs:[]};
+ if(cfg.search_status==='queued'&&cfg.search_id&&cfg.search_query)return {jobs:[],search:{id:cfg.search_id,query:cfg.search_query}};
  const rows=rowsOf(await db.DiscoveryCandidate.filter({status:'approved'},'id',500));
  if(!Array.isArray(rows))throw Error('Queue unavailable');
  const jobs=rows.filter(eligible).sort((a,b)=>a.kind===b.kind?String(a.import_updated||'').localeCompare(String(b.import_updated||'')):a.kind==='movie'?-1:1);

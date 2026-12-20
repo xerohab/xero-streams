@@ -18,6 +18,13 @@ export default async function(req:Request){
   const rows=await db.DiscoveryCandidate.filter(filter,'-first_seen',100,page*100);
   return json({config:await getDiscoveryControl(db),configured:!!key,rows,next:rows.length===100?page+1:null});
  }
+ if(b.action==='queueSearch'){
+  const cfg=await getDiscoveryControl(db),query=typeof b.query==='string'?b.query.trim().slice(0,120):'';
+  if(!cfg?.authorized||query.length<2)return json({error:'Enable metadata permission and enter a title'},400);
+  if(cfg.search_status==='queued'&&Date.now()-Date.parse(cfg.search_requested_at)<180000)return json({status:'queued',query:cfg.search_query});
+  await db.DiscoveryControl.update(cfg.id,{search_id:crypto.randomUUID(),search_query:query,search_status:'queued',search_requested_at:new Date().toISOString(),search_count:0});
+  return json({status:'queued',query});
+ }
  if(b.action==='configure'){
   if(typeof b.enabled!=='boolean'||(b.enabled&&b.authorized!==true))return json({error:'Confirm metadata usage permission first'},400);
   if(b.enabled&&!key)return json({error:'TMDB_API_KEY is not configured in Base44'},400);
