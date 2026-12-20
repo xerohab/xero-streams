@@ -67,6 +67,12 @@ export default async function(req) {
     }
 
     const now = new Date();
+    // Skip only the 21 December 2026 weekly newsletter; 28 December runs normally.
+    // Avoid fetching any content/users or sending a bulk message during the suppression window.
+    if (testMode && !testEmail) return Response.json({error:'A test recipient is required'}, {status:400});
+    if (!testMode && now >= new Date('2026-12-20T00:00:00Z') && now < new Date('2026-12-22T00:00:00Z')) {
+      return Response.json({status:'skipped',reason:'weekly_digest_paused_for_bulk_import'});
+    }
     const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
 
     // Fetch recent content via service role
