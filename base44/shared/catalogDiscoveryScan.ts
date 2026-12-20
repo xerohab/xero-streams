@@ -23,8 +23,8 @@ export async function getCatalogRows(db:any){
   const rows=[],seen=new Set();for(let i=0;i<40;i++){const raw=query&&typeof entity.filter==='function'?await entity.filter(query,'id',500,i*500):await entity.list('id',500,i*500);const page=Array.isArray(raw)?raw:raw?.items;if(!Array.isArray(page)||page.length>500||page.some(r=>!r.id||seen.has(r.id)))throw Error('Incomplete library scan');for(const r of page){seen.add(r.id);rows.push(r);}if(page.length<500)return rows;}
   throw Error('Library scan limit reached');
  };
- const [video,series]=await Promise.all([read(db.Video,{series_id:{$in:[null,""]},content_type:{$nin:["episode","book"]}}),read(db.Series)]);
- return {movie:video.filter(v=>!v.series_id&&v.content_type!=='episode'&&v.content_type!=='book'),tv:series};
+ const [video,series]=await Promise.all([read(db.Video,{series_id:{$in:[null,""]},content_type:{$nin:["episode","book"]},youtube_video_id:{$exists:false}}),read(db.Series)]);
+ return {movie:video.filter(v=>!v.youtube_video_id&&!v.series_id&&v.content_type!=='episode'&&v.content_type!=='book'),tv:series};
 }
 async function tmdbList(path:string,key:string,page:number,params:Record<string,string>={}){
  const url=new URL('https://api.themoviedb.org/3/'+path);url.searchParams.set('api_key',key);url.searchParams.set('language','en-GB');url.searchParams.set('page',String(page));
@@ -43,7 +43,7 @@ export async function discoveryScan(db:any,key:string|undefined,manual=false,now
  await db.DiscoveryControl.update(config.id,{last_attempt:stamp,last_error:''});
  let phase='metadata';
  try{
-  const lists=await Promise.all([tmdbList('movie/now_playing',key,1),tmdbList('tv/on_the_air',key,1),tmdbList('movie/popular',key,page),tmdbList('tv/popular',key,page)]);
+  const lists=await Promise.all([tmdbList('movie/now_playing',key,1),tmdbList('tv/on_the_air',key,1),tmdbList('movie/popular',key,page),tmdbList('tv/popular',key,page),tmdbList('movie/upcoming',key,page),tmdbList('tv/airing_today',key,page)]);
   phase='library';
   const catalog=await getCatalogRows(db);
   phase='candidate records';
@@ -108,7 +108,7 @@ export async function ingestWorkerDiscovery(db:any,lists:any,page:any,now=new Da
  const config=await getDiscoveryControl(db);if(!config?.enabled||!config.authorized)return {status:'disabled'};
  const elapsed=now.getTime()-Date.parse(config.last_success||'');if(!workerScanDue(config,now))return {status:'recently_scanned'};
  const expected=Math.max(1,Math.min(10,Number(config.next_page)||1));
- if(page!==expected||!Array.isArray(lists)||lists.length!==4||lists.some(list=>!Array.isArray(list)||list.length>20))return {status:'error',error:'Invalid worker metadata batch'};
+ if(page!==expected||!Array.isArray(lists)||![4,6].includes(lists.length)||lists.some(list=>!Array.isArray(list)||list.length>20))return {status:'error',error:'Invalid worker metadata batch'};
  const stamp=now.toISOString();await db.DiscoveryControl.update(config.id,{last_attempt:stamp,last_error:''});let phase='library';
  try{const catalog=await getCatalogRows(db);phase='candidate records';const {added,existing}=await ingestLists(db,catalog,lists,stamp,false,config.auto_all===true);
  await db.DiscoveryControl.update(config.id,{last_success:stamp,last_error:'',next_page:page===10?1:page+1,added_count:added,existing_count:existing});return {status:'ok',added,existing};}
