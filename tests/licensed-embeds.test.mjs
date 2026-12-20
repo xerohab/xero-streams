@@ -12,7 +12,7 @@ test('external mapping is specific to a movie or exact episode, not paid/adult c
 test('source must have explicit authorization and be enabled; upcoming sources not exposed',async()=>{
  const v={id:'m',has_external_playback:true},row={provider:'framextv',tmdb_id:12,season:0,episode:0,authorized:true,enabled:true};
  const db={LicensedEmbedSource:{filter:async()=>[row]}};
- assert.deepEqual(await licensedEmbed(db,v),{provider:'framextv',tmdb_id:12,season:0,episode:0});
+ assert.deepEqual(await licensedEmbed(db,v),{provider:'framextv',tmdb_id:12,season:0,episode:0,nontongo_available:true});
  assert.equal(await licensedEmbed(db,{...v,coming_soon:true}),null);
  row.authorized=false;assert.equal(await licensedEmbed(db,v),null);
 });
@@ -71,4 +71,20 @@ test('Server 4 admin endpoint rejects non-admin users',async()=>{
  globalThis.__testClient={auth:{me:async()=>({id:'viewer',role:'user'})}};
  const response=await admin(new Request('https://example.test',{method:'POST',body:JSON.stringify({action:'enable',video_id:'m',confirmed:true,mapping_key:'12:0:0'})}));
  assert.equal(response.status,403);
+});
+test('catalogue-wide Server 4 eligibility is not proof of playback and opt-out is respected',async()=>{
+ const v={id:'m',has_external_playback:true},row={provider:'framextv',tmdb_id:12,season:0,episode:0,authorized:true,enabled:true};
+ const db={LicensedEmbedSource:{filter:async()=>[row]}};
+ const result=await licensedEmbed(db,v);
+ assert.equal(result.nontongo_available,true);assert.equal(result.nontongo_verified,undefined);
+ row.nontongo_disabled=true;assert.equal((await licensedEmbed(db,v)).nontongo_available,undefined);
+ row.authorized=false;assert.equal(await licensedEmbed(db,v),null);
+});
+test('four server selection defaults local then external and never silently switches unavailable selections',async()=>{
+ const {playbackServerState}=await import('../src/lib/playbackServers.js');
+ assert.deepEqual(playbackServerState({local:true,external:true}),{server:1,available:true});
+ assert.deepEqual(playbackServerState({external:true}),{server:2,available:true});
+ assert.deepEqual(playbackServerState({external:true,selected:1}),{server:1,available:false});
+ assert.deepEqual(playbackServerState({local:true,selected:4}),{server:4,available:false});
+ assert.deepEqual(playbackServerState({external:true,nontongo:true,selected:4}),{server:4,available:true});
 });

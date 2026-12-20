@@ -27,6 +27,7 @@ import FrameXTVPlayer from "@/components/browse/FrameXTVPlayer";
 import VidyPlayer from "@/components/browse/VidyPlayer";
 import NontongoPlayer from "@/components/browse/NontongoPlayer";
 import {nontongoUrl} from "@/lib/nontongo";
+import {playbackServerState} from "@/lib/playbackServers";
 import {vidyUrl} from "@/lib/vidy";
 import EpisodeDiscussion from "@/components/browse/EpisodeDiscussion";
 import SubtitleSettings from "@/components/browse/SubtitleSettings";
@@ -265,17 +266,17 @@ export default function Watch() {
       return result.data;
     }
   });
-  const playbackSource = profilePending || (video?.is_for_sale && !isPurchased && user?.role !== 'admin') ? null : useProtectedSource ? approvedSource?.source : null;
+  const localSource = profilePending || (video?.is_for_sale && !isPurchased && user?.role !== 'admin') ? null : useProtectedSource ? approvedSource?.source : null;
   const playbackSubtitles = useProtectedSource ? approvedSource?.subtitles : [];
-  const frameEmbed = !kids && useProtectedSource && !playbackSource && !video?.has_playback ? approvedSource?.embed : null;
-  const usingFrame=Boolean(frameEmbed&&!playbackSource);
-  const hasVidy=usingFrame&&Boolean(vidyUrl(frameEmbed));
-  const hasNontongo=usingFrame&&Boolean(nontongoUrl(frameEmbed));
-  const playerKey=JSON.stringify([videoId,playbackProfileId,user?.id,frameEmbed?.tmdb_id,frameEmbed?.season,frameEmbed?.episode,hasNontongo]);
+  const frameEmbed = !kids && useProtectedSource && !localSource && !video?.has_playback ? approvedSource?.embed : null;
+  const hasVidy=Boolean(vidyUrl(frameEmbed));
+  const hasNontongo=Boolean(nontongoUrl(frameEmbed));
+  const playerKey=JSON.stringify([videoId,playbackProfileId,user?.id,Boolean(localSource),frameEmbed?.tmdb_id,frameEmbed?.season,frameEmbed?.episode,frameEmbed?.youtube_id,hasNontongo]);
   const [playerChoice,setPlayerChoice]=useState(null);
   const currentChoice=playerChoice?.key===playerKey?playerChoice:null;
-  const playerServer=hasNontongo&&currentChoice?.server===4?4:hasVidy&&currentChoice?.server===3?3:2;
-  useEffect(()=>{setPlayerChoice(null);},[playerKey]);
+  const {server:playerServer,available:serverAvailable}=playbackServerState({local:Boolean(localSource),external:Boolean(frameEmbed),vidy:hasVidy,nontongo:hasNontongo,selected:currentChoice?.server});
+  const playbackSource=playerServer===1&&serverAvailable?localSource:null;
+  const usingFrame=playerServer!==1&&serverAvailable&&Boolean(frameEmbed);
   const selectServer=server=>setPlayerChoice(choice=>({key:playerKey,server,attempt:(choice?.key===playerKey?choice.attempt||0:0)+1}));
 
   // HLS hook — stop local playback when cast overlay is open
@@ -557,8 +558,8 @@ export default function Watch() {
     </div>;
   }
   const purchaseRequired = Boolean(video.is_for_sale && !isPurchased && user?.role !== 'admin');
-  const isComingSoon = video.coming_soon || (!playbackSource && !frameEmbed && !purchaseRequired);
-  const playerUnavailable = isComingSoon || purchaseRequired;
+  const isComingSoon = video.coming_soon || (!localSource && !frameEmbed && !purchaseRequired);
+  const playerUnavailable = isComingSoon || purchaseRequired || !serverAvailable;
   const embedUrl = !playerUnavailable&&!usingFrame ? getEmbedUrl(playbackSource) : null;
   const isEmbedded=Boolean(embedUrl||usingFrame);
 
@@ -581,7 +582,7 @@ export default function Watch() {
                     <h2 className="text-white text-2xl md:text-3xl font-black">{purchaseRequired && !video.coming_soon ? 'Purchase required' : video.coming_soon ? 'Coming Soon' : 'Playback unavailable'}</h2>
                     {video.coming_soon&&<p className="text-amber-400 text-base font-semibold">{expectedPublishLabel(video)}</p>}
                     <p className="text-white/60 text-sm max-w-xs">
-                      {video.coming_soon ? RELEASE_DISCLAIMER : "No working playback source is currently available for this title."}
+                      {video.coming_soon ? RELEASE_DISCLAIMER : !serverAvailable ? (playerServer===1 ? "Not hosted locally. Please select another server." : "This server is unavailable for this title. Please select another server.") : "No working playback source is currently available for this title."}
                     </p>
                   </div>
                 </div>
@@ -707,13 +708,11 @@ export default function Watch() {
 
         </div>
         <div className="xero-container">
-          {!playerUnavailable&&(playbackSource||usingFrame)&&<div className="flex flex-wrap items-center gap-2 py-2">
-            {(hasVidy||hasNontongo) ? <>
-              <div role="group" aria-label="Playback server" className="flex flex-wrap gap-2">
-                {[2,...(hasVidy?[3]:[]),...(hasNontongo?[4]:[])].map(n=><button key={n} type="button" aria-pressed={playerServer===n} onClick={()=>selectServer(n)} className={"rounded border px-3 py-1.5 text-xs font-semibold transition-colors "+(playerServer===n?"border-primary bg-primary/15 text-primary":"border-border bg-muted/40 hover:border-primary/60")}>{"Server "+n}</button>)}
-              </div>
-            </> : <span className="rounded border border-primary/40 bg-muted/40 px-3 py-1.5 text-xs font-semibold">{usingFrame?"Server 2":"Server 1"}</span>}
-          </div>}
+          <div className="flex flex-wrap items-center gap-2 py-2" role="group" aria-label="Playback server">
+            {[1,2,3,4].map(n=><button key={n} type="button" aria-pressed={playerServer===n} onClick={()=>selectServer(n)} className={"rounded border px-3 py-1.5 text-xs font-semibold transition-colors "+(playerServer===n?"border-primary bg-primary/15 text-primary":"border-border bg-muted/40 hover:border-primary/60")}>{"Server "+n}{n===4&&<span className="ml-1 text-amber-500"> · Contains pop-up ads</span>}</button>)}
+          </div>
+          {usingFrame&&playerServer===2&&frameEmbed?.provider==="framextv"&&<div className="flex flex-wrap items-center gap-2 pb-2 text-xs text-muted-foreground"><span>If Server 2 asks you to disable sandbox, do not disable browser protection. Retry or select another server.</span><button type="button" className="rounded border border-border px-2 py-1" onClick={()=>selectServer(2)}>Retry Server 2</button></div>}
+          {usingFrame&&playerServer===4&&<p role="status" className="pb-2 text-xs text-amber-500">Contains pop-up ads. Pop-ups and redirects are restricted for your safety. If playback fails, choose another server.</p>}
           {!usingFrame&&autoplayBlocked && !playerUnavailable && <button className="xero-action px-3 py-2" onClick={()=>videoRef.current?.play().then(()=>setAutoplayBlocked(false)).catch(()=>{})}>Play video</button>}
           {!usingFrame&&castNotice && !kids && <p role="status" className="py-2 text-sm text-muted-foreground">{castNotice}</p>}
           {user && !playerUnavailable && !isEmbedded && !video.is_adult && <WatchPartyControls key={videoId} videoId={videoId} videoRef={videoRef} />}

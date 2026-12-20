@@ -15,7 +15,7 @@ export default async function(req:Request){
  if(sources.length!==1)return json({error:'No unique external mapping'},409);
  const source=sources[0];
  if(b.action==='disable'){
-  await db.LicensedEmbedSource.update(source.id,{nontongo_enabled:false});
+  await db.LicensedEmbedSource.update(source.id,{nontongo_enabled:false,nontongo_disabled:true});
   return json({status:'disabled'});
  }
  const mapping=await licensedEmbed(db,v);
@@ -23,9 +23,9 @@ export default async function(req:Request){
  const key=nontongoKey(mapping);
  if(b.action==='enable'){
   if(b.confirmed!==true||b.mapping_key!==key)return json({error:'Confirm playback and provider authorization for this exact mapping'},400);
-  await db.LicensedEmbedSource.update(source.id,{nontongo_enabled:true,nontongo_verified_key:key,nontongo_verified_at:new Date().toISOString(),nontongo_verified_by:String(u.id)});
+  await db.LicensedEmbedSource.update(source.id,{nontongo_enabled:true,nontongo_disabled:false,nontongo_verified_key:key,nontongo_verified_at:new Date().toISOString(),nontongo_verified_by:String(u.id)});
   return json({status:'enabled'});
  }
- return json({title:v.title,video_id:v.id,mapping,key,enabled:mapping.nontongo_verified===true});
+ return json({title:v.title,video_id:v.id,mapping,key,enabled:mapping.nontongo_available===true,verified:mapping.nontongo_verified===true});
  }catch{return json({error:'Server 4 update unavailable'},500);}
 }

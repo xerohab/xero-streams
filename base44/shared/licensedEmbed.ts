@@ -18,5 +18,5 @@ export async function licensedEmbed(db:any,v:any,includeUpcoming=false){
  const mapping=validateMapping(v,rows[0].tmdb_id);
  if(!mapping||mapping.season!==rows[0].season||mapping.episode!==rows[0].episode)return null;
  const approved=rows[0].nontongo_enabled===true&&rows[0].nontongo_verified_key===nontongoKey(mapping)&&Number.isFinite(Date.parse(rows[0].nontongo_verified_at||''))&&Date.parse(rows[0].nontongo_verified_at)<=Date.now()&&Boolean(rows[0].nontongo_verified_by);
- return {provider:'framextv',...mapping,...(approved?{nontongo_verified:true}:{})};
+ return {provider:'framextv',...mapping,...(rows[0].nontongo_disabled!==true?{nontongo_available:true}:{}),...(approved&&rows[0].nontongo_disabled!==true?{nontongo_verified:true}:{})};
 }
