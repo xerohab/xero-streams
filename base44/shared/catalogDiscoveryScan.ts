@@ -18,11 +18,11 @@ export async function getDiscoveryControl(db:any){
  return rows[0]||null;
 }
 export async function getCatalogRows(db:any){
- const read=async(entity:any)=>{
-  const rows=[],seen=new Set();for(let i=0;i<40;i++){const raw=await entity.list('id',500,i*500);const page=Array.isArray(raw)?raw:raw?.items;if(!Array.isArray(page)||page.length>500||page.some(r=>!r.id||seen.has(r.id)))throw Error('Incomplete library scan');for(const r of page){seen.add(r.id);rows.push(r);}if(page.length<500)return rows;}
+ const read=async(entity:any,query?:any)=>{
+  const rows=[],seen=new Set();for(let i=0;i<40;i++){const raw=query&&typeof entity.filter==='function'?await entity.filter(query,'id',500,i*500):await entity.list('id',500,i*500);const page=Array.isArray(raw)?raw:raw?.items;if(!Array.isArray(page)||page.length>500||page.some(r=>!r.id||seen.has(r.id)))throw Error('Incomplete library scan');for(const r of page){seen.add(r.id);rows.push(r);}if(page.length<500)return rows;}
   throw Error('Library scan limit reached');
  };
- const [video,series]=await Promise.all([read(db.Video),read(db.Series)]);
+ const [video,series]=await Promise.all([read(db.Video,{series_id:{$in:[null,""]},content_type:{$nin:["episode","book"]}}),read(db.Series)]);
  return {movie:video.filter(v=>!v.series_id&&v.content_type!=='episode'&&v.content_type!=='book'),tv:series};
 }
 async function tmdbList(path:string,key:string,page:number,params:Record<string,string>={}){
@@ -186,6 +186,6 @@ export async function ingestWorkerWwe(db:any,b:any){
  }
  if(creates.length)await db.DiscoveryCandidate.bulkCreate(creates);
  const done=page>=Math.max(1,b.total_pages);
- await db.DiscoveryControl.update(cfg.id,{wwe_scan_page:done?1:page+1,wwe_scan_after:new Date(Date.now()+(done?86400000:180000)).toISOString(),wwe_scan_last:stamp,wwe_scan_error:'',wwe_scan_count:(cfg.wwe_scan_count||0)+approved});
+ await db.DiscoveryControl.update(cfg.id,{wwe_scan_page:done?1:page+1,wwe_scan_after:new Date(Date.now()+(done?86400000:240000)).toISOString(),wwe_scan_last:stamp,wwe_scan_error:'',wwe_scan_count:(cfg.wwe_scan_count||0)+approved});
  return {status:'ok',approved,page,done};
 }

@@ -87,6 +87,15 @@
     },
     "wwe_latest_checked": {
       "type": "string"
+    },
+    "metadata_episode_count": {
+      "type": "number"
+    },
+    "metadata_season_count": {
+      "type": "number"
+    },
+    "metadata_count_checked_at": {
+      "type": "string"
     }
   },
   "required": [

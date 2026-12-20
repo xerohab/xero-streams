@@ -76,7 +76,9 @@ export async function ingestApproved(db:any,b:any){
  const meta=mediaMetadata(row.kind,b.detail||{});if(!meta||meta.tmdb_id!==row.external_id)return markImportFailure(db,row.id);
  if(row.anime===true)meta.genres=[...new Set(['Anime',...(meta.genres||[])])];
  const stamp=now(),actor=row.auto_import_by||'approved-catalogue-import';
- const save=(data:any)=>db.DiscoveryCandidate.update(row.id,{...data,import_updated:stamp,import_error:''});
+ const countParts=row.kind==='tv'&&Array.isArray(b.detail?.seasons)?b.detail.seasons.filter((x:any)=>validId(x.season_number,999)&&Number.isSafeInteger(x.episode_count)&&x.episode_count>=0):[];
+ const countFields=countParts.length?{metadata_episode_count:countParts.reduce((total:number,x:any)=>total+x.episode_count,0),metadata_season_count:countParts.length,metadata_count_checked_at:stamp}:{};
+ const save=(data:any)=>db.DiscoveryCandidate.update(row.id,{...countFields,...data,import_updated:stamp,import_error:''});
  try{
  if(row.kind==='movie'){
   const catalog=await getCatalogRows(db);

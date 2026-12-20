@@ -39,3 +39,10 @@ test('manual scan request overrides daily cadence and is consumed by successful 
  assert.equal((await ingestWorkerDiscovery(db,[[],[],[],[]],2,now)).status,'ok');
  assert.equal((await discoveryWorkerSettings(db,now)).due,false);
 });
+test('blanket owner authorization auto-approves new metadata but preserves skipped titles',async()=>{
+ const cfg={id:'control',enabled:true,authorized:true,auto_all:true,next_page:1},records=[{id:'skip',source:'tmdb',kind:'movie',external_id:3,status:'skipped'}];
+ const db={DiscoveryControl:{filter:async()=>[cfg],update:async(id,data)=>Object.assign(cfg,data)},Video:{list:async()=>[]},Series:{list:async()=>[]},DiscoveryCandidate:{list:async()=>records,bulkCreate:async rows=>records.push(...rows)}};
+ const movie=(id,title)=>({id,title,adult:false});
+ await ingestWorkerDiscovery(db,[[movie(1,'Film'),movie(3,'Skipped')],[],[],[]],1);
+ assert.equal(records[0].status,'skipped');assert.equal(records[1].status,'approved');assert.equal(records[1].auto_import_authorized,true);
+});
