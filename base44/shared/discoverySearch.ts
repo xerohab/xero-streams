@@ -1,4 +1,18 @@
 import {normalizeTitle} from './catalogDiscoveryScan.ts';
+// Queue user-supplied title names using the licensed metadata search only.
+export function queueTitleBatch(cfg:any,queries:unknown,now=new Date(),makeId=()=>crypto.randomUUID()){
+ if(!cfg?.authorized||!Array.isArray(queries)||!queries.length||queries.length>11||queries.some(q=>typeof q!=='string'||q.trim().length<2||q.trim().length>120||!normalizeTitle(q)))return {error:'Enter 1–11 title names, each 2–120 characters, with metadata permission enabled.'};
+ const active=cfg.search_status==='queued';
+ const pending=Array.isArray(cfg.search_queue)?cfg.search_queue:[];
+ const seen=new Set<string>([...(active?[normalizeTitle(cfg.search_query)]:[]),...pending.map((j:any)=>normalizeTitle(j.query))]);
+ const jobs:any[]=[];
+ for(const raw of queries){const query=raw.trim(),normalized=normalizeTitle(query);if(seen.has(normalized))continue;seen.add(normalized);jobs.push({id:makeId(),query,requested_at:now.toISOString()});}
+ if(pending.length+jobs.length>(active?10:11))return {error:'Search queue is full. Wait for the current jobs to finish.',full:true};
+ if(!jobs.length)return {queued:0,patch:null};
+ if(active)return {queued:jobs.length,patch:{search_queue:[...pending,...jobs]}};
+ const [first,...rest]=[...pending,...jobs];
+ return {queued:jobs.length,patch:{search_id:first.id,search_query:first.query,search_status:'queued',search_requested_at:first.requested_at,search_count:0,search_queue:rest}};
+}
 export function searchTerms(query:string){
  const key=normalizeTitle(query);
  if(key==='marvel'||key==='marvel cinematic universe'||key==='mcu')return ['Marvel','Avengers','Iron Man','Captain America','Thor','Spider-Man','Guardians of the Galaxy','Doctor Strange','Black Panther','X-Men'];
