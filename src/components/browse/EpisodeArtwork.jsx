@@ -12,6 +12,7 @@ export default function EpisodeArtwork({ video, state, active, onRemove, landsca
         {!state.isComingSoon && <div className="absolute inset-0 hidden items-center justify-center bg-background/40 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:hover)]:flex"><span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-primary-foreground"><Play className="h-4 w-4 fill-current" /></span></div>}
       </Link>
       <div className="pointer-events-none absolute left-1.5 top-1.5 flex flex-col items-start gap-1">
+        {video.is_requested === true && <StatusBadge status="Item Requested" />}
         {video.episode_number > 0 && <StatusBadge status={`EP ${video.episode_number}`} />}
         {state.isNew && <StatusBadge status="NEW" />}{state.isUpdated && <StatusBadge status="UPDATED" />}{state.isComingSoon && <StatusBadge status="Coming Soon" />}
       </div>

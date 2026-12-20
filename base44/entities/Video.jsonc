@@ -2,6 +2,11 @@
   "name": "Video",
   "type": "object",
   "properties": {
+    "is_requested": {
+      "type": "boolean",
+      "default": false,
+      "description": "Admin marks this item as added in response to a viewer request"
+    },
     "title": {
       "type": "string"
     },

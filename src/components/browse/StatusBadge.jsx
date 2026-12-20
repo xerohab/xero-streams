@@ -10,7 +10,7 @@ const NEUTRAL = "border border-border bg-secondary/95 text-foreground";
 
 /**
  * Single source of truth for every semantic label in the Xero Cinema system:
- * UPDATED, NEW, COLLECTION, EXCLUSIVE, OWNED, PREMIUM, COMING SOON, EP n, 18+.
+ * UPDATED, NEW, COLLECTION, EXCLUSIVE, OWNED, PREMIUM, COMING SOON, ITEM REQUESTED, EP n, 18+.
  */
 export default function StatusBadge({ status, className }) {
   if (!status) return null;
@@ -21,6 +21,8 @@ export default function StatusBadge({ status, className }) {
 
   if (s === "UPDATED" || s === "NEW" || s === "EXCLUSIVE") {
     tone = SOLID;
+  } else if (s === "ITEM REQUESTED") {
+    tone = "border border-sky-400/50 bg-sky-950 text-sky-100";
   } else if (s === "COLLECTION") {
     tone = OUTLINE;
     icon = <Layers className="h-2.5 w-2.5" />;

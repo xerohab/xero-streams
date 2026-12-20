@@ -34,6 +34,7 @@ export default function VideoUploadForm({ seriesList, franchises = [], onSuccess
     duration: "",
     is_featured: false,
     is_adult: false,
+    is_requested: false,
     content_type: "movie",
     quality: "Unknown",
     quality_notes: "",
@@ -156,6 +157,7 @@ export default function VideoUploadForm({ seriesList, franchises = [], onSuccess
       duration: "",
       is_featured: false,
       is_adult: false,
+      is_requested: false,
       content_type: "movie",
       quality: "Unknown",
       quality_notes: "",
@@ -630,6 +632,14 @@ export default function VideoUploadForm({ seriesList, franchises = [], onSuccess
         <div className="space-y-2">
           <Label>Quality Notes</Label>
           <Input value={form.quality_notes} onChange={(e) => update("quality_notes", e.target.value)} className="bg-secondary border-border" placeholder="e.g. Chinese Subs, Hardcoded" />
+        </div>
+      </div>
+
+      <div className="flex items-center gap-3 rounded-lg border border-border bg-secondary/40 p-3">
+        <Switch aria-label="Item requested" checked={form.is_requested === true} onCheckedChange={(v) => update("is_requested", v)} />
+        <div>
+          <Label className="font-semibold">Item Requested</Label>
+          <p className="text-xs text-muted-foreground">Show a label on this title when it was requested by a viewer.</p>
         </div>
       </div>
 

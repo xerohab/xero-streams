@@ -24,6 +24,7 @@ export default function EditSeriesModal({ series, franchises = [], open, onClose
     franchise_id: series?.franchise_id || "",
     sort_order: series?.sort_order ?? "",
     is_adult: series?.is_adult || false,
+    is_requested: series?.is_requested === true,
     main_cast: (series?.main_cast || []).join(", "),
     guest_stars: (series?.guest_stars || []).join(", "),
     director_or_creator: series?.director_or_creator || "",
@@ -218,6 +219,14 @@ export default function EditSeriesModal({ series, franchises = [], open, onClose
               <img src={form.cover_image} alt="Preview" className="h-16 rounded object-cover border border-border mt-1" />
             )}
           </div>
+          <div className="flex items-center gap-3 rounded-lg border border-border bg-secondary/40 p-3">
+            <Switch aria-label="Item requested" checked={form.is_requested === true} onCheckedChange={(v) => update("is_requested", v)} />
+            <div>
+              <Label className="font-semibold">Item Requested</Label>
+              <p className="text-xs text-muted-foreground">Show a label on this title when it was requested by a viewer.</p>
+            </div>
+          </div>
+
           <div className="flex items-center gap-3 p-3 bg-red-500/10 border border-red-500/30 rounded-lg">
             <Switch checked={form.is_adult} onCheckedChange={(v) => update("is_adult", v)} />
             <div>

@@ -28,6 +28,7 @@ export default function EditVideoModal({ video, seriesList, franchises = [], cat
     duration: video?.duration || "",
     is_featured: video?.is_featured || false,
     is_adult: video?.is_adult || false,
+    is_requested: video?.is_requested === true,
     content_type: video?.content_type || "movie",
     quality: video?.quality || "Unknown",
     quality_notes: video?.quality_notes || "",
@@ -178,6 +179,7 @@ export default function EditVideoModal({ video, seriesList, franchises = [], cat
         duration: video.duration || "",
         is_featured: video.is_featured || false,
         is_adult: video.is_adult || false,
+        is_requested: video.is_requested === true,
         content_type: video.content_type || "movie",
         quality: video.quality || "Unknown",
         quality_notes: video.quality_notes || "",
@@ -450,6 +452,14 @@ export default function EditVideoModal({ video, seriesList, franchises = [], cat
               </div>
             ))}
           </div>
+          <div className="flex items-center gap-3 rounded-lg border border-border bg-secondary/40 p-3">
+            <Switch aria-label="Item requested" checked={form.is_requested === true} onCheckedChange={(v) => update("is_requested", v)} />
+            <div>
+              <Label className="font-semibold">Item Requested</Label>
+              <p className="text-xs text-muted-foreground">Show a label on this title when it was requested by a viewer.</p>
+            </div>
+          </div>
+
           <div className="flex items-center gap-3 p-3 bg-amber-500/10 border border-amber-500/30 rounded-lg">
             <Switch checked={form.coming_soon} onCheckedChange={(v) => update("coming_soon", v)} />
             <div className="flex-1">

@@ -40,6 +40,7 @@ export default function HeroContent({ slide, active, reducedMotion }) {
       <h1 className={`home-hero-title ${title.length > 28 ? "home-hero-title-long" : ""}`}>{title}</h1>
       <div className="home-hero-meta">
         {collection && <StatusBadge status="COLLECTION" />}
+        {!collection && data.is_requested === true && <StatusBadge status="Item Requested" />}
         {updated && <StatusBadge status={fresh ? "NEW" : "UPDATED"} />}
         {metaParts.map((part, i) => (
           <React.Fragment key={i}>
