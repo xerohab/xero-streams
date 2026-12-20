@@ -139,5 +139,5 @@ try{
  return Response.json({rows,next:rows.length===500?offset+500:null});
  }
  return Response.json({error:'Invalid action'},{status:400});
-}catch{return Response.json({error:'Health exchange failed'},{status:500});}
+}catch(e:any){if(Number(e?.response?.status||e?.status)===429)return Response.json({error:'Rate limited'},{status:429});return Response.json({error:'Health exchange failed'},{status:500});}
 }

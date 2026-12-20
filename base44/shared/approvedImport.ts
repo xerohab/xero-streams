@@ -35,7 +35,10 @@ export async function approvalQueue(db:any){
    picked.push({id:r.id,kind:r.kind,tmdb_id:r.external_id,season:refresh?(r.wwe_refresh_season||999):(r.import_season||1),episode:refresh?(r.wwe_refresh_episode||0):(r.import_episode||0)});
    return true;
   };
-  // One latest-season slot, two or three historical TV slots, plus a separate movie slot.
+  // Reserve slots for existing-library repair, wrestling and new releases.
+  // Read targeted queues so the first 500 general candidates cannot hide priority titles.
+  const minute=Math.floor(Date.now()/60000);
+  const target=async(q:any,sort='import_updated',limit=100)=>(rowsOf(await db.DiscoveryCandidate.filter({status:'approved',...q},sort,limit))||[]).filter(eligible).filter((r:any)=>r.wwe_refresh!==true);
   const active=rowsOf(await db.DiscoveryCandidate.filter({kind:'tv',auto_import_authorized:true,wwe_refresh:true},'wwe_latest_checked',100))||[];
   const pending=rowsOf(await db.DiscoveryCandidate.filter({kind:'tv',auto_import_authorized:true},'wwe_latest_checked',250))||[];
   const refreshRows=[...new Map([...active,...pending].map(r=>[r.id,r])).values()];
@@ -49,19 +52,36 @@ export async function approvalQueue(db:any){
     add({...refresh,wwe_refresh_season:0,wwe_refresh_episode:0},true);
    }else add(refresh,true);
   }
-  const libraryRows=rowsOf(await db.DiscoveryCandidate.filter({status:'approved',library_backfill:true},'import_updated',100))||[];
-  const library=libraryRows.filter(eligible).filter(r=>r.kind==='tv'&&r.wwe_refresh!==true).sort((a,b)=>String(a.import_updated||'').localeCompare(String(b.import_updated||''))||Number(b.library_missing_estimate||0)-Number(a.library_missing_estimate||0));
-  const chosen=library.find(r=>!seen.has(r.kind+':'+r.external_id));if(chosen&&picked.filter(x=>x.kind==='tv').length<3)add(chosen);
-  const wrestlingRows=cfg.auto_all===true?(rowsOf(await db.DiscoveryCandidate.filter({status:'approved',wrestling_promotion:WRESTLING_SECTIONS[Math.floor(Date.now()/60000)%WRESTLING_SECTIONS.length]},'import_updated',100))||[]).filter(eligible).filter(r=>r.wwe_refresh!==true):[];
-  const wrestlingTV=wrestlingRows.find(r=>r.kind==='tv'&&!seen.has(r.kind+':'+r.external_id));
-  if(wrestlingTV&&picked.filter(x=>x.kind==='tv').length<3)add(wrestlingTV);
-  for(const r of jobs){
-   if(picked.filter(x=>x.kind==='tv').length>=3)break;
-   if(r.kind==='tv')add(r);
-  }
-  const movies=(Math.floor(Date.now()/60000)%2===1?[...wrestlingRows,...jobs]:jobs).filter(r=>r.kind==='movie');
-  if(Math.floor(Date.now()/60000)%2===0)movies.sort((a,b)=>Number(b.year||0)-Number(a.year||0)||String(a.import_updated||'').localeCompare(String(b.import_updated||'')));
-  for(const m of movies){if(add(m))break;}
+  const tvCount=()=>picked.filter(x=>x.kind==='tv').length;
+  const movieCount=()=>picked.filter(x=>x.kind==='movie').length;
+  const take=(list:any[],kind:string,max:number,count:number)=>{
+   let n=0;for(const r of list){if(n>=count||(kind==='tv'?tvCount():movieCount())>=max)break;if(r.kind===kind&&add(r))n++;}
+  };
+  const library=await target({kind:'tv',library_backfill:true},'import_updated',150);
+  const localFirst=library.filter(r=>(r.legacy_seasons||[]).length||Number(r.library_missing_estimate||0)>0);
+  take(localFirst,'tv',5,2);
+  if(tvCount()<3)take(library,'tv',5,3-tvCount());
+  const promotion=WRESTLING_SECTIONS[minute%WRESTLING_SECTIONS.length];
+  const wrestlingTV=cfg.auto_all===true?await target({kind:'tv',wrestling_promotion:promotion}):[];
+  const wweTV=cfg.auto_all===true?await target({kind:'tv',wrestling_promotion:'WWE'}):[];
+  const weekly=[4656,1549,31991,4638,95275,126997,107566];
+  const main=[...wweTV,...wrestlingTV].filter(r=>weekly.includes(r.external_id));
+  // One rotated promotion and one main-programme slot, when available.
+  take(wrestlingTV,'tv',5,1);
+  take(main,'tv',5,1);
+  take([...wweTV,...wrestlingTV],'tv',5,Math.max(0,4-tvCount()));
+  const animeTV=cfg.auto_all===true?await target({kind:'tv',anime:true}):[];
+  // A reserved rotating slot keeps lower-priority categories moving rather than starving.
+  if(tvCount()<5&&minute%3!==0)take(animeTV,'tv',5,1);
+  take([...library,...jobs],'tv',5,5-tvCount());
+  const ppv=cfg.auto_all===true?await target({kind:'movie',wrestling_promotion:promotion}):[];
+  const wweMovies=cfg.auto_all===true?await target({kind:'movie',wrestling_promotion:'WWE'}):[];
+  const recent=cfg.auto_all===true?await target({kind:'movie'},'-year',100):[];
+  take(ppv,'movie',3,1);
+  take(wweMovies,'movie',3,1);
+  take(recent,'movie',3,1);
+  if(movieCount()<3&&cfg.auto_all===true)take(await target({kind:'movie',anime:true}),'movie',3,1);
+  take(jobs,'movie',3,3-movieCount());
   return {jobs:picked};
  }
  const refreshSlot=!jobs.length||Math.floor(Date.now()/60000)%3===0;
@@ -97,8 +117,14 @@ export async function approvalQueue(db:any){
 }
 async function mappings(db:any,videos:any[],tmdbId:number,actor:string){
  if(!videos.length)return;
- const decisions=await Promise.all(videos.map(async v=>({v,hosted:await hasHostedSource(db,v)})));
- videos=decisions.filter(x=>!x.hosted).map(x=>x.v);
+ const pending=videos.filter(v=>!v.has_playback&&!(typeof v.video_url==='string'&&v.video_url.trim()));
+ if(db.ProtectedMediaSource&&pending.length){
+  const hosted=rowsOf(await db.ProtectedMediaSource.filter({video_id:{$in:pending.map(v=>v.id)}},'id',100));
+  if(!Array.isArray(hosted))throw Error('Hosted source lookup failed');
+  const seen=new Set<string>(),blocked=new Set<string>();
+  for(const row of hosted){if(seen.has(row.video_id))throw Error('Conflicting hosted media sources');seen.add(row.video_id);if(typeof row.video_url==='string'&&row.video_url.trim())blocked.add(row.video_id);}
+  videos=pending.filter(v=>!blocked.has(v.id));
+ }else videos=pending;
  if(!videos.length)return;
  const ids=videos.map(v=>v.id),query={video_id:{$in:ids}};
  const list=async()=>{const r=rowsOf(await db.LicensedEmbedSource.filter(query,'id',100));if(!Array.isArray(r))throw Error('Mapping lookup failed');return r;};
@@ -183,7 +209,7 @@ export async function ingestApproved(db:any,b:any){
  const episodes=b.season.episodes.map((e:any)=>normalizeEpisode(e,season)).filter(Boolean).sort((a:any,b:any)=>a.episode_number-b.episode_number);
  if(new Set(episodes.map((e:any)=>e.episode_number)).size!==episodes.length)throw Error('Duplicate provider episodes');
  const after=season===cursor?(row.wwe_refresh===true?row.wwe_refresh_episode||0:row.import_episode||0):0;
- const remaining=episodes.filter((e:any)=>e.episode_number>after),batch=remaining.slice(0,cfg.import_speed==='fast'?25:15);
+ const remaining=episodes.filter((e:any)=>e.episode_number>after),batch=remaining.slice(0,cfg.import_speed==='fast'?40:15);
  const query=legacy?{series_id:parent.id}:{series_id:parent.id,season_number:season},current=await readAll(db.Video,query);
  const known=legacy?legacyEpisodeIndex(current,episodes):null;
  if(known&&known.uncertain.length&&episodes.some(e=>!known.numbers.has(e.episode_number))){
@@ -223,5 +249,5 @@ export async function ingestApproved(db:any,b:any){
  }
  await save({import_season:next,import_episode:more?batch[batch.length-1].episode_number:0,imported_episodes:(row.imported_episodes||0)+creates.length,...(done?{status:'added',library_backfill:false}:{})});
  return {status:done?'added':'progress',created:creates.length,season};
- }catch{return markImportFailure(db,row.id);}
+ }catch(e:any){if(Number(e?.response?.status||e?.status)===429)return {status:'rate_limited'};return markImportFailure(db,row.id);}
 }
