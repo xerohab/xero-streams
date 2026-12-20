@@ -1,3 +1,4 @@
+import BulkCatalogLabels from "@/components/admin/BulkCatalogLabels";
 import ProtectedSources from "@/components/admin/ProtectedSources";
 import CatalogAnalytics from "@/components/admin/CatalogAnalytics";
 import CatalogHealth from "@/components/admin/CatalogHealth";
@@ -65,6 +66,10 @@ const ADMIN_SECTIONS = [
       {
         "id": "franchise",
         "label": "Add Franchise"
+      },
+      {
+        "id": "bulk-labels",
+        "label": "Bulk Labels"
       },
       {
         "id": "franchiseedit",
@@ -346,6 +351,7 @@ export default function Admin() {
             </div>
           </nav>
 
+          <TabsContent value="bulk-labels"><BulkCatalogLabels /></TabsContent>
           <TabsContent value="curated"><CuratedCollections /></TabsContent>
           <TabsContent value="catalog-analytics"><CatalogAnalytics /></TabsContent>
           <TabsContent value="catalog-health"><CatalogHealth /></TabsContent>

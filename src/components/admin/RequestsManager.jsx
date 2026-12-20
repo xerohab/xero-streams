@@ -1,3 +1,5 @@
+import RequestContentPicker from "@/components/admin/RequestContentPicker";
+import {requestStatusLabel} from "@/lib/requestStatus";
 import React from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -9,6 +11,7 @@ export default function RequestsManager() {
   const queryClient = useQueryClient();
 
   const [activeTab, setActiveTab] = React.useState("content");
+  const [links,setLinks]=React.useState({});
 
   const { data: requests = [], isLoading: isLoadingContent } = useQuery({
     queryKey: ["content_requests_all"],
@@ -27,22 +30,17 @@ export default function RequestsManager() {
     queryFn: () => base44.entities.User.list()
   });
 
-  const markFulfilled = useMutation({
-    mutationFn: async (req) => {
-      await base44.entities.ContentRequest.update(req.id, { status: "fulfilled" });
-      const user = users.find(u => u.id === req.user_id);
-      if (user?.email) {
-        await base44.integrations.Core.SendEmail({
-          to: user.email,
-          subject: `Your content request "${req.title}" is now available!`,
-          body: `Hi ${user.full_name || 'there'},\n\nGreat news! The content you requested ("${req.title}") is now available on our platform. Log in to check it out!\n\nEnjoy!`
-        });
-      }
+  const changeStatus = useMutation({
+    mutationFn: async ({req,status}) => {
+      const result=await base44.functions.invoke("streamingCommunity",{action:"requestStatus",id:req.id,status,link:status==="fulfilled"?links[req.id]:undefined});
+      if(!result.data?.ok)throw Error(result.data?.error||"Request update failed");
+      return {status,notified:result.data.notified};
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries(["content_requests_all"]);
-      toast.success("Request marked as fulfilled and email sent!");
-    }
+    onSuccess: ({status,notified}) => {
+      queryClient.invalidateQueries({queryKey:["content_requests_all"]});
+      queryClient.invalidateQueries({queryKey:["cinema_catalog"]});
+      toast.success(status==="fulfilled"?(notified?"Request fulfilled and viewer notified":"Request fulfilled; email was not sent"):"Request status updated");
+    },onError:err=>toast.error(err.message)
   });
 
   const deleteRequest = useMutation({
@@ -103,18 +101,14 @@ export default function RequestsManager() {
                 <div>
                   <h4 className="font-bold text-lg">{req.title}</h4>
                   {req.description && <p className="text-muted-foreground text-sm mt-1">{req.description}</p>}
+                  {req.status!=="fulfilled"&&<RequestContentPicker request={req} disabled={changeStatus.isPending} onChange={link=>setLinks(old=>({...old,[req.id]:link}))}/>}
                   <p className="text-xs text-muted-foreground mt-2 flex items-center gap-1">
                     <UserIcon className="w-3 h-3" /> {u?.email || "Unknown User"}
                   </p>
                 </div>
                 <div className="flex flex-col items-end gap-2 shrink-0">
-                  {req.status === "pending" ? (
-                    <Button size="sm" onClick={() => markFulfilled.mutate(req)} disabled={markFulfilled.isPending} className="bg-green-600 hover:bg-green-700">
-                      <CheckCircle2 className="w-4 h-4 mr-2" /> Mark Fulfilled & Notify
-                    </Button>
-                  ) : (
-                    <span className="text-xs font-semibold text-green-500 bg-green-500/10 px-2 py-1 rounded">Fulfilled</span>
-                  )}
+                  <span className="text-xs font-semibold text-primary">{requestStatusLabel(req.status)}</span>
+                  {req.status!=="fulfilled"&&<><select aria-label="Request status" className="rounded border bg-background p-2 text-sm" disabled={changeStatus.isPending} value={req.status} onChange={e=>changeStatus.mutate({req,status:e.target.value})}><option value="pending">Pending</option><option value="approved">Approved</option><option value="processing">Processing</option><option value="declined">Declined</option></select><Button size="sm" disabled={changeStatus.isPending} onClick={()=>changeStatus.mutate({req,status:"fulfilled"})}><CheckCircle2 className="w-4 h-4 mr-2"/>Mark Fulfilled & Notify</Button></>}
                   <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive h-8" onClick={() => deleteRequest.mutate(req.id)}>
                     Delete
                   </Button>

@@ -23,6 +23,12 @@ export default function StatusBadge({ status, className }) {
     tone = SOLID;
   } else if (s === "VIEWER REQUESTED") {
     tone = "border border-sky-400/50 bg-sky-950 text-sky-100";
+  } else if (["NEW SEASON","QUALITY UPGRADED","COMPLETE SERIES"].includes(s)) {
+    tone = "border border-emerald-500/40 bg-emerald-950 text-emerald-100";
+  } else if (["EARLY ACCESS","TRENDING","STAFF PICK"].includes(s)) {
+    tone = OUTLINE;
+  } else if (s === "XERO EXCLUSIVE") {
+    tone = SOLID;
   } else if (s === "COLLECTION") {
     tone = OUTLINE;
     icon = <Layers className="h-2.5 w-2.5" />;

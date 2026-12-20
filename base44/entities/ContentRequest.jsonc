@@ -15,13 +15,61 @@
       "type": "string",
       "enum": [
         "pending",
-        "fulfilled"
+        "approved",
+        "processing",
+        "fulfilled",
+        "declined"
       ],
       "default": "pending"
+    },
+    "fulfilled_content_type": {
+      "type": "string",
+      "enum": [
+        "video",
+        "series",
+        "franchise"
+      ]
+    },
+    "fulfilled_content_id": {
+      "type": "string"
     }
   },
   "required": [
     "user_id",
     "title"
-  ]
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.user_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$and": [
+        {
+          "data.user_id": "{{user.id}}"
+        },
+        {
+          "data.status": "pending"
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
 }

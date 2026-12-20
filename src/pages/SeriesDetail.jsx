@@ -1,3 +1,4 @@
+import EditorialBadges from "@/components/browse/EditorialBadges";
 import { mediaCatalogueQuery } from "@/components/browse/loadMediaRecords";
 import {useProfile} from "@/lib/ProfileContext";
 import {allowsKidsContent, hasPlaybackSource} from "@/lib/parentalControls";
@@ -200,7 +201,7 @@ export default function SeriesDetail() {
         backTo={from}
         eyebrow={<>
           <StatusBadge status="TV Series" />
-          {series.is_requested === true && <StatusBadge status="Viewer Requested" />}
+          {series.is_requested === true && <StatusBadge status="Viewer Requested" />}<EditorialBadges record={series} />
           {isUpdated && <StatusBadge status="UPDATED" />}
           {!kids && franchise && <Link to={`/franchise?id=${franchise.id}`} className="text-xs font-semibold text-primary hover:underline">{franchise.title} Collection</Link>}
         </>}

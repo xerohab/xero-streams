@@ -1,3 +1,4 @@
+import EditorialBadgesPicker from "@/components/admin/EditorialBadgesPicker";
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -24,7 +25,7 @@ export default function EditSeriesModal({ series, franchises = [], open, onClose
     franchise_id: series?.franchise_id || "",
     sort_order: series?.sort_order ?? "",
     is_adult: series?.is_adult || false,
-    is_requested: series?.is_requested === true,
+    is_requested: series?.is_requested === true, editorial_badges: series?.editorial_badges || [],
     main_cast: (series?.main_cast || []).join(", "),
     guest_stars: (series?.guest_stars || []).join(", "),
     director_or_creator: series?.director_or_creator || "",
@@ -219,6 +220,7 @@ export default function EditSeriesModal({ series, franchises = [], open, onClose
               <img src={form.cover_image} alt="Preview" className="h-16 rounded object-cover border border-border mt-1" />
             )}
           </div>
+          <EditorialBadgesPicker value={form.editorial_badges} onChange={v => update("editorial_badges", v)} />
           <div className="flex items-center gap-3 rounded-lg border border-border bg-secondary/40 p-3">
             <Switch aria-label="Viewer requested" checked={form.is_requested === true} onCheckedChange={(v) => update("is_requested", v)} />
             <div>

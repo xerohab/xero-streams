@@ -1,3 +1,4 @@
+import EditorialBadges from "@/components/browse/EditorialBadges";
 import { hasPlaybackSource } from "@/lib/parentalControls";
 import React from "react";
 import { Link } from "react-router-dom";
@@ -18,7 +19,7 @@ export default function MediaPreview({ item, type, isUpdated, isPremium, onDownl
   return (
     <div className="space-y-2.5">
       <div className="flex flex-wrap gap-1.5">
-        {collection && <StatusBadge status="COLLECTION" />}
+        {collection && <StatusBadge status="COLLECTION" />}{item.is_requested === true && <StatusBadge status="Viewer Requested" />}<EditorialBadges record={item} />
         {episode && item.episode_number > 0 && <StatusBadge status={`EP ${item.episode_number}`} />}
         {isUpdated && <StatusBadge status={!collection && isRecentlyUpdated(toActivityTimestamp(item.created_date)) ? "NEW" : "UPDATED"} />}
         {!collection && !series && !playable && <StatusBadge status="Coming Soon" />}

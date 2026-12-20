@@ -1,3 +1,4 @@
+import EditorialBadgesPicker from "@/components/admin/EditorialBadgesPicker";
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
@@ -29,7 +30,7 @@ export default function SeriesForm({ franchises = [], onSuccess }) {
     genres: [],
     franchise_id: "",
     is_adult: false,
-    is_requested: false,
+    is_requested: false, editorial_badges: [],
     main_cast: "",
     guest_stars: "",
     director_or_creator: "",
@@ -110,7 +111,7 @@ export default function SeriesForm({ franchises = [], onSuccess }) {
       genres: form.genres.length ? form.genres : undefined,
       franchise_id: form.franchise_id || undefined,
       is_adult: form.is_adult,
-      is_requested: form.is_requested,
+      is_requested: form.is_requested, editorial_badges: form.editorial_badges || [],
       main_cast: form.main_cast ? form.main_cast.split(",").map(s => s.trim()).filter(Boolean) : undefined,
       guest_stars: form.guest_stars ? form.guest_stars.split(",").map(s => s.trim()).filter(Boolean) : undefined,
       director_or_creator: form.director_or_creator || undefined,
@@ -140,7 +141,7 @@ export default function SeriesForm({ franchises = [], onSuccess }) {
       toast.success("Series created!");
     }
 
-    setForm({ title: "", description: "", cover_image: "", genres: [], franchise_id: "", is_adult: false, is_requested: false, main_cast: "", guest_stars: "", director_or_creator: "", age_rating: "", runtime_or_episodes: "" });
+    setForm({ title: "", description: "", cover_image: "", genres: [], franchise_id: "", is_adult: false, is_requested: false, editorial_badges: [], main_cast: "", guest_stars: "", director_or_creator: "", age_rating: "", runtime_or_episodes: "" });
     setBulkCount(2);
     setSubmitting(false);
     onSuccess?.();
@@ -286,6 +287,7 @@ export default function SeriesForm({ franchises = [], onSuccess }) {
         )}
       </div>
 
+      <EditorialBadgesPicker value={form.editorial_badges} onChange={v => update("editorial_badges", v)} />
       <div className="flex items-center gap-3 rounded-lg border border-border bg-secondary/40 p-3">
         <Switch aria-label="Viewer requested" checked={form.is_requested === true} onCheckedChange={(v) => update("is_requested", v)} />
         <div>

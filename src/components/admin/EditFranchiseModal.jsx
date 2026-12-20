@@ -1,3 +1,4 @@
+import EditorialBadgesPicker from "@/components/admin/EditorialBadgesPicker";
 import React, { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -22,7 +23,7 @@ export default function EditFranchiseModal({ franchise, franchises = [], open, o
     cover_image: franchise?.cover_image || "",
     genres: franchise?.genres || [],
     parent_id: franchise?.parent_id || "",
-    is_requested: franchise?.is_requested === true,
+    is_requested: franchise?.is_requested === true, editorial_badges: franchise?.editorial_badges || [],
   });
   const [saving, setSaving] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
@@ -39,7 +40,7 @@ export default function EditFranchiseModal({ franchise, franchises = [], open, o
         cover_image: franchise.cover_image || "",
         genres: franchise.genres || [],
         parent_id: franchise.parent_id || "",
-        is_requested: franchise.is_requested === true,
+        is_requested: franchise.is_requested === true, editorial_badges: franchise.editorial_badges || [],
       });
     }
   }, [franchise]);
@@ -201,6 +202,7 @@ export default function EditFranchiseModal({ franchise, franchises = [], open, o
               <img src={form.cover_image} alt="Preview" className="h-16 rounded object-cover border border-border mt-1" />
             )}
           </div>
+          <EditorialBadgesPicker value={form.editorial_badges} onChange={v => update("editorial_badges", v)} />
           <div className="flex items-center gap-3 rounded-lg border border-border bg-secondary/40 p-3">
             <Switch aria-label="Viewer requested" checked={form.is_requested === true} onCheckedChange={(v) => update("is_requested", v)} />
             <div>

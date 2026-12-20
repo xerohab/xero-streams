@@ -2,6 +2,7 @@
   "name": "Franchise",
   "type": "object",
   "properties": {
+    "editorial_badges": {"type":"array","items":{"type":"string","enum":["New Season","Early Access","Xero Exclusive","Quality Upgraded","Complete Series","Trending","Staff Pick"]},"default":[],"description":"Optional administrator-selected content labels"},
     "is_requested": {
       "type": "boolean",
       "default": false,

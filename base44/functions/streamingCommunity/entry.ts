@@ -21,11 +21,36 @@ export default async function(req: Request) {
    }
    return Response.json({rankings:[...totals].sort((a,b)=>b[1]-a[1]).slice(0,100).map(([key])=>({key}))});
   }
+  if(action==='requestStatus'){
+   if(user?.role!=='admin'||user.is_banned) return Response.json({error:'Forbidden'},{status:403});
+   const status=body.status;
+   if(typeof body.id!=='string'||!['pending','approved','processing','fulfilled','declined'].includes(status))return Response.json({error:'Invalid request status'},{status:400});
+   const record=(await db.ContentRequest.filter({id:body.id},'id',1))[0];
+   if(!record)return Response.json({error:'Request not found'},{status:404});
+   if(record.status==='fulfilled')return Response.json({error:'Request is already fulfilled'},{status:409});
+   const update={status,fulfilled_content_type:undefined,fulfilled_content_id:''};
+   if(status==='fulfilled'&&body.link){
+    const type=body.link.type, id=body.link.id, entity=({video:'Video',series:'Series',franchise:'Franchise'})[type];
+    if(!['video','series','franchise'].includes(type)||!entity||typeof id!=='string')return Response.json({error:'Invalid catalogue item'},{status:400});
+    const item=(await db[entity].filter({id},'id',1))[0];
+    if(!item||item.is_adult||item.coming_soon||item.content_type==='book'||(type==='video'&&!item.has_playback&&!item.video_url))return Response.json({error:'Catalogue item is not available'},{status:400});
+    await db[entity].update(id,{is_requested:true});
+    Object.assign(update,{fulfilled_content_type:type,fulfilled_content_id:id});
+   }
+   await db.ContentRequest.update(record.id,update);
+   let notified=false;
+   if(status==='fulfilled'){
+    try{const recipient=(await db.User.filter({id:record.user_id},'id',1))[0];
+      if(recipient?.email){const route=update.fulfilled_content_type==='series'?'/series':update.fulfilled_content_type==='franchise'?'/franchise':'/watch';const url=update.fulfilled_content_id?'https://xerostreams.com'+route+'?id='+encodeURIComponent(update.fulfilled_content_id):'https://xerostreams.com';await base.asServiceRole.integrations.Core.SendEmail({to:recipient.email,subject:'Your XeroStreams request is available',body:'Your requested title "'+record.title+'" is now available. View it here: '+url});notified=true;}
+    }catch{ /* status and link are saved even if the notification fails */ }
+   }
+   return Response.json({ok:true,notified});
+  }
   if(action==='votes'){
-   const requests=await db.ContentRequest.filter({status:'pending'},'-created_date',100);
+   const requests=await db.ContentRequest.filter({status:{$in:['pending','approved','processing']}},'-created_date',100);
    const ids=requests.map(r=>r.id);
    const votes=ids.length?await db.RequestVote.filter({request_id:{$in:ids}},'-created_date',5000):[];
-   return Response.json({requests:requests.map(r=>({id:r.id,title:r.title,count:new Set(votes.filter(v=>v.request_id===r.id).map(v=>v.user_id)).size})).sort((a,b)=>b.count-a.count)});
+   return Response.json({requests:requests.map(r=>({id:r.id,title:r.title,status:r.status,count:new Set(votes.filter(v=>v.request_id===r.id).map(v=>v.user_id)).size})).sort((a,b)=>b.count-a.count)});
   }
   return Response.json({error:'Unknown action'},{status:400});
  } catch(e){return Response.json({error:'Community data unavailable'},{status:500});}

@@ -1,3 +1,4 @@
+import EditorialBadgesPicker from "@/components/admin/EditorialBadgesPicker";
 import React, { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
@@ -19,7 +20,7 @@ export default function FranchiseForm({ onSuccess }) {
   const [fetchingAiInfo, setFetchingAiInfo] = useState(false);
   const [fetchingPoster, setFetchingPoster] = useState(false);
   const [aiNaming, setAiNaming] = useState(false);
-  const [form, setForm] = useState({ title: "", description: "", cover_image: "", genres: [], parent_id: "", is_requested: false });
+  const [form, setForm] = useState({ title: "", description: "", cover_image: "", genres: [], parent_id: "", is_requested: false, editorial_badges: [] });
 
   const [franchises, setFranchises] = useState([]);
   useEffect(() => {
@@ -99,7 +100,7 @@ export default function FranchiseForm({ onSuccess }) {
       parent_id: form.parent_id || undefined,
     });
     toast.success("Franchise created!");
-    setForm({ title: "", description: "", cover_image: "", genres: [], parent_id: "", is_requested: false });
+    setForm({ title: "", description: "", cover_image: "", genres: [], parent_id: "", is_requested: false, editorial_badges: [] });
     onSuccess?.();
   };
 
@@ -191,6 +192,7 @@ export default function FranchiseForm({ onSuccess }) {
           <img src={form.cover_image} alt="Cover preview" className="h-20 rounded object-cover border border-border" />
         )}
       </div>
+      <EditorialBadgesPicker value={form.editorial_badges} onChange={v => update("editorial_badges", v)} />
       <div className="flex items-center gap-3 rounded-lg border border-border bg-secondary/40 p-3">
         <Switch aria-label="Viewer requested" checked={form.is_requested === true} onCheckedChange={(v) => update("is_requested", v)} />
         <div>

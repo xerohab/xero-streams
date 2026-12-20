@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Menu, X, HomeIcon, Film, Tv, BookOpen, Crown } from "lucide-react";
+import { Menu, X, HomeIcon, Film, Tv, BookOpen, Crown, CalendarDays } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const LINKS = [
@@ -8,6 +8,7 @@ const LINKS = [
   { to: "/movies", label: "Movies", Icon: Film },
   { to: "/tv-series", label: "TV Series", Icon: Tv },
   { to: "/books", label: "Books", Icon: BookOpen },
+  { to: "/releases", label: "Release Calendar", Icon: CalendarDays },
 ];
 
 /** Phone-only menu so Books (and Premium) stay reachable without crowding the 5-item bottom bar. */

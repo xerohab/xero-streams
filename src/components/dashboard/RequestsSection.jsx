@@ -1,3 +1,5 @@
+import {requestStatusLabel,requestContentPath} from "@/lib/requestStatus";
+import {Link} from "react-router-dom";
 import React, { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { Loader2, MessageSquare, Plus } from "lucide-react";
@@ -73,9 +75,9 @@ export default function RequestsSection({ userId, hasAccess, requests, onChanged
               <div className="grid gap-2">
                 {requests.map((req) => (
                   <div key={req.id} className="flex items-center justify-between rounded-lg bg-secondary p-3">
-                    <p className="font-semibold">{req.title}</p>
+                    <div><p className="font-semibold">{req.title}</p>{requestContentPath(req)&&<Link className="text-xs text-primary underline" to={requestContentPath(req)}>Watch requested title</Link>}</div>
                     <span className={`rounded px-2 py-0.5 text-[10px] font-black uppercase tracking-wider ${req.status === "fulfilled" ? "bg-primary text-primary-foreground" : "border border-border text-muted-foreground"}`}>
-                      {req.status === "fulfilled" ? "Available Now" : "Pending"}
+                      {requestStatusLabel(req.status)}
                     </span>
                   </div>
                 ))}
@@ -86,7 +88,7 @@ export default function RequestsSection({ userId, hasAccess, requests, onChanged
       </div>
       <div className="mt-4 rounded-lg border border-border bg-card p-4"><h3 className="font-bold mb-3">Community Requests</h3>
         {community.length===0 && <p className="text-sm text-muted-foreground">No pending requests to vote on.</p>}
-        {community.map(req=><div key={req.id} className="flex items-center justify-between gap-3 border-b border-border py-2"><span className="text-sm">{req.title} · {req.count} votes</span><Button size="sm" variant={votes.some(v=>v.request_id===req.id)?"default":"outline"} disabled={voteBusy} onClick={()=>toggleVote(req.id)}>{votes.some(v=>v.request_id===req.id)?"Voted":"Vote"}</Button></div>)}
+        {community.map(req=><div key={req.id} className="flex items-center justify-between gap-3 border-b border-border py-2"><span className="text-sm">{req.title} · {req.count} votes · {requestStatusLabel(req.status)}</span><Button size="sm" variant={votes.some(v=>v.request_id===req.id)?"default":"outline"} disabled={voteBusy} onClick={()=>toggleVote(req.id)}>{votes.some(v=>v.request_id===req.id)?"Voted":"Vote"}</Button></div>)}
         {voteError&&<p role="alert" className="text-sm text-red-400">{voteError}</p>}
       </div>
     </section>

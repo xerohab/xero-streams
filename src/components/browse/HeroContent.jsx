@@ -1,3 +1,4 @@
+import EditorialBadges from "@/components/browse/EditorialBadges";
 import { hasPlaybackSource } from "@/lib/parentalControls";
 import React from "react";
 import { Link } from "react-router-dom";
@@ -40,7 +41,7 @@ export default function HeroContent({ slide, active, reducedMotion }) {
       <h1 className={`home-hero-title ${title.length > 28 ? "home-hero-title-long" : ""}`}>{title}</h1>
       <div className="home-hero-meta">
         {collection && <StatusBadge status="COLLECTION" />}
-        {data.is_requested === true && <StatusBadge status="Viewer Requested" />}
+        {data.is_requested === true && <StatusBadge status="Viewer Requested" />}<EditorialBadges record={data} />
         {updated && <StatusBadge status={fresh ? "NEW" : "UPDATED"} />}
         {metaParts.map((part, i) => (
           <React.Fragment key={i}>

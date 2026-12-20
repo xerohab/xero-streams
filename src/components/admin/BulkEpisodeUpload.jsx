@@ -1,3 +1,4 @@
+import EditorialBadgesPicker from "@/components/admin/EditorialBadgesPicker";
 import {createAdminVideo,updateAdminVideo,bulkCreateAdminVideos} from "@/lib/adminVideoWrites";
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
@@ -30,7 +31,7 @@ const emptyEpisode = () => ({
   uploadStatus: "",
   uploaded: false,
   coming_soon: false,
-  is_requested: false,
+  is_requested: false, editorial_badges: [],
   release_date: "",
 });
 
@@ -177,7 +178,7 @@ export default function BulkEpisodeUpload({ seriesList, isMovieMode = false, onS
         quality: finalQuality,
         quality_notes: ep.quality_notes || undefined,
         coming_soon: ep.coming_soon,
-        is_requested: ep.is_requested === true,
+        is_requested: ep.is_requested === true, editorial_badges: ep.editorial_badges || [],
         release_date: ep.release_date || undefined,
         genres: ep.genres.length ? ep.genres : undefined,
       });
@@ -359,6 +360,7 @@ export default function BulkEpisodeUpload({ seriesList, isMovieMode = false, onS
             )}
 
             <div className="flex flex-col gap-2 p-2 bg-amber-500/10 border border-amber-500/30 rounded-md">
+              <EditorialBadgesPicker value={ep.editorial_badges} onChange={v => updateEp(index, "editorial_badges", v)} />
               <div className="flex items-center gap-3 rounded-lg border border-border bg-secondary/40 p-3">
                 <Switch aria-label="Viewer requested" checked={ep.is_requested === true} onCheckedChange={(v) => updateEp(index, "is_requested", v)} />
                 <div>

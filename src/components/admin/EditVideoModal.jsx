@@ -1,3 +1,4 @@
+import EditorialBadgesPicker from "@/components/admin/EditorialBadgesPicker";
 import {loadAdminVideoSource,updateAdminVideo} from "@/lib/adminVideoWrites";
 import React, { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
@@ -28,7 +29,7 @@ export default function EditVideoModal({ video, seriesList, franchises = [], cat
     duration: video?.duration || "",
     is_featured: video?.is_featured || false,
     is_adult: video?.is_adult || false,
-    is_requested: video?.is_requested === true,
+    is_requested: video?.is_requested === true, editorial_badges: video?.editorial_badges || [],
     content_type: video?.content_type || "movie",
     quality: video?.quality || "Unknown",
     quality_notes: video?.quality_notes || "",
@@ -179,7 +180,7 @@ export default function EditVideoModal({ video, seriesList, franchises = [], cat
         duration: video.duration || "",
         is_featured: video.is_featured || false,
         is_adult: video.is_adult || false,
-        is_requested: video.is_requested === true,
+        is_requested: video.is_requested === true, editorial_badges: video.editorial_badges || [],
         content_type: video.content_type || "movie",
         quality: video.quality || "Unknown",
         quality_notes: video.quality_notes || "",
@@ -452,6 +453,7 @@ export default function EditVideoModal({ video, seriesList, franchises = [], cat
               </div>
             ))}
           </div>
+          <EditorialBadgesPicker value={form.editorial_badges} onChange={v => update("editorial_badges", v)} />
           <div className="flex items-center gap-3 rounded-lg border border-border bg-secondary/40 p-3">
             <Switch aria-label="Viewer requested" checked={form.is_requested === true} onCheckedChange={(v) => update("is_requested", v)} />
             <div>

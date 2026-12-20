@@ -11,10 +11,12 @@ import HeroSection from "@/components/browse/HeroSection";
 import HomeContinueWatching from "@/components/browse/HomeContinueWatching";
 import HomeMediaSection from "@/components/browse/HomeMediaSection";
 import useHomeCatalog from "@/components/browse/useHomeCatalog";
+import {buildDiscoveryRows} from "@/lib/catalogDiscovery";
 import "@/components/browse/HomeCinema.css";
 
 export default function Home() {
   const catalog = useHomeCatalog();
+  const discovery = buildDiscoveryRows(catalog);
   const {data:curated=[]}=useQuery({queryKey:["curated-home"],queryFn:()=>base44.entities.CuratedCollection.filter({enabled:true},"sort_order",50),retry:false});
   const lookup=new Map([...catalog.movies,...catalog.tv,...catalog.movieFranchises,...catalog.tvFranchises].map(i=>[i.type+":"+i.data.id,i]));
   const navigate = useNavigate();
@@ -62,6 +64,9 @@ export default function Home() {
             <HomeMediaSection title="Latest TV Franchises" items={catalog.tvFranchises} to="/tv-series" id="home-tv-franchises" />
           </React.Fragment>}
         </section>}
+        {catalog.rows.includes("latest") && <><HomeMediaSection title="You Asked, We Delivered" items={discovery.requested} id="home-requested"/><HomeMediaSection title="New Episodes This Week" items={discovery.newEpisodes} id="home-episodes"/><HomeMediaSection title="Coming Next Week" items={discovery.upcoming} to="/releases" id="home-upcoming"/></>}
+        {showMovies && <HomeMediaSection title="Hidden Gems" items={discovery.hiddenGems} id="home-hidden-gems"/>}
+        {showTv && <HomeMediaSection title="Binge-Worthy Box Sets" items={discovery.boxSets} id="home-box-sets"/>}
         <HomeMediaSection title="Top 10 This Week" items={rankedItems} id="home-top-ten" limit={10} />
         {catalog.user && <HomeMediaSection title="Because You Watched" items={recommendations} id="home-recommendations" />}
         {collections.length>0&&<section className="home-section"><h2 className="font-bold uppercase tracking-widest text-sm mb-4">Explore Collections</h2><div className="flex flex-wrap gap-2">{collections.map(c=><button key={c.name} type="button" aria-pressed={collection===c.name} onClick={()=>setCollection(collection===c.name?"":c.name)} className="rounded-lg border border-border px-4 py-2 text-sm hover:border-primary">{c.name}</button>)}</div>{collections.filter(c=>c.name===collection).map(c=><HomeMediaSection key={c.name} title={c.name} items={c.items} id="home-curated"/>)}</section>}

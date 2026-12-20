@@ -1,3 +1,4 @@
+import EditorialBadges from "@/components/browse/EditorialBadges";
 import { hasPlaybackSource } from "@/lib/parentalControls";
 import React from "react";
 import { Link } from "react-router-dom";
@@ -12,7 +13,7 @@ export default function WatchInfo({ video, series }) {
     <section className="max-w-4xl py-7 md:py-9">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         {series ? <Link to={`/series?id=${series.id}`} className="text-xs font-bold uppercase tracking-widest text-primary">{series.title}{video.episode_number > 0 && ` · Episode ${video.episode_number}`}</Link> : <StatusBadge status="Movie" />}
-        {video.is_requested === true && <StatusBadge status="Viewer Requested" />}
+        {video.is_requested === true && <StatusBadge status="Viewer Requested" />}<EditorialBadges record={video} />
         {updated && <StatusBadge status="UPDATED" />}
         {(video.coming_soon || !hasPlaybackSource(video)) && <StatusBadge status="Coming Soon" />}
       </div>

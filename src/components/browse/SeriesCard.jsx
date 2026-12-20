@@ -1,3 +1,4 @@
+import EditorialBadges from "@/components/browse/EditorialBadges";
 import React from "react";
 import { Tv } from "lucide-react";
 import MediaCard from "@/components/browse/MediaCard";
@@ -20,7 +21,7 @@ export default function SeriesCard({ series, isUpdated }) {
       badges={
         <>
           {isUpdated && <StatusBadge status={isRecentlyUpdated(toActivityTimestamp(series.created_date)) ? "NEW" : "UPDATED"} />}
-          {series.is_requested === true && <StatusBadge status="Viewer Requested" />}
+          {series.is_requested === true && <StatusBadge status="Viewer Requested" />}<EditorialBadges record={series} />
           {series.is_adult && <StatusBadge status="18+" />}
         </>
       }

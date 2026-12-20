@@ -1,3 +1,4 @@
+import EditorialBadgesPicker from "@/components/admin/EditorialBadgesPicker";
 import {createAdminVideo,updateAdminVideo,bulkCreateAdminVideos} from "@/lib/adminVideoWrites";
 import React, { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
@@ -34,7 +35,7 @@ export default function VideoUploadForm({ seriesList, franchises = [], onSuccess
     duration: "",
     is_featured: false,
     is_adult: false,
-    is_requested: false,
+    is_requested: false, editorial_badges: [],
     content_type: "movie",
     quality: "Unknown",
     quality_notes: "",
@@ -157,7 +158,7 @@ export default function VideoUploadForm({ seriesList, franchises = [], onSuccess
       duration: "",
       is_featured: false,
       is_adult: false,
-      is_requested: false,
+      is_requested: false, editorial_badges: [],
       content_type: "movie",
       quality: "Unknown",
       quality_notes: "",
@@ -635,6 +636,7 @@ export default function VideoUploadForm({ seriesList, franchises = [], onSuccess
         </div>
       </div>
 
+      <EditorialBadgesPicker value={form.editorial_badges} onChange={v => update("editorial_badges", v)} />
       <div className="flex items-center gap-3 rounded-lg border border-border bg-secondary/40 p-3">
         <Switch aria-label="Viewer requested" checked={form.is_requested === true} onCheckedChange={(v) => update("is_requested", v)} />
         <div>

@@ -1,3 +1,4 @@
+import EditorialBadges from "@/components/browse/EditorialBadges";
 import React from "react";
 import { Layers } from "lucide-react";
 import MediaCard from "@/components/browse/MediaCard";
@@ -20,7 +21,7 @@ export default function FranchiseCard({ franchise, itemCount, isUpdated }) {
         <>
           {isUpdated && <StatusBadge status="UPDATED" />}
           <StatusBadge status="COLLECTION" />
-          {franchise.is_requested === true && <StatusBadge status="Viewer Requested" />}
+          {franchise.is_requested === true && <StatusBadge status="Viewer Requested" />}<EditorialBadges record={franchise} />
         </>
       }
       popover={{ item: franchise, type: "franchise", isUpdated }}

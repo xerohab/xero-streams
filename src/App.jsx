@@ -9,6 +9,7 @@ import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import { CastProvider } from '@/lib/CastContext';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 import Home from '@/pages/Home';
+import ReleaseCalendar from '@/pages/ReleaseCalendar';
 import Watch from '@/pages/Watch';
 import Admin from '@/pages/Admin';
 import SeriesDetail from '@/pages/SeriesDetail';
@@ -93,6 +94,7 @@ const AuthenticatedApp = () => {
       <Route path="/profiles" element={<ProfileSelect />} />
       <Route element={<ProfileRouteGate />}>
       <Route path="/" element={<Home />} />
+      <Route path="/releases" element={<ReleaseCalendar />} />
       <Route path="/watch" element={<Watch />} />
       <Route path="/admin" element={<Admin />} />
       <Route path="/series" element={<SeriesDetail />} />

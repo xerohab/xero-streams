@@ -1,3 +1,4 @@
+import EditorialBadges from "@/components/browse/EditorialBadges";
 import { hasPlaybackSource } from "@/lib/parentalControls";
 import React from "react";
 import { Link } from "react-router-dom";
@@ -20,7 +21,7 @@ export default function HomeHoverPreview({ item, type, isUpdated, itemCount }) {
     <div className="home-hover-preview">
       {image && <div className="home-hover-artwork"><img src={image} alt="" /><div /></div>}
       <div className="home-hover-content">
-        <div className="flex flex-wrap gap-1.5">{collection && <StatusBadge status="COLLECTION" />}{episode && item.episode_number > 0 && <StatusBadge status={`EP ${item.episode_number}`} />}{isUpdated && <StatusBadge status={!collection && isRecentlyUpdated(toActivityTimestamp(item.created_date)) ? "NEW" : "UPDATED"} />}{item.quality && item.quality !== "Unknown" && <StatusBadge status={item.quality} />}</div>
+        <div className="flex flex-wrap gap-1.5">{collection && <StatusBadge status="COLLECTION" />}{item.is_requested === true && <StatusBadge status="Viewer Requested" />}<EditorialBadges record={item} />{episode && item.episode_number > 0 && <StatusBadge status={`EP ${item.episode_number}`} />}{isUpdated && <StatusBadge status={!collection && isRecentlyUpdated(toActivityTimestamp(item.created_date)) ? "NEW" : "UPDATED"} />}{item.quality && item.quality !== "Unknown" && <StatusBadge status={item.quality} />}</div>
         <h3>{item.title}</h3>
         <div className="home-hover-meta">{collection ? `${itemCount} ${itemCount === 1 ? "Title" : "Titles"}` : item.release_year || (series ? "TV Series" : episode ? "Episode" : "Movie")}{genres && <span> · {genres}</span>}{item.duration && <span> · {item.duration}</span>}</div>
         {item.description && <p className="line-clamp-3">{item.description}</p>}

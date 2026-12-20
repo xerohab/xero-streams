@@ -1,3 +1,4 @@
+import EditorialBadges from "@/components/browse/EditorialBadges";
 import { hasPlaybackSource } from "@/lib/parentalControls";
 import React from "react";
 import { useNavigate } from "react-router-dom";
@@ -36,7 +37,7 @@ export default function VideoCard({ video, isUpdated }) {
         <>
           {isUpdated && <StatusBadge status={isRecentlyUpdated(toActivityTimestamp(video.created_date)) ? "NEW" : "UPDATED"} />}
           {video.episode_number && video.content_type === "episode" && <StatusBadge status={`Ep ${video.episode_number}`} />}
-          {video.is_requested === true && <StatusBadge status="Viewer Requested" />}
+          {video.is_requested === true && <StatusBadge status="Viewer Requested" />}<EditorialBadges record={video} />
           {isComingSoon && <StatusBadge status="Coming Soon" />}
         </>
       }
