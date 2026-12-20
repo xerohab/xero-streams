@@ -36,7 +36,7 @@ export default function VideoCard({ video, isUpdated }) {
         <>
           {isUpdated && <StatusBadge status={isRecentlyUpdated(toActivityTimestamp(video.created_date)) ? "NEW" : "UPDATED"} />}
           {video.episode_number && video.content_type === "episode" && <StatusBadge status={`Ep ${video.episode_number}`} />}
-          {video.is_requested === true && <StatusBadge status="Item Requested" />}
+          {video.is_requested === true && <StatusBadge status="Viewer Requested" />}
           {isComingSoon && <StatusBadge status="Coming Soon" />}
         </>
       }

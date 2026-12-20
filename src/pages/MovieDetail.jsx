@@ -160,7 +160,7 @@ export default function MovieDetail() {
         title={video.title}
         FallbackIcon={Film}
         backTo={from}
-        eyebrow={<><StatusBadge status="Movie" />{video.is_requested === true && <StatusBadge status="Item Requested" />}{isRecentlyUpdated(toActivityTimestamp(video.content_updated_at)) && <StatusBadge status="UPDATED" />}{franchise && <Link to={`/franchise?id=${franchise.id}`} className="text-xs font-semibold text-primary hover:underline">{franchise.title} Collection</Link>}</>}
+        eyebrow={<><StatusBadge status="Movie" />{video.is_requested === true && <StatusBadge status="Viewer Requested" />}{isRecentlyUpdated(toActivityTimestamp(video.content_updated_at)) && <StatusBadge status="UPDATED" />}{franchise && <Link to={`/franchise?id=${franchise.id}`} className="text-xs font-semibold text-primary hover:underline">{franchise.title} Collection</Link>}</>}
         meta={
           <>
             {video.release_year ? <span>{video.release_year}</span> : (video.release_date && <span>{new Date(video.release_date).getFullYear()}</span>)}

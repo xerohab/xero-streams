@@ -360,9 +360,9 @@ export default function BulkEpisodeUpload({ seriesList, isMovieMode = false, onS
 
             <div className="flex flex-col gap-2 p-2 bg-amber-500/10 border border-amber-500/30 rounded-md">
               <div className="flex items-center gap-3 rounded-lg border border-border bg-secondary/40 p-3">
-                <Switch aria-label="Item requested" checked={ep.is_requested === true} onCheckedChange={(v) => updateEp(index, "is_requested", v)} />
+                <Switch aria-label="Viewer requested" checked={ep.is_requested === true} onCheckedChange={(v) => updateEp(index, "is_requested", v)} />
                 <div>
-                  <Label className="font-semibold">Item Requested</Label>
+                  <Label className="font-semibold">Viewer Requested</Label>
                   <p className="text-xs text-muted-foreground">Show a label on this title when it was requested by a viewer.</p>
                 </div>
               </div>

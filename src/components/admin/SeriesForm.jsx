@@ -287,9 +287,9 @@ export default function SeriesForm({ franchises = [], onSuccess }) {
       </div>
 
       <div className="flex items-center gap-3 rounded-lg border border-border bg-secondary/40 p-3">
-        <Switch aria-label="Item requested" checked={form.is_requested === true} onCheckedChange={(v) => update("is_requested", v)} />
+        <Switch aria-label="Viewer requested" checked={form.is_requested === true} onCheckedChange={(v) => update("is_requested", v)} />
         <div>
-          <Label className="font-semibold">Item Requested</Label>
+          <Label className="font-semibold">Viewer Requested</Label>
           <p className="text-xs text-muted-foreground">Show a label on this title when it was requested by a viewer.</p>
         </div>
       </div>

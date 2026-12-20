@@ -200,7 +200,7 @@ export default function SeriesDetail() {
         backTo={from}
         eyebrow={<>
           <StatusBadge status="TV Series" />
-          {series.is_requested === true && <StatusBadge status="Item Requested" />}
+          {series.is_requested === true && <StatusBadge status="Viewer Requested" />}
           {isUpdated && <StatusBadge status="UPDATED" />}
           {!kids && franchise && <Link to={`/franchise?id=${franchise.id}`} className="text-xs font-semibold text-primary hover:underline">{franchise.title} Collection</Link>}
         </>}

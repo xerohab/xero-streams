@@ -20,7 +20,7 @@ export default function SeriesCard({ series, isUpdated }) {
       badges={
         <>
           {isUpdated && <StatusBadge status={isRecentlyUpdated(toActivityTimestamp(series.created_date)) ? "NEW" : "UPDATED"} />}
-          {series.is_requested === true && <StatusBadge status="Item Requested" />}
+          {series.is_requested === true && <StatusBadge status="Viewer Requested" />}
           {series.is_adult && <StatusBadge status="18+" />}
         </>
       }

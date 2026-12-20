@@ -20,7 +20,7 @@ export default function FranchiseCard({ franchise, itemCount, isUpdated }) {
         <>
           {isUpdated && <StatusBadge status="UPDATED" />}
           <StatusBadge status="COLLECTION" />
-          {franchise.is_requested === true && <StatusBadge status="Item Requested" />}
+          {franchise.is_requested === true && <StatusBadge status="Viewer Requested" />}
         </>
       }
       popover={{ item: franchise, type: "franchise", isUpdated }}
