@@ -46,3 +46,15 @@ test('blanket owner authorization auto-approves new metadata but preserves skipp
  await ingestWorkerDiscovery(db,[[movie(1,'Film'),movie(3,'Skipped')],[],[],[]],1);
  assert.equal(records[0].status,'skipped');assert.equal(records[1].status,'approved');assert.equal(records[1].auto_import_authorized,true);
 });
+test('discovery search matches accent variants, retains results by ID, and advances separate queued searches',async()=>{
+ const {discoveryRegex,searchFilters,searchTerms,nextSearchState,searchState}=await import('../base44/shared/discoverySearch.ts');
+ assert.match('Pokémon Horizons',new RegExp(discoveryRegex('Pokemon'),'i'));
+ assert.ok(searchTerms('Marvel').includes('Avengers'));
+ const cfg={search_id:'job',search_query:'Marvel',search_status:'queued',search_queue:[{id:'next',query:'Pokemon',requested_at:'2026-12-20'}]};
+ const update=nextSearchState(cfg,'job','complete',[{kind:'movie',external_id:128},{kind:'movie',external_id:128},{kind:'tv',external_id:24}]);
+ assert.equal(update.search_query,'Pokemon');assert.equal(update.search_history[0].count,2);
+ const current={...cfg,...update};
+ assert.equal(searchState(current,'MARVEL').count,2);
+ assert.ok(searchFilters(current,'Marvel').some(f=>f.external_id?.$in?.includes(128)));
+ assert.equal(searchState(current,'Pokémon').status,'queued');
+});
