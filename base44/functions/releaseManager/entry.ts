@@ -1,6 +1,6 @@
 import {licensedEmbed} from '../../shared/licensedEmbed.ts';
 import {createClientFromRequest} from 'npm:@base44/sdk@0.8.52';
-import {publishDue} from '../../shared/scheduledPublishing.ts';
+import {publishDue,publishImportedDue} from '../../shared/scheduledPublishing.ts';
 const json=(b:any,status=200)=>Response.json(b,{status,headers:{'Cache-Control':'no-store'}});
 function fileInfo(value:unknown){
  if(typeof value!=='string'||value.length>2048)return null;
@@ -35,7 +35,7 @@ export default async function(req:Request){
   if(jobs.length!==1)return json({error:'No pending schedule'},404);
   await db.ScheduledRelease.update(jobs[0].id,{status:'cancelled'});return json({ok:true});
  }
- if(b.action==='runDue')return json(await publishDue(db));
+ if(b.action==='runDue'){const manual=await publishDue(db);return json({...manual,automatic:await publishImportedDue(db)});}
  if(b.action==='import'){
   if(b.authorized!==true||!Array.isArray(b.urls)||!b.urls.length||b.urls.length>5)return json({error:'Confirm rights and supply up to 5 server MP4 links'},400);
   const series=b.series_id?await db.Series.filter({id:b.series_id},'id',2):[];

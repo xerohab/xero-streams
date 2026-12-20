@@ -1,6 +1,6 @@
 import {approvalQueue,ingestApproved,markImportFailure} from '../../shared/approvedImport.ts';
 import {ingestWorkerWwe,workerScanFailure,workerSearchResult,animeDiscoveryScan,ingestWorkerAnime,discoveryScan,discoveryWorkerSettings,ingestWorkerDiscovery} from '../../shared/catalogDiscoveryScan.ts';
-import {publishDue} from '../../shared/scheduledPublishing.ts';
+import {publishDue,publishImportedDue} from '../../shared/scheduledPublishing.ts';
 import {createClientFromRequest} from 'npm:@base44/sdk@0.8.52';
 export default async function(req:Request){
 try{
@@ -60,7 +60,8 @@ try{
   const old=(await db.ConversionSnapshot.filter({key:'media-server'},'id',1))[0];
   if(old)await db.ConversionSnapshot.update(old.id,data);else await db.ConversionSnapshot.create(data);
   let publishing=null;try{publishing=await publishDue(db);}catch{/* Independent of health reporting; next report retries. */}
-  return Response.json({ok:true,publishing});
+  let automaticPublishing=null;try{automaticPublishing=await publishImportedDue(db);}catch{/* Next report retries. */}
+  return Response.json({ok:true,publishing,automaticPublishing});
  }
  if(b.action==='conversionStatus'){
   if(u?.role!=='admin')return Response.json({error:'Forbidden'},{status:403});
