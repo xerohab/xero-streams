@@ -1,6 +1,7 @@
 import CommunityModeration from "@/components/admin/CommunityModeration";
 import ScheduledPublishing from "@/components/admin/ScheduledPublishing";
 import LicensedEmbeds from "@/components/admin/LicensedEmbeds";
+import NontongoTest from "@/components/admin/NontongoTest";
 import CatalogDiscovery from "@/components/admin/CatalogDiscovery";
 import AuthorizedImporter from "@/components/admin/AuthorizedImporter";
 import ConversionDashboard from "@/components/admin/ConversionDashboard";
@@ -113,6 +114,7 @@ const ADMIN_SECTIONS = [
       },
       {
         "id": "licensed-embeds", "label": "External Playback" },
+      { "id": "nontongo-test", "label": "Server 4 Test" },
       { "id": "catalogue-discovery", "label": "Catalogue Discovery" },
       { "id": "authorized-importer", "label": "Media Importer" },
       { "id": "conversion-status",
@@ -369,6 +371,7 @@ export default function Admin() {
           <TabsContent value="community-moderation"><CommunityModeration /></TabsContent>
           <TabsContent value="scheduled-publishing"><ScheduledPublishing /></TabsContent>
           <TabsContent value="licensed-embeds"><LicensedEmbeds seriesList={seriesList}/></TabsContent>
+          <TabsContent value="nontongo-test"><NontongoTest /></TabsContent>
           <TabsContent value="catalogue-discovery"><CatalogDiscovery /></TabsContent>
           <TabsContent value="authorized-importer"><AuthorizedImporter seriesList={seriesList}/></TabsContent>
           <TabsContent value="conversion-status"><ConversionDashboard /></TabsContent>
