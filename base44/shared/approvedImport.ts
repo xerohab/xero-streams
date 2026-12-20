@@ -150,7 +150,7 @@ export async function ingestApproved(db:any,b:any){
  }
  const seasons=Array.isArray(b.detail.seasons)?[...new Set(b.detail.seasons.map((s:any)=>s.season_number).filter((n:any)=>validId(n,999)))].sort((a:any,b:any)=>a-b) as number[]:[];
  if(row.wwe_refresh===true&&!row.wwe_refresh_season){
-  const aired=airedSeasonNumbers(b.detail,stamp),latest=aired.at(-1),previous=isWrestling(row)?aired.at(-2):undefined;
+  const aired=airedSeasonNumbers(b.detail,stamp),latest=aired.at(-1),previous=isWrestling(row)&&b.detail.seasons.some((x:any)=>x.air_date)?aired.at(-2):undefined;
   const upcoming=(b.detail.seasons||[]).filter((x:any)=>validId(x.season_number,999)&&Date.parse(x.air_date)>Date.parse(stamp)&&Date.parse(x.air_date)<=Date.parse(stamp)+120*86400000).sort((a:any,b:any)=>a.season_number-b.season_number)[0]?.season_number;
   const plan=[...new Set([latest,previous,upcoming].filter(Boolean))];
   await save(plan.length?{wwe_refresh_season:plan[0],wwe_refresh_episode:0,wwe_refresh_plan:plan,refresh_found_new:false}:{wwe_refresh:false,wwe_refresh_return:false,wwe_latest_checked:stamp,...(row.wwe_refresh_return?{status:'added'}:{})});
@@ -215,7 +215,7 @@ export async function ingestApproved(db:any,b:any){
   const aired=airedSeasonNumbers(b.detail,stamp);
   // Current season first. For wrestling, also check the previous aired season.
   const plan=Array.isArray(row.wwe_refresh_plan)&&row.wwe_refresh_plan.includes(season)?row.wwe_refresh_plan.slice(row.wwe_refresh_plan.indexOf(season)+1):[];
-  const previous=plan[0]??(isWrestling(row)&&season===aired.at(-1)&&b.detail.seasons.some((x:any)=>x.air_date)?aired.at(-2):undefined);
+  const previous=Array.isArray(row.wwe_refresh_plan)&&row.wwe_refresh_plan.includes(season)?plan[0]:(isWrestling(row)&&season===aired.at(-1)&&b.detail.seasons.some((x:any)=>x.air_date)?aired.at(-2):undefined);
   const found=row.refresh_found_new===true||creates.length>0;
   const backfill=found?{status:'approved',library_backfill:true,...(row.wwe_refresh_return?{import_season:1,import_episode:0}:{})}:row.wwe_refresh_return?{status:'added'}:{};
   await save({imported_episodes:(row.imported_episodes||0)+creates.length,...(more?{wwe_refresh_episode:batch[batch.length-1].episode_number,refresh_found_new:found}:previous?{wwe_refresh_season:previous,wwe_refresh_episode:0,refresh_found_new:found}:{wwe_refresh:false,wwe_refresh_return:false,wwe_refresh_season:0,wwe_refresh_episode:0,wwe_refresh_plan:[],refresh_found_new:false,wwe_latest_checked:stamp,...backfill})});

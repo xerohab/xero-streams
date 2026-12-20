@@ -29,7 +29,7 @@ export async function ingestYoutube(db:any,b:any){
   if(rows.length>1)throw Error('Duplicate YouTube ID');
   const old=rows[0];if(old&&(old.youtube_channel_id!==b.channel_id||await hasHostedSource(db,old))){skipped++;continue;}
   if(i.status==='unavailable'||i.embeddable!==true){
-   if(old){await db.Video.update(old.id,{youtube_status:'unavailable',youtube_embeddable:false,has_external_playback:false,coming_soon:true,youtube_checked_at:stamp});updated++;}
+   if(old&&old.youtube_status!=='unavailable'){await db.Video.update(old.id,{youtube_status:'unavailable',youtube_embeddable:false,has_external_playback:false,coming_soon:true,youtube_checked_at:stamp});updated++;}
    else skipped++;
    continue;
   }
@@ -38,7 +38,7 @@ export async function ingestYoutube(db:any,b:any){
   let section=groups.get(youtubeCategory(title));
   if(!section){const root=await group(db,'Wrestling',null,thumbnail),wwe=await group(db,'WWE',root.id,thumbnail),youtube=await group(db,'Official YouTube',wwe.id,thumbnail),channel=await group(db,youtubeChannels[b.channel_id],youtube.id,thumbnail);section=await group(db,youtubeCategory(title),channel.id,thumbnail);groups.set(youtubeCategory(title),section);}
   const data={title,description:String(i.description||'').slice(0,5000),thumbnail_url:thumbnail,release_date:date.slice(0,10),release_datetime:date,release_year:Number(date.slice(0,4)),youtube_video_id:i.id,youtube_channel_id:b.channel_id,youtube_status:i.status,youtube_embeddable:true,youtube_checked_at:stamp,has_external_playback:true,coming_soon:i.status==='upcoming'};
-  if(old){await db.Video.update(old.id,data);updated++;}
+  if(old){const changed=Object.entries(data).some(([k,v])=>k!=='youtube_checked_at'&&old[k]!==v);if(changed){await db.Video.update(old.id,data);updated++;}else skipped++;}
   else{await db.Video.create({...data,franchise_id:section.id,genres:['Wrestling','Sports'],content_type:'movie',quality:'Unknown',is_adult:false,has_playback:false});created++;}
  }
  return {status:'ok',created,updated,skipped};

@@ -123,3 +123,11 @@ test('trusted local video hint is attached before external source for imported e
  assert.equal(data.Video[0].has_playback,true);assert.equal(data.Video[0].has_external_playback,false);assert.equal(rows[0].video_url,url);
  assert.equal(data.Video[1].has_external_playback,true);assert.equal(data.LicensedEmbedSource.length,1);
 });
+test('new episode on completed series requeues full historical backfill',async()=>{
+ const {db,data}=mock({...candidate('tv',2),status:'approved',wwe_refresh:true,wwe_refresh_return:true,wwe_refresh_season:3,import_season:4});
+ const detail={id:2,adult:false,name:'Example',seasons:[{season_number:1},{season_number:2},{season_number:3}]};
+ const season={season_number:3,episodes:[{id:7,season_number:3,episode_number:1,name:'New',air_date:'2020-01-01'}]};
+ await ingestApproved(db,{id:'c',detail,season});
+ const row=data.DiscoveryCandidate[0];
+ assert.equal(row.status,'approved');assert.equal(row.library_backfill,true);assert.equal(row.import_season,1);assert.equal(row.import_episode,0);assert.equal(row.wwe_refresh,false);
+});
