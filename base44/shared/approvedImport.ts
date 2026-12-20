@@ -1,5 +1,5 @@
 import {ensureSeriesFranchise,movieCollection} from './importFranchise.ts';
-import {getDiscoveryControl,getCatalogRows,isExisting} from './catalogDiscoveryScan.ts';
+import {getDiscoveryControl,getCatalogRows,isExisting,workerScanRequested} from './catalogDiscoveryScan.ts';
 import {validId,mediaMetadata,normalizeEpisode,aired,readAll} from './discoveryImport.ts';
 import {validateMapping} from './licensedEmbed.ts';
 const now=()=>new Date().toISOString();
@@ -8,6 +8,7 @@ const eligible=(r:any)=>r?.status==='approved'&&r.auto_import_authorized===true&
 export async function approvalQueue(db:any){
  const cfg=await getDiscoveryControl(db);if(!cfg?.authorized)return {jobs:[]};
  if(cfg.search_status==='queued'&&cfg.search_id&&cfg.search_query)return {jobs:[],search:{id:cfg.search_id,query:cfg.search_query}};
+ if(cfg.enabled&&workerScanRequested(cfg))return {jobs:[],scan:{page:Math.max(1,Math.min(10,Number(cfg.next_page)||1))}};
  const rows=rowsOf(await db.DiscoveryCandidate.filter({status:'approved'},'id',500));
  if(!Array.isArray(rows))throw Error('Queue unavailable');
  const jobs=rows.filter(eligible).sort((a,b)=>a.kind===b.kind?String(a.import_updated||'').localeCompare(String(b.import_updated||'')):a.kind==='movie'?-1:1);

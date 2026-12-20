@@ -1,5 +1,5 @@
 import {approvalQueue,ingestApproved,markImportFailure} from '../../shared/approvedImport.ts';
-import {workerSearchResult,animeDiscoveryScan,ingestWorkerAnime,discoveryScan,discoveryWorkerSettings,ingestWorkerDiscovery} from '../../shared/catalogDiscoveryScan.ts';
+import {workerScanFailure,workerSearchResult,animeDiscoveryScan,ingestWorkerAnime,discoveryScan,discoveryWorkerSettings,ingestWorkerDiscovery} from '../../shared/catalogDiscoveryScan.ts';
 import {publishDue} from '../../shared/scheduledPublishing.ts';
 import {createClientFromRequest} from 'npm:@base44/sdk@0.8.52';
 export default async function(req:Request){
@@ -34,6 +34,10 @@ try{
  if(b.action==='catalogDiscoverySettings'){
   if(!worker)return Response.json({error:'Forbidden'},{status:403});
   return Response.json(await discoveryWorkerSettings(db));
+ }
+ if(b.action==='catalogDiscoveryFailure'){
+  if(!worker)return Response.json({error:'Forbidden'},{status:403});
+  return Response.json(await workerScanFailure(db));
  }
  if(b.action==='catalogDiscoveryIngest'){
   if(!worker)return Response.json({error:'Forbidden'},{status:403});

@@ -77,14 +77,15 @@ async function ingestLists(db:any,catalog:any,lists:any[],stamp:string,includeEx
  if(creates.length)await db.DiscoveryCandidate.bulkCreate(creates);
  return {added,existing};
 }
+export const workerScanRequested=(cfg:any)=>Number.isFinite(Date.parse(cfg?.scan_requested_at||""))&&Date.parse(cfg.scan_requested_at)>(Date.parse(cfg.last_attempt||"")||0);
 export async function discoveryWorkerSettings(db:any,now=new Date()){
  const config=await getDiscoveryControl(db);
  const elapsed=now.getTime()-Date.parse(config?.last_success||'');
- return {enabled:!!(config?.enabled&&config.authorized),due:!Number.isFinite(elapsed)||elapsed>=20*3600000,page:Math.max(1,Math.min(10,Number(config?.next_page)||1))};
+ return {enabled:!!(config?.enabled&&config.authorized),due:workerScanRequested(config)||!Number.isFinite(elapsed)||elapsed>=20*3600000,page:Math.max(1,Math.min(10,Number(config?.next_page)||1))};
 }
 export async function ingestWorkerDiscovery(db:any,lists:any,page:any,now=new Date()){
  const config=await getDiscoveryControl(db);if(!config?.enabled||!config.authorized)return {status:'disabled'};
- const elapsed=now.getTime()-Date.parse(config.last_success||'');if(Number.isFinite(elapsed)&&elapsed<20*3600000)return {status:'recently_scanned'};
+ const elapsed=now.getTime()-Date.parse(config.last_success||'');if(!workerScanRequested(config)&&Number.isFinite(elapsed)&&elapsed<20*3600000)return {status:'recently_scanned'};
  const expected=Math.max(1,Math.min(10,Number(config.next_page)||1));
  if(page!==expected||!Array.isArray(lists)||lists.length!==4||lists.some(list=>!Array.isArray(list)||list.length>20))return {status:'error',error:'Invalid worker metadata batch'};
  const stamp=now.toISOString();await db.DiscoveryControl.update(config.id,{last_attempt:stamp,last_error:''});let phase='library';
@@ -128,4 +129,11 @@ export async function workerSearchResult(db:any,b:any){
  const count=b.lists.reduce((n:number,list:any[],i:number)=>n+list.filter(item=>normalizeCandidate(i?'tv':'movie',item)).length,0);
  await db.DiscoveryControl.update(cfg.id,{search_status:'complete',search_count:count});
  return {status:'complete',...result,count};
+}
+
+export async function workerScanFailure(db:any){
+ const config=await getDiscoveryControl(db);
+ if(!config?.enabled||!config.authorized||!workerScanRequested(config))return {status:'ignored'};
+ await db.DiscoveryControl.update(config.id,{last_attempt:new Date().toISOString(),last_error:'Media-server metadata scan failed. Please retry.'});
+ return {status:'error'};
 }

@@ -43,6 +43,9 @@
     },
     "search_count": {
       "type": "number"
+    },
+    "scan_requested_at": {
+      "type": "string"
     }
   },
   "required": [

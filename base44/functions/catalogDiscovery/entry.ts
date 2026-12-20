@@ -1,5 +1,5 @@
 import {createClientFromRequest} from 'npm:@base44/sdk@0.8.52';
-import {animeDiscoveryScan,discoveryScan,getDiscoveryControl,getCatalogRows,isExisting} from '../../shared/catalogDiscoveryScan.ts';
+import {animeDiscoveryScan,discoveryScan,getDiscoveryControl,getCatalogRows,isExisting,workerScanRequested} from '../../shared/catalogDiscoveryScan.ts';
 const json=(body:any,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'no-store'}});
 export default async function(req:Request){
  try{
@@ -15,6 +15,9 @@ export default async function(req:Request){
   else if(['movie','tv'].includes(b.type)){filter.kind=b.type;filter.anime={$ne:true};}
   const term=typeof b.query==='string'?b.query.trim().slice(0,120):'';
   if(term)filter.title={$regex:term.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),$options:'i'};
+  if(/^(?:wwe|wwe\s+raw|wwe\s+monday\s+night\s+raw|monday\s+night\s+raw)$/i.test(term)){
+    filter.$or=[{title:filter.title},{source:'tmdb',kind:'tv',external_id:4656}];delete filter.title;
+  }
   const rows=await db.DiscoveryCandidate.filter(filter,'-first_seen',100,page*100);
   return json({config:await getDiscoveryControl(db),configured:!!key,rows,next:rows.length===100?page+1:null});
  }
@@ -32,7 +35,15 @@ export default async function(req:Request){
   if(config)await db.DiscoveryControl.update(config.id,data);else await db.DiscoveryControl.create({...data,next_page:1});
   return json({ok:true});
  }
- if(b.action==='scan')return json(await discoveryScan(db,key,true));
+ if(b.action==='scan'){
+  const cfg=await getDiscoveryControl(db);
+  if(!cfg?.enabled||!cfg.authorized)return json({status:'disabled'});
+  if(workerScanRequested(cfg))return json({status:'queued'});
+  const recent=Date.now()-Date.parse(cfg.last_attempt||'');
+  if(Number.isFinite(recent)&&recent<300000&&!cfg.last_error)return json({status:'recently_scanned'});
+  await db.DiscoveryControl.update(cfg.id,{scan_requested_at:new Date().toISOString()});
+  return json({status:'queued'});
+ }
  if(b.action==='scanAnime')return json(await animeDiscoveryScan(db,key));
  if(b.action==='review'||b.action==='add'){
   if(!Array.isArray(b.ids)||!b.ids.length||b.ids.length>20||b.ids.some((id:any)=>typeof id!=='string'||!id||id.length>256))return json({error:'Select 1–20 candidates'},400);
