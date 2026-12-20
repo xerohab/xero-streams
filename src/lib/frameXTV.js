@@ -9,6 +9,15 @@ export function frameXUrl(mapping,start=0){
  for(const [key,value] of Object.entries(config))url.searchParams.set(key,value);
  return url.href;
 }
+// A message from the real iframe declaring a different ID/episode is a
+// positive mismatch signal. Missing identity fields are not proof of mismatch.
+export function frameXIdentityMismatch(event,frameWindow,mapping){
+ if(!frameWindow||event.origin!==FRAME_X_ORIGIN||event.source!==frameWindow||!mapping)return false;
+ const d=event.data;
+ if(!d||typeof d!=="object"||!["frameXTV:ready","frameXTV:progress","frameXTV:pause","frameXTV:play","frameXTV:ended"].includes(d.event))return false;
+ const known=(v,max)=>v!==null&&v!==undefined&&v!==""&&pos(Number(v),max);
+ return (known(d.id,999999999)&&Number(d.id)!==mapping.tmdb_id)||(mapping.season>0&&((known(d.season,999)&&Number(d.season)!==mapping.season)||(known(d.episode,9999)&&Number(d.episode)!==mapping.episode)));
+}
 export function frameXEvent(event,frameWindow,mapping){
  if(!frameWindow||event.origin!==FRAME_X_ORIGIN||event.source!==frameWindow||!mapping)return null;
  const data=event.data;

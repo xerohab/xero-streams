@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {licensedEmbed,validateMapping} from '../base44/shared/licensedEmbed.ts';
-import {frameXUrl,frameXEvent,FRAME_X_ORIGIN} from '../src/lib/frameXTV.js';
+import {frameXUrl,frameXEvent,frameXIdentityMismatch,FRAME_X_ORIGIN} from '../src/lib/frameXTV.js';
 import handler from '../base44/functions/adminLicensedEmbeds/entry.ts';
 test('external mapping is specific to a movie or exact episode, not paid/adult content',()=>{
  assert.deepEqual(validateMapping({id:'m'},12),{tmdb_id:12,season:0,episode:0});
@@ -34,4 +34,13 @@ test('postMessage rejects other frames/origins/episodes and invalid times',()=>{
 test('non-admin users cannot approve embeds',async()=>{
  globalThis.__testClient={auth:{me:async()=>({id:'viewer',role:'user'})},asServiceRole:{entities:{}}};
  const r=await handler(new Request('https://example.test',{method:'POST',body:JSON.stringify({action:'save',ids:['m'],tmdb_id:12,authorized:true,publish:false})}));assert.equal(r.status,403);
+});
+
+test('explicit identity mismatch is detected but unknown identity is not assumed wrong',()=>{
+ const source={},mapping={tmdb_id:12,season:2,episode:3};
+ const ev={origin:FRAME_X_ORIGIN,source,data:{event:'frameXTV:ready',id:12,season:2,episode:4}};
+ assert.equal(frameXIdentityMismatch(ev,source,mapping),true);
+ assert.equal(frameXIdentityMismatch({...ev,source:{}},source,mapping),false);
+ assert.equal(frameXIdentityMismatch({...ev,data:{event:'frameXTV:ready'}},source,mapping),false);
+ assert.equal(frameXIdentityMismatch({...ev,data:{...ev.data,episode:3}},source,mapping),false);
 });
