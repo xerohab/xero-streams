@@ -101,3 +101,15 @@ test('legacy season backfill preserves existing episode labels even if numbers w
  assert.equal(result.created,1);assert.equal(data.Video.length,2);assert.equal(data.Video[0].id,'legacy');assert.equal(data.Video[1].series_id,'old-season');
  assert.equal(data.Video[1].season_number,1);assert.equal(data.Series.length,1);
 });
+test('wrestling refresh picks aired season then previous, not future season',async()=>{
+ const {db,data}=mock({...candidate('tv',4656),title:'Raw',wwe:true,library_backfill:true,import_season:2,import_episode:5});
+ data.DiscoveryControl[0].import_speed='fast';
+ const detail={id:4656,adult:false,name:'Raw',seasons:[{season_number:1,air_date:'1993-01-11'},{season_number:33,air_date:'2025-01-01'},{season_number:34,air_date:'2026-01-01'},{season_number:35,air_date:'2099-01-01'}]};
+ assert.equal((await approvalQueue(db)).jobs[0].season,999);
+ await ingestApproved(db,{id:'c',detail});assert.equal(data.DiscoveryCandidate[0].wwe_refresh_season,34);
+ await ingestApproved(db,{id:'c',detail,season:{season_number:34,episodes:[{id:2,season_number:34,episode_number:1,name:'2026 Raw',air_date:'2026-01-01'}]}});
+ assert.equal(data.DiscoveryCandidate[0].wwe_refresh_season,33);
+ await ingestApproved(db,{id:'c',detail,season:{season_number:33,episodes:[{id:3,season_number:33,episode_number:1,name:'2025 Raw',air_date:'2025-01-01'}]}});
+ assert.equal(data.DiscoveryCandidate[0].wwe_refresh,false);
+ assert.equal(data.DiscoveryCandidate[0].import_season,2);
+});

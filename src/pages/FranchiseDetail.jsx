@@ -1,3 +1,4 @@
+import {wrestlingFranchiseIds} from '@/lib/wrestlingCatalogue';
 import { getWatched } from "@/hooks/useContinueWatching";
 import {useProfileFavourites} from "@/lib/useProfileFavourites";
 import React, { useState, useEffect } from "react";
@@ -139,7 +140,7 @@ export default function FranchiseDetail() {
     },
     {
       key: "movies",
-      label: "Movies",
+      label: wrestlingFranchiseIds(allFranchises).has(franchiseId) ? "Events & Specials" : "Movies",
       items: franchiseMovies.map((v) => (
         <VideoCard key={v.id} video={v} isUpdated={isRecentlyUpdated(activityOf(v))} />
       )),

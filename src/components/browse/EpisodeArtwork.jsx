@@ -15,7 +15,7 @@ export default function EpisodeArtwork({ video, state, active, onRemove, landsca
       <div className="pointer-events-none absolute left-1.5 top-1.5 flex flex-col items-start gap-1">
         {video.is_requested === true && <StatusBadge status="Viewer Requested" />}<EditorialBadges record={video} />
         {video.episode_number > 0 && <StatusBadge status={`EP ${video.episode_number}`} />}
-        {state.isNew && <StatusBadge status="NEW" />}{state.isUpdated && <StatusBadge status="UPDATED" />}{state.isComingSoon && <StatusBadge status="Coming Soon" />}
+        {state.isNew && <StatusBadge status="NEW" />}{state.isUpdated && <StatusBadge status="UPDATED" />}{state.isComingSoon && <StatusBadge status={video.coming_soon ? "Coming Soon" : "Unavailable"} />}
       </div>
       {active && <div className="pointer-events-none absolute bottom-2 left-1.5"><StatusBadge status="Playing" /></div>}
       {state.inProgress && <div role="progressbar" aria-label="Viewing progress" aria-valuenow={state.watchedPct} aria-valuemin={0} aria-valuemax={100} className="pointer-events-none absolute inset-x-0 bottom-0 h-1 bg-background/70"><div className="h-full bg-primary" style={{ width: `${state.watchedPct}%` }} /></div>}

@@ -23,7 +23,7 @@ export default function useEpisodeCardState(video, { watched, playable, hrefProp
   const durationLabel = typeof video?.duration === "number" ? `${Math.round(video.duration / 60)} min` : video?.duration;
   const isNew = isRecentlyUpdated(toActivityTimestamp(video?.created_date));
   const isUpdated = !isNew && isRecentlyUpdated(toActivityTimestamp(video?.content_updated_at));
-  const handleClick = (e) => { if (isComingSoon) e.preventDefault(); };
+  const handleClick = (e) => { if (video?.coming_soon) e.preventDefault(); };
   const handleDownload = async (e) => {
     e.preventDefault();
     e.stopPropagation();

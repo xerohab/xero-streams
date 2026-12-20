@@ -566,14 +566,14 @@ export default function Watch() {
                   <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
                   <div className="relative z-10 flex flex-col items-center gap-3 text-center px-6">
                     <CalendarClock className="w-14 h-14 text-amber-400" />
-                    <h2 className="text-white text-2xl md:text-3xl font-black">{purchaseRequired && !video.coming_soon ? 'Purchase required' : 'Coming Soon'}</h2>
+                    <h2 className="text-white text-2xl md:text-3xl font-black">{purchaseRequired && !video.coming_soon ? 'Purchase required' : video.coming_soon ? 'Coming Soon' : 'Playback unavailable'}</h2>
                     {video.release_date && (
                       <p className="text-amber-400 text-base font-semibold">
                         {format(new Date(video.release_date), "d MMMM yyyy")}
                       </p>
                     )}
                     <p className="text-white/60 text-sm max-w-xs">
-                      This content isn't available yet. Check back soon!
+                      {video.coming_soon ? "This content isn't available yet. Check back soon!" : "No working playback source is currently available for this title."}
                     </p>
                   </div>
                 </div>

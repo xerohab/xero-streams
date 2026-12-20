@@ -38,7 +38,7 @@ export default function VideoCard({ video, isUpdated }) {
           {isUpdated && <StatusBadge status={isRecentlyUpdated(toActivityTimestamp(video.created_date)) ? "NEW" : "UPDATED"} />}
           {video.episode_number && video.content_type === "episode" && <StatusBadge status={`Ep ${video.episode_number}`} />}
           {video.is_requested === true && <StatusBadge status="Viewer Requested" />}<EditorialBadges record={video} />
-          {isComingSoon && <StatusBadge status="Coming Soon" />}
+          {isComingSoon && <StatusBadge status={video.coming_soon ? "Coming Soon" : "Unavailable"} />}
         </>
       }
       popover={{ item: video, type: "video", isUpdated }}

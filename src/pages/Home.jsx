@@ -1,3 +1,4 @@
+import {wrestlingRoot} from '@/lib/wrestlingCatalogue';
 import { hasPlaybackSource } from "@/lib/parentalControls";
 import {useQuery} from "@tanstack/react-query";
 import { getAll, getWatched } from "@/hooks/useContinueWatching";
@@ -57,6 +58,7 @@ export default function Home() {
             {showMovies&&<button type="button" aria-pressed={active === "movies"} onClick={() => setSelected("movies")}><Film size={19} /> Movies</button>}
             {showTv&&<button type="button" aria-pressed={active === "tv"} onClick={() => setSelected("tv")}><Tv size={19} /> TV Series</button>}
             <button type="button" aria-pressed={active==="anime"} onClick={()=>setSelected("anime")}>Anime</button>
+            {wrestlingRoot(catalog.franchises)&&<button type="button" onClick={()=>navigate("/franchise?id="+encodeURIComponent(wrestlingRoot(catalog.franchises).id))}>Wrestling</button>}
           </div>}
           {active === "movies" ? <React.Fragment key="movies">
             <HomeMediaSection title="Latest Movies" items={catalog.standaloneMovies} to="/movies" id="home-movies" />

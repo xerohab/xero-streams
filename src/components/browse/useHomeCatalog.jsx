@@ -1,3 +1,4 @@
+import {wrestlingFranchiseIds} from '@/lib/wrestlingCatalogue';
 import {partitionAnime} from '@/lib/animeCatalogue';
 import {useProfile} from "@/lib/ProfileContext";
 import {allowsKidsContent} from "@/lib/parentalControls";
@@ -23,7 +24,8 @@ export default function useHomeCatalog() {
   const byActivity = (a, b) => b.latestActivityAt - a.latestActivityAt;
   const {animeSeries,animeVideos,otherSeries,otherVideos}=partitionAnime(safeSeries,safeVideos,franchises);
   const anime=populated(getCatalogMedia(kids?[]:franchises,animeSeries.map(s=>kids?{...s,franchise_id:null}:s),animeVideos.filter(v=>v.series_id||!["episode","book"].includes(v.content_type)).map(v=>kids?{...v,franchise_id:null}:v)));
-  const movieVideos = otherVideos.filter(v => !v.series_id && !["episode", "book"].includes(v.content_type));
+  const wrestling=wrestlingFranchiseIds(franchises);
+  const movieVideos = otherVideos.filter(v => !wrestling.has(v.franchise_id) && !v.series_id && !["episode", "book"].includes(v.content_type));
   const movies = movieVideos.map(data => ({ type: "video", data, latestActivityAt: getItemActivityAt(data) })).sort(byActivity);
   const tv = otherSeries.map(data => ({ type: "series", data, latestActivityAt: getItemActivityAt(data, franchises, safeSeries, safeVideos) })).sort(byActivity);
   const movieFranchises = kids?[]:populated(getCatalogMedia(franchises, otherSeries, movieVideos, "video")).filter(item => item.type === "franchise").map(item => ({ ...item, latestActivityAt: getItemActivityAt(item.data, franchises, safeSeries, safeVideos) })).sort(byActivity);
