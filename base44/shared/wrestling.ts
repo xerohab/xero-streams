@@ -35,7 +35,9 @@ export const WRESTLING_SEARCH_GROUPS=[
  ['Game Changer Wrestling','Major League Wrestling','Wrestling'],
 ] as const;
 export const WRESTLING_SECTIONS=['WWE','TNA','AEW','NWA','NJPW','Others','Documentaries'] as const;
+const aewRohWeekly=(c:any)=>c?.kind==='tv'&&([17543,221681].includes(Number(c.external_id||c.tmdb_id))||['roh on honorclub','ring of honor wrestling','ring of honor on honorclub'].includes(normalizeTitle(c.title)));
 export function wrestlingPromotion(c:any){
+ if(aewRohWeekly(c))return 'AEW';
  const t=normalizeTitle(c?.title),overview=normalizeTitle(c?.overview||c?.description),g=(c?.genres||[]).map(normalizeTitle);
  const pro=/\b(?:pro(?:fessional)? wrestling|wrestling promotion|wrestlers?|wrestling ring|wrestling match|wrestling federation)\b/.test(overview)||g.some(x=>x.startsWith('wrestling'));
  const doc=(g.some(x=>x.includes('documentary'))||c?.genre_ids?.includes(99)||/\b(?:documentary|biography|untold|hall of fame|wwe evil|dark side of the ring|wrestling with shadows|beyond the mat|the wrestlers|wrestling legends|wrestling documentary)\b/.test(t));
@@ -64,7 +66,7 @@ const specificEvents:Record<string,[string,RegExp][]>={
 // irregular specials and unverified generic event collections.
 const weeklyTitles:Record<string,string[]>={
  WWE:['Raw','WWE Raw','WWE Monday Night Raw','Monday Night Raw','WWE SmackDown','WWE Friday Night SmackDown','Friday Night SmackDown','SmackDown','WWE NXT','NXT','WWE Main Event','WWE NXT UK','WWE NXT: Level Up','WWE 205 Live','WWE EVOLVE','WWE ECW','WWE Heat','WWE Superstars','WWE Velocity','WWE Afterburn','WWE Experience','WWE Bottom Line','WWE Vintage','WWE Metal','WWE Saturday Morning Slam','WWE Talking Smack',"WWE's The Bump",'WWE Ahora','WWE Confidential','WWF Jakked','WWF Prime Time Wrestling','WWF All-Star Wrestling','WWF Championship Wrestling','WWF Wrestling Challenge'],
- AEW:['All Elite Wrestling: Dynamite','AEW Dynamite','Dynamite','All Elite Wrestling: Collision','AEW Collision','Collision','All Elite Wrestling: Rampage','AEW Rampage','Rampage','AEW Dark','AEW Dark: Elevation','All Elite Wrestling: Dark','AEW Unrestricted'],
+ AEW:['All Elite Wrestling: Dynamite','AEW Dynamite','Dynamite','All Elite Wrestling: Collision','AEW Collision','Collision','All Elite Wrestling: Rampage','AEW Rampage','Rampage','AEW Dark','AEW Dark: Elevation','All Elite Wrestling: Dark','AEW Unrestricted','ROH on HonorClub','Ring of Honor Wrestling','Ring of Honor on HonorClub'],
  TNA:['TNA iMPACT!','TNA Impact','Impact Wrestling','TNA Xplosion','Impact Wrestling Xplosion','Xplosion'],
  NWA:['NWA Powerrr','NWA Power','NWA USA','NWA Wrestling Showcase','NWA Mountain State Wrestling','NWA World Championship Wrestling'],
  NJPW:['NJPW STRONG','NJPW Strong on Demand'],
@@ -94,7 +96,7 @@ async function weeklyShowGroup(db:any,section:any,promotion:string,name:string,a
 }
 export async function wrestlingGroup(db:any,c:any,meta:any){
  const detected=wrestlingPromotion({...c,...meta,title:c.title||meta.title});
- const promotion=detected==='Documentaries'||c.wrestling_promotion==='Documentaries'?'Documentaries':c.wrestling_promotion||detected;
+ const promotion=aewRohWeekly({...c,title:c.title||meta.title})?'AEW':detected==='Documentaries'||c.wrestling_promotion==='Documentaries'?'Documentaries':c.wrestling_promotion||detected;
  if(!promotion||!WRESTLING_SECTIONS.includes(promotion))return null;
  const art=meta.cover_image||meta.thumbnail_url||'';
  const root=await group(db,'Wrestling',null,art);
