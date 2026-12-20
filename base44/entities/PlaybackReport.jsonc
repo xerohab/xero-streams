@@ -11,6 +11,17 @@
     "reason": {
       "type": "string"
     },
+    "evidence_type": {"type":"string","enum":["viewer","iframe_identity","iframe_duration"]},
+    "expected_tmdb_id": {"type":"number"},
+    "expected_season": {"type":"number"},
+    "expected_episode": {"type":"number"},
+    "reported_tmdb_id": {"type":"number"},
+    "reported_season": {"type":"number"},
+    "reported_episode": {"type":"number"},
+    "reported_duration_seconds": {"type":"number"},
+    "expected_duration_seconds": {"type":"number"},
+    "observed_title": {"type":"string"},
+    "observed_date": {"type":"string"},
     "status": {
       "type": "string",
       "default": "open"

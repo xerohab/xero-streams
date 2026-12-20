@@ -28,3 +28,12 @@ export function frameXEvent(event,frameWindow,mapping){
  if(!Number.isFinite(t)||!Number.isFinite(d)||t<0||d<60||d>604800||t>d)return null;
  return {event:data.event,currentTime:t,duration:d};
 }
+
+// Extract only documented numerical identity/duration data from this exact iframe.
+export function frameXObservation(event,frameWindow){
+ if(!frameWindow||event.origin!==FRAME_X_ORIGIN||event.source!==frameWindow)return null;
+ const d=event.data;
+ if(!d||typeof d!=="object"||!["frameXTV:ready","frameXTV:progress","frameXTV:pause","frameXTV:play","frameXTV:ended"].includes(d.event))return null;
+ const field=(v,max)=>v!==null&&v!==undefined&&v!==""&&pos(Number(v),max)?Number(v):null;
+ return {tmdb_id:field(d.id,999999999),season:field(d.season,999),episode:field(d.episode,9999),duration_seconds:field(Math.round(Number(d.duration)),604800)};
+}

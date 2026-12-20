@@ -1,6 +1,7 @@
 import React,{useEffect,useRef,useState} from "react";
 import {getProgress,saveProgress,addWatched} from "@/hooks/useContinueWatching";
-import {frameXUrl,frameXEvent,frameXIdentityMismatch} from "@/lib/frameXTV";
+import {base44} from "@/api/base44Client";
+import {frameXUrl,frameXEvent,frameXIdentityMismatch,frameXObservation} from "@/lib/frameXTV";
 export default function FrameXTVPlayer({mapping,video,profileId}){
  const frame=useRef(null),lastSave=useRef(0),[attempt,A]=useState(0),[ready,R]=useState(false),[slow,S]=useState(false),[mismatch,M]=useState(false);
  const [initial]=useState(()=>getProgress(video.id)?.currentTime||0);
@@ -8,8 +9,17 @@ export default function FrameXTVPlayer({mapping,video,profileId}){
  useEffect(()=>{
   R(false);S(false);M(false);lastSave.current=0;
   const timer=window.setTimeout(()=>S(true),15000);
+  let identitySent=false,durationSent=false;
+  const report=reported=>{if(reported)base44.functions.invoke("playbackReport",{action:"iframe_observation",video_id:video.id,reported}).catch(()=>{});};
   const listener=event=>{
-   if(frameXIdentityMismatch(event,frame.current?.contentWindow,mapping)){M(true);window.clearTimeout(timer);return;}
+   const observation=frameXObservation(event,frame.current?.contentWindow);
+   if(frameXIdentityMismatch(event,frame.current?.contentWindow,mapping)){
+    if(!identitySent){identitySent=true;report(observation);}
+    M(true);window.clearTimeout(timer);return;
+   }
+   if(!durationSent&&observation?.duration_seconds){
+    durationSent=true;report(observation);
+   }
    const data=frameXEvent(event,frame.current?.contentWindow,mapping);
    if(!data)return;
    R(true);S(false);window.clearTimeout(timer);
