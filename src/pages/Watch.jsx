@@ -699,7 +699,7 @@ export default function Watch() {
 
         </div>
         <div className="xero-container">
-          {!playerUnavailable&&frameEmbed&&<div className="flex flex-wrap gap-2 items-center py-2"><span className="text-sm text-muted-foreground">Playback source</span>{playbackSource&&<Button size="sm" variant={!usingFrame?"default":"outline"} onClick={()=>{cancelAutoplay();setSourceChoice({id:videoId,source:"hosted"});}}>Xero Streams Hosted</Button>}<Button size="sm" variant={usingFrame?"default":"outline"} onClick={()=>{cancelAutoplay();setSourceChoice({id:videoId,source:"external"});}}>frameXTV</Button>{usingFrame&&<span className="text-xs text-muted-foreground">External player · quality and audio depend on provider</span>}</div>}
+          {!playerUnavailable&&frameEmbed&&playbackSource&&<div className="flex flex-wrap gap-2 items-center py-2"><Button size="sm" variant={!usingFrame?"default":"outline"} onClick={()=>{cancelAutoplay();setSourceChoice({id:videoId,source:"hosted"});}}>Hosted player</Button><Button size="sm" variant={usingFrame?"default":"outline"} onClick={()=>{cancelAutoplay();setSourceChoice({id:videoId,source:"external"});}}>Alternate player</Button></div>}
           {!usingFrame&&autoplayBlocked && !playerUnavailable && <button className="xero-action px-3 py-2" onClick={()=>videoRef.current?.play().then(()=>setAutoplayBlocked(false)).catch(()=>{})}>Play video</button>}
           {!usingFrame&&castNotice && !kids && <p role="status" className="py-2 text-sm text-muted-foreground">{castNotice}</p>}
           {user && !playerUnavailable && !isEmbedded && !video.is_adult && <WatchPartyControls key={videoId} videoId={videoId} videoRef={videoRef} />}
