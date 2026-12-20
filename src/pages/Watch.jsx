@@ -22,6 +22,7 @@ import WatchInfo from "@/components/browse/WatchInfo";
 import loadMediaRecords, { mediaCatalogueQuery } from "@/components/browse/loadMediaRecords";
 import Navbar from "@/components/browse/Navbar";
 import { format } from "date-fns";
+import {expectedPublishLabel,RELEASE_DISCLAIMER} from '@/lib/upcomingRelease';
 import FrameXTVPlayer from "@/components/browse/FrameXTVPlayer";
 import EpisodeDiscussion from "@/components/browse/EpisodeDiscussion";
 import SubtitleSettings from "@/components/browse/SubtitleSettings";
@@ -566,13 +567,9 @@ export default function Watch() {
                   <div className="relative z-10 flex flex-col items-center gap-3 text-center px-6">
                     <CalendarClock className="w-14 h-14 text-amber-400" />
                     <h2 className="text-white text-2xl md:text-3xl font-black">{purchaseRequired && !video.coming_soon ? 'Purchase required' : video.coming_soon ? 'Coming Soon' : 'Playback unavailable'}</h2>
-                    {video.release_date && (
-                      <p className="text-amber-400 text-base font-semibold">
-                        {format(new Date(video.release_date), "d MMMM yyyy")}
-                      </p>
-                    )}
+                    {video.coming_soon&&<p className="text-amber-400 text-base font-semibold">{expectedPublishLabel(video)}</p>}
                     <p className="text-white/60 text-sm max-w-xs">
-                      {video.coming_soon ? "This content isn't available yet. Check back soon!" : "No working playback source is currently available for this title."}
+                      {video.coming_soon ? RELEASE_DISCLAIMER : "No working playback source is currently available for this title."}
                     </p>
                   </div>
                 </div>
