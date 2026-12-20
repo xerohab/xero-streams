@@ -1,4 +1,4 @@
-import {discoveryScan} from '../../shared/catalogDiscoveryScan.ts';
+import {discoveryScan,discoveryWorkerSettings,ingestWorkerDiscovery} from '../../shared/catalogDiscoveryScan.ts';
 import {publishDue} from '../../shared/scheduledPublishing.ts';
 import {createClientFromRequest} from 'npm:@base44/sdk@0.8.52';
 export default async function(req:Request){
@@ -14,6 +14,14 @@ try{
  const b=await req.json(),db=base.asServiceRole.entities;
  const offset=b.offset??0;
  if(!Number.isSafeInteger(offset)||offset<0||offset>500000)return Response.json({error:'Invalid offset'},{status:400});
+ if(b.action==='catalogDiscoverySettings'){
+  if(!worker)return Response.json({error:'Forbidden'},{status:403});
+  return Response.json(await discoveryWorkerSettings(db));
+ }
+ if(b.action==='catalogDiscoveryIngest'){
+  if(!worker)return Response.json({error:'Forbidden'},{status:403});
+  return Response.json(await ingestWorkerDiscovery(db,b.lists,b.page));
+ }
  if(b.action==='catalogDiscoveryScan'){
   if(!worker)return Response.json({error:'Forbidden'},{status:403});
   return Response.json(await discoveryScan(db,Deno.env.get('TMDB_API_KEY')));
