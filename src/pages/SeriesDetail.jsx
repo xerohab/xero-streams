@@ -34,7 +34,7 @@ export default function SeriesDetail() {
   const profile = context?.activeProfile;
   const pending = Boolean(context?.loading || (context?.user && !profile));
   const kids = Boolean(profile?.is_kids);
-  const [searchParams] = useSearchParams();
+  const [searchParams,setSearchParams] = useSearchParams();
   const seriesId = searchParams.get("id");
   const from = searchParams.get("from") || "/";
 
@@ -135,7 +135,10 @@ export default function SeriesDetail() {
   const recentSeries = kids ? kidsSeries : directRecentSeries;
   const isPremium = user?.role === "admin" || premiumSubs.length > 0;
 
-  const sortedEpisodes = episodes.filter(ep=>!kids||allowsKidsContent(ep)).sort((a, b) => {
+  const visibleEpisodes = episodes.filter(ep=>!kids||allowsKidsContent(ep));
+  const seasonNumbers = [...new Set(visibleEpisodes.map(ep=>Number(ep.season_number)||0))].sort((a,b)=>a-b);
+  const selectedSeason = seasonNumbers.includes(Number(searchParams.get("season"))) && searchParams.has("season") ? Number(searchParams.get("season")) : seasonNumbers[0];
+  const sortedEpisodes = visibleEpisodes.filter(ep=>seasonNumbers.length<=1||(Number(ep.season_number)||0)===selectedSeason).sort((a, b) => {
     if (a.episode_number && b.episode_number) return a.episode_number - b.episode_number;
     return a.title.localeCompare(b.title);
   });
@@ -241,6 +244,7 @@ export default function SeriesDetail() {
 
       <main className="xero-container flex-1 space-y-8 pb-12 pt-6">
         <GenreChips record={series} legacyField="category" />
+        {seasonNumbers.length>1 && <section className="flex flex-wrap gap-2 items-center"><h2 className="font-bold text-sm mr-2">Seasons</h2>{seasonNumbers.map(n=><Button key={n} size="sm" variant={selectedSeason===n?"default":"outline"} onClick={()=>{setSearchParams(prev=>{const next=new URLSearchParams(prev);next.set("season",String(n));return next;});setEpSearch("");}}>{n===0?"Other episodes":"Season "+n}</Button>)}</section>}
         {seasons.length > 1 && <section className="flex flex-wrap items-center gap-4 rounded-lg border border-border/60 bg-card/40 p-3"><h2 className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Season</h2><SeasonSelect currentId={seriesId} seasons={seasons} /></section>}
         {sortedEpisodes.length > 0 ? (
           <section>

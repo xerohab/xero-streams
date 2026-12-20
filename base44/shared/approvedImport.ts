@@ -1,3 +1,4 @@
+import {ensureSeriesFranchise,movieCollection} from './importFranchise.ts';
 import {getDiscoveryControl,getCatalogRows,isExisting} from './catalogDiscoveryScan.ts';
 import {validId,mediaMetadata,normalizeEpisode,aired,readAll} from './discoveryImport.ts';
 import {validateMapping} from './licensedEmbed.ts';
@@ -62,7 +63,7 @@ export async function ingestApproved(db:any,b:any){
   const own=catalog.movie.filter(v=>v.discovery_import_id===row.id);
   if(own.length>1)throw Error('Duplicate import records');
   if(!own.length&&isExisting(row,catalog.movie)){await save({status:'existing'});return {status:'existing'};}
-  const video=own[0]||await db.Video.create({...meta,discovery_import_id:row.id,content_type:'movie',coming_soon:true,has_playback:false,has_external_playback:false,quality:'Unknown'});
+  const video=own[0]||await db.Video.create({...meta,...await movieCollection(db,b.detail),discovery_import_id:row.id,content_type:'movie',coming_soon:true,has_playback:false,has_external_playback:false,quality:'Unknown'});
   if(!video?.id)throw Error('Missing movie ID');
   await save({catalog_id:video.id});
   await mappings(db,[video],row.external_id,actor);
@@ -76,6 +77,7 @@ export async function ingestApproved(db:any,b:any){
  if(hits.length>1)throw Error('Conflicting series');
  let parent=hits[0];if(parent&&(parent.is_adult||parent.tmdb_id&&parent.tmdb_id!==row.external_id))throw Error('Conflicting series ID');
  if(!parent){parent=await db.Series.create({...meta,discovery_import_id:row.id});if(!parent?.id)throw Error('Missing series ID');}
+ parent=await ensureSeriesFranchise(db,parent);
  await save({catalog_id:parent.id});
  if(season===undefined){await save({status:'added'});return {status:'added',created:0};}
  const episodes=b.season.episodes.map((e:any)=>normalizeEpisode(e,season)).filter(Boolean).sort((a:any,b:any)=>a.episode_number-b.episode_number);

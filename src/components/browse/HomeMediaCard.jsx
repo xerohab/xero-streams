@@ -18,12 +18,12 @@ export default function HomeMediaCard({ item }) {
   const year = data.release_year || (data.release_date ? new Date(data.release_date).getFullYear() : null);
   const metadata = collection
     ? [`${item.items} ${item.items === 1 ? "Title" : "Titles"}`, <CardGenres key="g" record={data} legacyField="category" max={2} />]
-    : [year || (series ? "TV Series" : episode ? "Episode" : "Movie"), <CardGenres key="g" record={data} legacyField="category" max={2} />];
+    : [episode ? [data.season_number&&"S"+data.season_number,data.episode_number&&"E"+data.episode_number].filter(Boolean).join(" ")||"Episode" : year || (series ? "TV Series" : "Movie"), <CardGenres key="g" record={data} legacyField="category" max={2} />];
   return (
     <MediaCard
       to={href}
       image={data.cover_image || data.thumbnail_url}
-      title={data.title}
+      title={episode&&item.showTitle?item.showTitle+" · "+data.title:data.title}
       FallbackIcon={collection ? Layers : series ? Tv : Film}
       HoverIcon={collection ? Layers : series ? Tv : Play}
       meta={metadata}

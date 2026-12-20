@@ -37,5 +37,5 @@ export default function useHomeCatalog() {
     })
     .slice(0, 5);
 
-  return { user, rows, isLoading: pending || loadingVideos || loadingSeries || loadingFranchises, heroSlides, videos: safeVideos, series: safeSeries, franchises:kids?[]:franchises, latest, tv, movies, movieFranchises, tvFranchises };
+  return { user, rows, isLoading: pending || loadingVideos || loadingSeries || loadingFranchises, heroSlides, videos: safeVideos, series: safeSeries, franchises:kids?[]:franchises, latest, tv, movies, standaloneMovies:movies.filter(i=>!i.data.franchise_id||!franchises.some(f=>f.id===i.data.franchise_id)||kids), standaloneTv:tv.filter(i=>!i.data.franchise_id||!franchises.some(f=>f.id===i.data.franchise_id)||kids), movieFranchises, tvFranchises };
 }

@@ -57,10 +57,10 @@ export default function Home() {
             <button type="button" aria-pressed={active === "tv"} onClick={() => setSelected("tv")}><Tv size={19} /> TV Series</button>
           </div>}
           {active === "movies" ? <React.Fragment key="movies">
-            <HomeMediaSection title="Latest Movies" items={catalog.movies} to="/movies" id="home-movies" />
+            <HomeMediaSection title="Latest Movies" items={catalog.standaloneMovies} to="/movies" id="home-movies" />
             <HomeMediaSection title="Latest Movie Franchises" items={catalog.movieFranchises} to="/movies" id="home-movie-franchises" />
           </React.Fragment> : <React.Fragment key="tv">
-            <HomeMediaSection title="Latest TV Series" items={catalog.tv} to="/tv-series" id="home-series" />
+            <HomeMediaSection title="Latest TV Series" items={catalog.standaloneTv} to="/tv-series" id="home-series" />
             <HomeMediaSection title="Latest TV Franchises" items={catalog.tvFranchises} to="/tv-series" id="home-tv-franchises" />
           </React.Fragment>}
         </section>}

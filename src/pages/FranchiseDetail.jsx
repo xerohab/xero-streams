@@ -134,7 +134,7 @@ export default function FranchiseDetail() {
       key: "series",
       label: "TV Series",
       items: franchiseSeries.map((s) => (
-        <SeriesCard key={s.id} series={s} isUpdated={isRecentlyUpdated(activityOf(s))} />
+        <div key={s.id} className="space-y-2"><SeriesCard series={s} isUpdated={isRecentlyUpdated(activityOf(s))} />{(() => {const numbers=[...new Set(allVideos.filter(v=>v.series_id===s.id&&!v.is_adult&&Number(v.season_number)>0).map(v=>Number(v.season_number)))].sort((a,b)=>a-b);return numbers.length>0&&<div className="flex flex-wrap gap-1">{numbers.map(n=><Link className="rounded border px-2 py-1 text-xs hover:text-primary" key={n} to={"/series?id="+s.id+"&season="+n}>Season {n}</Link>)}</div>;})()}</div>
       )),
     },
     {

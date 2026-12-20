@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {approvalQueue,ingestApproved} from '../base44/shared/approvedImport.ts';
 function mock(row){
- const data={DiscoveryControl:[{id:'control',key:'tmdb',authorized:true}],DiscoveryCandidate:[row],Video:[],Series:[],LicensedEmbedSource:[]};
+ const data={DiscoveryControl:[{id:'control',key:'tmdb',authorized:true}],DiscoveryCandidate:[row],Video:[],Series:[],Franchise:[],LicensedEmbedSource:[]};
  const match=(r,q)=>Object.entries(q).every(([k,v])=>v?.$in?v.$in.includes(r[k]):r[k]===v);
  let n=0;
  const db=Object.fromEntries(Object.entries(data).map(([k,arr])=>[k,{
@@ -41,7 +41,7 @@ test('series imports episodes in bounded batches and preserves existing hosted e
  assert.equal((await ingestApproved(db,{id:'c',detail,season})).status,'progress');
  assert.equal(data.Video.length,15);assert.equal(data.LicensedEmbedSource.length,14);
  assert.equal((await ingestApproved(db,{id:'c',detail,season})).status,'added');
- assert.equal(data.Video.length,17);assert.equal(data.LicensedEmbedSource.length,16);assert.equal(data.Video[0].video_url,'https://example.test/owned.mp4');
+ assert.equal(data.Franchise.length,1);assert.equal(data.Series[0].franchise_id,data.Franchise[0].id);assert.equal(data.Video.length,17);assert.equal(data.LicensedEmbedSource.length,16);assert.equal(data.Video[0].video_url,'https://example.test/owned.mp4');
 });
 
 test('queue returns a single bounded job per worker tick',async()=>{
