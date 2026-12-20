@@ -33,7 +33,8 @@ export default function VideoCard({ video, isUpdated, showTitle }) {
       title={video.title}
       FallbackIcon={Film}
       HoverIcon={Play}
-      meta={video.coming_soon?[showTitle ? `${showTitle}${video.season_number?` · S${video.season_number}`:''}${video.episode_number?` E${video.episode_number}`:''}` : year,expectedPublishLabel(video)]:[year, video.duration, <CardGenres key="g" record={video} max={2} />]}
+      meta={video.coming_soon?[showTitle ? `${showTitle}${video.season_number?` · S${video.season_number}`:''}${video.episode_number?` E${video.episode_number}`:''}` : year]:[year, video.duration, <CardGenres key="g" record={video} max={2} />]}
+      releaseLabel={video.coming_soon?expectedPublishLabel(video):undefined}
       badges={
         <>
           {isUpdated && <StatusBadge status={isRecentlyUpdated(toActivityTimestamp(video.created_date)) ? "NEW" : "UPDATED"} />}
