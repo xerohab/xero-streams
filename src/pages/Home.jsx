@@ -4,7 +4,7 @@ import {useQuery} from "@tanstack/react-query";
 import { getAll, getWatched } from "@/hooks/useContinueWatching";
 import { base44 } from "@/api/base44Client";
 import React, { useState, useEffect } from "react";
-import { Film, Tv, Loader2, Shuffle } from "lucide-react";
+import { Film, Tv, Loader2, Shuffle, Sparkles, Trophy } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import Navbar from "@/components/browse/Navbar";
 import Footer from "@/components/browse/Footer";
@@ -57,8 +57,8 @@ export default function Home() {
           {<div className="home-discovery-tabs" role="group" aria-label="Content type">
             {showMovies&&<button type="button" aria-pressed={active === "movies"} onClick={() => setSelected("movies")}><Film size={19} /> Movies</button>}
             {showTv&&<button type="button" aria-pressed={active === "tv"} onClick={() => setSelected("tv")}><Tv size={19} /> TV Series</button>}
-            <button type="button" aria-pressed={active==="anime"} onClick={()=>setSelected("anime")}>Anime</button>
-            {wrestlingRoot(catalog.franchises)&&<button type="button" onClick={()=>navigate("/franchise?id="+encodeURIComponent(wrestlingRoot(catalog.franchises).id))}>Wrestling</button>}
+            <button type="button" aria-pressed={active==="anime"} onClick={()=>setSelected("anime")}><Sparkles size={19} aria-hidden="true" /> Anime</button>
+            {wrestlingRoot(catalog.franchises)&&<button type="button" onClick={()=>navigate("/franchise?id="+encodeURIComponent(wrestlingRoot(catalog.franchises).id))}><Trophy size={19} aria-hidden="true" /> Wrestling</button>}
           </div>}
           {active === "movies" ? <React.Fragment key="movies">
             <HomeMediaSection title="Latest Movies" items={catalog.standaloneMovies} to="/movies" id="home-movies" />
