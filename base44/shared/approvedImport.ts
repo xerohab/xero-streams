@@ -1,3 +1,4 @@
+import {isWweTitle,wweGroup} from './wrestling.ts';
 import {ensureSeriesFranchise,movieCollection} from './importFranchise.ts';
 import {getDiscoveryControl,getCatalogRows,isExisting,workerScanRequested} from './catalogDiscoveryScan.ts';
 import {validId,mediaMetadata,normalizeEpisode,aired,readAll} from './discoveryImport.ts';
@@ -11,15 +12,15 @@ export async function approvalQueue(db:any){
  if(cfg.enabled&&workerScanRequested(cfg))return {jobs:[],scan:{page:Math.max(1,Math.min(10,Number(cfg.next_page)||1))}};
  const rows=rowsOf(await db.DiscoveryCandidate.filter({status:'approved'},'id',500));
  if(!Array.isArray(rows))throw Error('Queue unavailable');
- const jobs=rows.filter(eligible).sort((a,b)=>a.kind===b.kind?String(a.import_updated||'').localeCompare(String(b.import_updated||'')):a.kind==='movie'?-1:1);
+ const jobs=rows.filter(eligible).sort((a,b)=>String(a.import_updated||'').localeCompare(String(b.import_updated||''))||(a.kind===b.kind?0:a.kind==='tv'?-1:1));
  // When initial imports finish, revisit the last completed season daily for new episodes.
- if(!jobs.length){
+ {
   const done=rowsOf(await db.DiscoveryCandidate.filter({status:'added',kind:'tv',auto_import_authorized:true},'import_updated',100))||[];
   const row=done.find(r=>r.catalog_id&&r.source==='tmdb'&&validId(r.external_id)&&Number.isFinite(Date.parse(r.import_updated||''))&&Date.now()-Date.parse(r.import_updated)>=86400000);
   if(row){
    const season=Math.max(1,(row.import_season||1)-1);
    await db.DiscoveryCandidate.update(row.id,{status:'approved',import_season:season,import_episode:0,import_updated:now(),import_error:''});
-   jobs.push({...row,status:'approved',import_season:season,import_episode:0});
+   jobs.unshift({...row,status:'approved',import_season:season,import_episode:0});
   }
  }
  // One bounded import per worker tick; avoid bursting the backend during large catalog scans.
@@ -57,6 +58,7 @@ export async function ingestApproved(db:any,b:any){
  const list=rowsOf(await db.DiscoveryCandidate.filter({id:b.id},'id',2)),row=list?.length===1?list[0]:null;
  if(!eligible(row))return {status:'ignored'};
  const meta=mediaMetadata(row.kind,b.detail||{});if(!meta||meta.tmdb_id!==row.external_id)return markImportFailure(db,row.id);
+ if(row.anime===true)meta.genres=[...new Set(['Anime',...(meta.genres||[])])];
  const stamp=now(),actor=row.auto_import_by||'approved-catalogue-import';
  const save=(data:any)=>db.DiscoveryCandidate.update(row.id,{...data,import_updated:stamp,import_error:''});
  try{
@@ -65,7 +67,8 @@ export async function ingestApproved(db:any,b:any){
   const own=catalog.movie.filter(v=>v.discovery_import_id===row.id);
   if(own.length>1)throw Error('Duplicate import records');
   if(!own.length&&isExisting(row,catalog.movie)){await save({status:'existing'});return {status:'existing'};}
-  const video=own[0]||await db.Video.create({...meta,...await movieCollection(db,b.detail),discovery_import_id:row.id,content_type:'movie',coming_soon:true,has_playback:false,has_external_playback:false,quality:'Unknown'});
+  const collection=await wweGroup(db,row,meta);
+  const video=own[0]||await db.Video.create({...meta,...(collection?{franchise_id:collection.id}:await movieCollection(db,b.detail)),discovery_import_id:row.id,content_type:'movie',coming_soon:true,has_playback:false,has_external_playback:false,quality:'Unknown'});
   if(!video?.id)throw Error('Missing movie ID');
   await save({catalog_id:video.id});
   await mappings(db,[video],row.external_id,actor);
@@ -79,6 +82,9 @@ export async function ingestApproved(db:any,b:any){
  if(hits.length>1)throw Error('Conflicting series');
  let parent=hits[0];if(parent&&(parent.is_adult||parent.tmdb_id&&parent.tmdb_id!==row.external_id))throw Error('Conflicting series ID');
  if(!parent){parent=await db.Series.create({...meta,discovery_import_id:row.id});if(!parent?.id)throw Error('Missing series ID');}
+ const collection=await wweGroup(db,row,meta);
+ if(collection&&parent.franchise_id!==collection.id){await db.Series.update(parent.id,{franchise_id:collection.id});parent={...parent,franchise_id:collection.id};}
+ if(row.anime===true&&!(parent.genres||[]).includes('Anime')){await db.Series.update(parent.id,{genres:[...new Set(['Anime',...(parent.genres||[])])]});parent={...parent,genres:[...new Set(['Anime',...(parent.genres||[])])]};}
  parent=await ensureSeriesFranchise(db,parent);
  await save({catalog_id:parent.id});
  if(season===undefined){await save({status:'added'});return {status:'added',created:0};}

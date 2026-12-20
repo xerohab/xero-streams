@@ -23,7 +23,8 @@ export default function Home() {
   const [selected, setSelected] = useState("movies");
   const showMovies = catalog.rows.includes("movies");
   const showTv = catalog.rows.includes("tv");
-  const active = showMovies && showTv ? selected : showTv ? "tv" : "movies";
+  const tabs=[...(showMovies?["movies"]:[]),...(showTv?["tv"]:[]),"anime"];
+  const active=tabs.includes(selected)?selected:tabs[0];
   const surprise = catalog.videos.filter(v => !v.series_id && !v.is_adult && !v.coming_soon && hasPlaybackSource(v) && !["book", "episode"].includes(v.content_type));
   const [rankings,setRankings]=useState([]);
   useEffect(()=>{let live=true;base44.functions.invoke("streamingCommunity",{action:"rankings"}).then(r=>{if(live)setRankings(r.data.rankings||[])}).catch(()=>{});return()=>{live=false};},[]);
@@ -51,18 +52,19 @@ export default function Home() {
         {catalog.user && catalog.rows.includes("continue_watching") && <HomeContinueWatching videos={catalog.videos} series={catalog.series} />}
         {catalog.rows.includes("latest") && <HomeMediaSection title="Recently Added & Updated" items={catalog.latest} to="/search" id="home-recent" limit={8} />}
         {surprise.length > 0 && <div className="flex justify-end py-3"><button type="button" className="inline-flex items-center gap-2 rounded-lg border border-primary/50 px-4 py-2 text-sm font-bold text-primary hover:bg-primary/10" onClick={() => navigate("/movie?id=" + encodeURIComponent(surprise[Math.floor(Math.random() * surprise.length)].id))}><Shuffle size={17} /> Surprise Me</button></div>}
-        {(showMovies || showTv) && <section className="home-discovery" aria-label="Explore entertainment">
-          {showMovies && showTv && <div className="home-discovery-tabs" role="group" aria-label="Content type">
-            <button type="button" aria-pressed={active === "movies"} onClick={() => setSelected("movies")}><Film size={19} /> Movies</button>
-            <button type="button" aria-pressed={active === "tv"} onClick={() => setSelected("tv")}><Tv size={19} /> TV Series</button>
+        {<section className="home-discovery" aria-label="Explore entertainment">
+          {<div className="home-discovery-tabs" role="group" aria-label="Content type">
+            {showMovies&&<button type="button" aria-pressed={active === "movies"} onClick={() => setSelected("movies")}><Film size={19} /> Movies</button>}
+            {showTv&&<button type="button" aria-pressed={active === "tv"} onClick={() => setSelected("tv")}><Tv size={19} /> TV Series</button>}
+            <button type="button" aria-pressed={active==="anime"} onClick={()=>setSelected("anime")}>Anime</button>
           </div>}
           {active === "movies" ? <React.Fragment key="movies">
             <HomeMediaSection title="Latest Movies" items={catalog.standaloneMovies} to="/movies" id="home-movies" />
             <HomeMediaSection title="Latest Movie Franchises" items={catalog.movieFranchises} to="/movies" id="home-movie-franchises" />
-          </React.Fragment> : <React.Fragment key="tv">
+          </React.Fragment> : active==="tv" ? <React.Fragment key="tv">
             <HomeMediaSection title="Latest TV Series" items={catalog.standaloneTv} to="/tv-series" id="home-series" />
             <HomeMediaSection title="Latest TV Franchises" items={catalog.tvFranchises} to="/tv-series" id="home-tv-franchises" />
-          </React.Fragment>}
+          </React.Fragment> : <React.Fragment key="anime"><HomeMediaSection title="Latest Anime" items={catalog.anime} to="/anime" id="home-anime"/>{!catalog.anime.length&&<p className="text-sm text-muted-foreground py-4">Anime titles are coming soon.</p>}</React.Fragment>}
         </section>}
         {catalog.rows.includes("latest") && <><HomeMediaSection title="You Asked, We Delivered" items={discovery.requested} id="home-requested"/><HomeMediaSection title="New Episodes This Week" items={discovery.newEpisodes} id="home-episodes"/><HomeMediaSection title="Coming Next Week" items={discovery.upcoming} to="/releases" id="home-upcoming"/></>}
         {showMovies && <HomeMediaSection title="Hidden Gems" items={discovery.hiddenGems} id="home-hidden-gems"/>}

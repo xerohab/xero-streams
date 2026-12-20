@@ -1,3 +1,4 @@
+import {wweGroup} from '../../shared/wrestling.ts';
 import {ensureSeriesFranchise,movieCollection} from '../../shared/importFranchise.ts';
 import {createClientFromRequest} from 'npm:@base44/sdk@0.8.52';
 import {getDiscoveryControl,getCatalogRows,isExisting,normalizeCandidate} from '../../shared/catalogDiscoveryScan.ts';
@@ -43,7 +44,9 @@ export default async function(req:Request){
    try{
     const detail=await tmdb('movie/'+row.external_id,key),meta=mediaMetadata('movie',detail);
     if(!meta||meta.tmdb_id!==row.external_id||isExisting({title:meta.title,year:meta.release_year,external_id:meta.tmdb_id},catalog.movie)){results.push({title:row.title,status:'review'});continue;}
-    const video=await db.Video.create({...meta,...await movieCollection(db,detail),content_type:'movie',coming_soon:true,has_playback:false,has_external_playback:false,quality:'Unknown'});
+    if(row.anime===true)meta.genres=[...new Set(['Anime',...(meta.genres||[])])];
+    const group=await wweGroup(db,row,meta);
+    const video=await db.Video.create({...meta,...(group?{franchise_id:group.id}:await movieCollection(db,detail)),content_type:'movie',coming_soon:true,has_playback:false,has_external_playback:false,quality:'Unknown'});
     if(!video.id)throw Error('No new title ID');
     catalog.movie.push(video);
     await db.DiscoveryCandidate.update(row.id,{status:'added',catalog_id:video.id});
@@ -70,7 +73,11 @@ export default async function(req:Request){
  if(selected.some(n=>!episodes.some((x:any)=>x.episode_number===n)))return json({error:'Episode metadata changed; reload season'},409);
  const pending=episodes.filter((x:any)=>selected.includes(x.episode_number)&&!existing.has(x.episode_number));
  if(!pending.length)return json({results:[],skipped:selected.length});
- const parent=await ensureSeriesFranchise(db,series||await db.Series.create(meta));if(!parent?.id)throw Error('Series could not be created');
+ if(row.anime===true)meta.genres=[...new Set(['Anime',...(meta.genres||[])])];
+ const group=await wweGroup(db,row,meta);
+ let parent=series||await db.Series.create({...meta,...(group?{franchise_id:group.id}:{})});
+ if(group&&parent.franchise_id!==group.id){await db.Series.update(parent.id,{franchise_id:group.id});parent={...parent,franchise_id:group.id};}
+ parent=await ensureSeriesFranchise(db,parent);if(!parent?.id)throw Error('Series could not be created');
  await db.DiscoveryCandidate.update(row.id,{status:'added',catalog_id:parent.id});
  const results=[];
  for(const x of pending){

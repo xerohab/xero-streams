@@ -1,3 +1,4 @@
+import {partitionAnime} from '@/lib/animeCatalogue';
 import {useProfile} from "@/lib/ProfileContext";
 import {allowsKidsContent} from "@/lib/parentalControls";
 import { useQuery } from "@tanstack/react-query";
@@ -20,11 +21,13 @@ export default function useHomeCatalog() {
   const populated = (items) => items.filter((item) => item.type !== "franchise" || item.items > 0).sort((a, b) => b.latestActivityAt - a.latestActivityAt);
   const latest = populated(getCatalogMedia(kids?[]:franchises, safeSeries.map(s=>kids?{...s,franchise_id:null}:s), safeVideos.map(v=>kids?{...v,franchise_id:null}:v)));
   const byActivity = (a, b) => b.latestActivityAt - a.latestActivityAt;
-  const movieVideos = safeVideos.filter(v => !v.series_id && !["episode", "book"].includes(v.content_type));
+  const {animeSeries,animeVideos,otherSeries,otherVideos}=partitionAnime(safeSeries,safeVideos,franchises);
+  const anime=populated(getCatalogMedia(kids?[]:franchises,animeSeries.map(s=>kids?{...s,franchise_id:null}:s),animeVideos.filter(v=>v.series_id||!["episode","book"].includes(v.content_type)).map(v=>kids?{...v,franchise_id:null}:v)));
+  const movieVideos = otherVideos.filter(v => !v.series_id && !["episode", "book"].includes(v.content_type));
   const movies = movieVideos.map(data => ({ type: "video", data, latestActivityAt: getItemActivityAt(data) })).sort(byActivity);
-  const tv = safeSeries.map(data => ({ type: "series", data, latestActivityAt: getItemActivityAt(data, franchises, safeSeries, safeVideos) })).sort(byActivity);
-  const movieFranchises = kids?[]:populated(getCatalogMedia(franchises, safeSeries, movieVideos, "video")).filter(item => item.type === "franchise").map(item => ({ ...item, latestActivityAt: getItemActivityAt(item.data, franchises, safeSeries, safeVideos) })).sort(byActivity);
-  const tvFranchises = kids?[]:populated(getCatalogMedia(franchises, safeSeries, safeVideos, "series")).filter(item => item.type === "franchise").sort(byActivity);
+  const tv = otherSeries.map(data => ({ type: "series", data, latestActivityAt: getItemActivityAt(data, franchises, safeSeries, safeVideos) })).sort(byActivity);
+  const movieFranchises = kids?[]:populated(getCatalogMedia(franchises, otherSeries, movieVideos, "video")).filter(item => item.type === "franchise").map(item => ({ ...item, latestActivityAt: getItemActivityAt(item.data, franchises, safeSeries, safeVideos) })).sort(byActivity);
+  const tvFranchises = kids?[]:populated(getCatalogMedia(franchises, otherSeries, otherVideos, "series")).filter(item => item.type === "franchise").sort(byActivity);
 
   // Rotating hero: top-level items from latest activity with suitable landscape artwork.
   // Eligible: standalone Movie, standalone Series, Franchise — never individual Episodes or Books.
@@ -37,5 +40,5 @@ export default function useHomeCatalog() {
     })
     .slice(0, 5);
 
-  return { user, rows, isLoading: pending || loadingVideos || loadingSeries || loadingFranchises, heroSlides, videos: safeVideos, series: safeSeries, franchises:kids?[]:franchises, latest, tv, movies, standaloneMovies:movies.filter(i=>!i.data.franchise_id||!franchises.some(f=>f.id===i.data.franchise_id)||kids), standaloneTv:tv.filter(i=>!i.data.franchise_id||!franchises.some(f=>f.id===i.data.franchise_id)||kids), movieFranchises, tvFranchises };
+  return { user, rows, isLoading: pending || loadingVideos || loadingSeries || loadingFranchises, heroSlides, videos: safeVideos, series: safeSeries, franchises:kids?[]:franchises, latest, tv, movies, anime, standaloneMovies:movies.filter(i=>!i.data.franchise_id||!franchises.some(f=>f.id===i.data.franchise_id)||kids), standaloneTv:tv.filter(i=>!i.data.franchise_id||!franchises.some(f=>f.id===i.data.franchise_id)||kids), movieFranchises, tvFranchises };
 }

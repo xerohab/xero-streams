@@ -1,3 +1,4 @@
+import {partitionAnime} from '@/lib/animeCatalogue';
 import {useProfile} from "@/lib/ProfileContext";
 import {allowsKidsContent} from "@/lib/parentalControls";
 import { useState, useEffect, useMemo } from "react";
@@ -31,9 +32,12 @@ export default function useBrowseCatalog(type) {
   const { groups, genreIndex, genres } = useMemo(() => {
     const safeSeries = series.filter((s) => !s.is_adult && (!kids||allowsKidsContent(s)));
     const safeVideos = videos.filter((v) => !v.is_adult && (!kids||allowsKidsContent(v)));
-    const allGroups = getCatalogMedia(kids?[]:franchises, safeSeries.map(s=>kids?{...s,franchise_id:null}:s), safeVideos.map(v=>kids?{...v,franchise_id:null}:v), type==="anime"?undefined:type);
-    const genreIndex = buildGenreIndex(allGroups, { franchises, series: safeSeries, videos: safeVideos, categories, type });
-    const groups = type==="anime"?allGroups.filter(g=>genreIndex.get(g.data.id)?.has("Anime")):allGroups;
+    const partition=partitionAnime(safeSeries,safeVideos,franchises);
+    const selectedSeries=type==="anime"?partition.animeSeries:partition.otherSeries;
+    const selectedVideos=type==="anime"?partition.animeVideos:partition.otherVideos;
+    const allGroups = getCatalogMedia(kids?[]:franchises, selectedSeries.map(s=>kids?{...s,franchise_id:null}:s), selectedVideos.map(v=>kids?{...v,franchise_id:null}:v), type==="anime"?undefined:type).filter(g=>g.type!=="video"||(!g.data.series_id&&!["episode","book"].includes(g.data.content_type)));
+    const genreIndex = buildGenreIndex(allGroups, { franchises, series: selectedSeries, videos: selectedVideos, categories, type });
+    const groups = allGroups;
     return { groups, genreIndex, genres: listGenres(groups, genreIndex) };
   }, [videos, series, franchises, categories, type, kids]);
 
