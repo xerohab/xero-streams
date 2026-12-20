@@ -1,3 +1,4 @@
+import {expectedPublishLabel} from '@/lib/upcomingRelease';
 import React from "react";
 import { Link } from "react-router-dom";
 import EpisodeArtwork from "@/components/browse/EpisodeArtwork";
@@ -20,6 +21,7 @@ export default function EpisodeCard({ video, isPremium, watched = false, playabl
             <h3 className="line-clamp-2 min-h-[2.4em] text-[11.5px] font-semibold leading-tight group-hover:text-primary group-focus-within:text-primary">{video.title}</h3>
           </Link>
           {landscape && progressLabel && <span className="mt-1 text-[9.5px] text-muted-foreground">{progressLabel}</span>}
+          {video.coming_soon&&<p className="mt-1 text-[11px] text-muted-foreground">{expectedPublishLabel(video)}</p>}
           <EpisodeActions video={video} state={state} isPremium={isPremium} />
         </div>
       </article>
