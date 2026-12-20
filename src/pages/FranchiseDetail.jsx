@@ -1,3 +1,4 @@
+import {compareUpcoming,RELEASE_DISCLAIMER} from '@/lib/upcomingRelease';
 import {wrestlingFranchiseIds,wrestlingAirDates,wrestlingCollectionComparator} from '@/lib/wrestlingCatalogue';
 import { getWatched } from "@/hooks/useContinueWatching";
 import {useProfileFavourites} from "@/lib/useProfileFavourites";
@@ -82,7 +83,7 @@ export default function FranchiseDetail() {
     .sort(wrestling ? recentSort : defaultSort);
 
   const franchiseMovies = allVideos
-    .filter((v) => v.franchise_id === franchiseId && !v.series_id)
+    .filter((v) => v.franchise_id === franchiseId && !v.series_id && !v.coming_soon)
     .sort(wrestling ? recentSort : (a,b) => (a.sort_order || 0) - (b.sort_order || 0));
 
   if (loadingFranchise || loadingSeries || loadingVideos || loadingFranchises) {
@@ -116,7 +117,8 @@ export default function FranchiseDetail() {
   const completed = playable.filter(v => watched.has(v.id)).length;
   const next = ordered.find(v => !watched.has(v.id));
   const additions = [...playable].sort((a,b) => getItemActivityAt(b)-getItemActivityAt(a)).slice(0,5);
-  const titleCount = subFranchises.length + franchiseSeries.length + franchiseMovies.length;
+  const comingSoonMovies=allVideos.filter(v=>v.franchise_id===franchiseId&&!v.series_id&&v.coming_soon).sort(compareUpcoming);
+  const titleCount = subFranchises.length + franchiseSeries.length + franchiseMovies.length+comingSoonMovies.length;
   const activityOf = (item) => getItemActivityAt(item, allFranchises, allSeries, allVideos);
 
   const groups = [
@@ -200,6 +202,7 @@ export default function FranchiseDetail() {
           <div className="text-center py-16 text-muted-foreground">No content in this franchise yet.</div>
         )}
 
+        {comingSoonMovies.length>0&&<section><SectionHeader title="Coming Soon" subtitle={RELEASE_DISCLAIMER}/><MediaGrid>{comingSoonMovies.map(v=><VideoCard key={v.id} video={v}/>)}</MediaGrid></section>}
         <ReviewSection contentId={franchiseId} contentType="franchise" />
       </main>
       <Footer />
