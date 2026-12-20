@@ -1,7 +1,7 @@
 import {createClientFromRequest} from 'npm:@base44/sdk@0.8.52';
 import {animeDiscoveryScan,discoveryScan,getDiscoveryControl,getCatalogRows,isExisting,workerScanRequested} from '../../shared/catalogDiscoveryScan.ts';
 import {normalizeTitle} from '../../shared/catalogDiscoveryScan.ts';
-import {searchFilters,searchState} from '../../shared/discoverySearch.ts';
+import {searchFilters,searchState,queueTitleBatch} from '../../shared/discoverySearch.ts';
 const json=(body:any,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'no-store'}});
 export default async function(req:Request){
  try{
@@ -20,6 +20,13 @@ export default async function(req:Request){
   if(term)filter.$or=searchFilters(config,term);
   const rows=await db.DiscoveryCandidate.filter(filter,'-first_seen',100,page*100);
   return json({config,search:term?searchState(config,term):null,configured:!!key,rows,next:rows.length===100?page+1:null});
+ }
+ if(b.action==='queueSearchBatch'){
+  const cfg=await getDiscoveryControl(db);
+  const batch=queueTitleBatch(cfg,b.queries);
+  if(batch.error)return json({error:batch.error},batch.full?429:400);
+  if(batch.patch)await db.DiscoveryControl.update(cfg.id,batch.patch);
+  return json({status:'queued',queued:batch.queued});
  }
  if(b.action==='queueSearch'){
   const cfg=await getDiscoveryControl(db),query=typeof b.query==='string'?b.query.trim().slice(0,120):'';
