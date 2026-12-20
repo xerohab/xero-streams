@@ -25,6 +25,8 @@ import { format } from "date-fns";
 import {expectedPublishLabel,RELEASE_DISCLAIMER} from '@/lib/upcomingRelease';
 import FrameXTVPlayer from "@/components/browse/FrameXTVPlayer";
 import VidyPlayer from "@/components/browse/VidyPlayer";
+import NontongoPlayer from "@/components/browse/NontongoPlayer";
+import {nontongoUrl} from "@/lib/nontongo";
 import {vidyUrl} from "@/lib/vidy";
 import EpisodeDiscussion from "@/components/browse/EpisodeDiscussion";
 import SubtitleSettings from "@/components/browse/SubtitleSettings";
@@ -268,10 +270,11 @@ export default function Watch() {
   const frameEmbed = !kids && useProtectedSource && !playbackSource && !video?.has_playback ? approvedSource?.embed : null;
   const usingFrame=Boolean(frameEmbed&&!playbackSource);
   const hasVidy=usingFrame&&Boolean(vidyUrl(frameEmbed));
-  const playerKey=JSON.stringify([videoId,playbackProfileId,user?.id,frameEmbed?.tmdb_id,frameEmbed?.season,frameEmbed?.episode]);
+  const hasNontongo=usingFrame&&Boolean(nontongoUrl(frameEmbed));
+  const playerKey=JSON.stringify([videoId,playbackProfileId,user?.id,frameEmbed?.tmdb_id,frameEmbed?.season,frameEmbed?.episode,hasNontongo]);
   const [playerChoice,setPlayerChoice]=useState(null);
   const currentChoice=playerChoice?.key===playerKey?playerChoice:null;
-  const playerServer=hasVidy&&currentChoice?.server===3?3:2;
+  const playerServer=hasNontongo&&currentChoice?.server===4?4:hasVidy&&currentChoice?.server===3?3:2;
   useEffect(()=>{setPlayerChoice(null);},[playerKey]);
   const selectServer=server=>setPlayerChoice(choice=>({key:playerKey,server,attempt:(choice?.key===playerKey?choice.attempt||0:0)+1}));
 
@@ -583,7 +586,7 @@ export default function Watch() {
                   </div>
                 </div>
               ) : usingFrame ? (
-                frameEmbed.provider==='youtube' && /^[A-Za-z0-9_-]{11}$/.test(frameEmbed.youtube_id||'') ? <iframe key={frameEmbed.youtube_id} src={'https://www.youtube-nocookie.com/embed/'+frameEmbed.youtube_id+'?rel=0'} title={video.title} className="w-full h-full" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen/> : playerServer===3 ? <VidyPlayer key={playerKey+":3:"+(currentChoice?.attempt||0)} mapping={frameEmbed} video={video} profileId={playbackProfileId}/> : <FrameXTVPlayer key={playerKey+":2:"+(currentChoice?.attempt||0)} mapping={frameEmbed} video={video} profileId={playbackProfileId} canReport={Boolean(user)}/>
+                frameEmbed.provider==='youtube' && /^[A-Za-z0-9_-]{11}$/.test(frameEmbed.youtube_id||'') ? <iframe key={frameEmbed.youtube_id} src={'https://www.youtube-nocookie.com/embed/'+frameEmbed.youtube_id+'?rel=0'} title={video.title} className="w-full h-full" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen/> : playerServer===4 ? <NontongoPlayer key={playerKey+":4:"+(currentChoice?.attempt||0)} mapping={frameEmbed} video={video}/> : playerServer===3 ? <VidyPlayer key={playerKey+":3:"+(currentChoice?.attempt||0)} mapping={frameEmbed} video={video} profileId={playbackProfileId}/> : <FrameXTVPlayer key={playerKey+":2:"+(currentChoice?.attempt||0)} mapping={frameEmbed} video={video} profileId={playbackProfileId} canReport={Boolean(user)}/>
               ) : embedUrl ? (
                 <iframe
                   src={embedUrl}
@@ -705,9 +708,9 @@ export default function Watch() {
         </div>
         <div className="xero-container">
           {!playerUnavailable&&(playbackSource||usingFrame)&&<div className="flex flex-wrap items-center gap-2 py-2">
-            {hasVidy ? <>
+            {(hasVidy||hasNontongo) ? <>
               <div role="group" aria-label="Playback server" className="flex flex-wrap gap-2">
-                {[2,3].map(n=><button key={n} type="button" aria-pressed={playerServer===n} onClick={()=>selectServer(n)} className={"rounded border px-3 py-1.5 text-xs font-semibold transition-colors "+(playerServer===n?"border-primary bg-primary/15 text-primary":"border-border bg-muted/40 hover:border-primary/60")}>{"Server "+n}</button>)}
+                {[2,...(hasVidy?[3]:[]),...(hasNontongo?[4]:[])].map(n=><button key={n} type="button" aria-pressed={playerServer===n} onClick={()=>selectServer(n)} className={"rounded border px-3 py-1.5 text-xs font-semibold transition-colors "+(playerServer===n?"border-primary bg-primary/15 text-primary":"border-border bg-muted/40 hover:border-primary/60")}>{"Server "+n}</button>)}
               </div>
             </> : <span className="rounded border border-primary/40 bg-muted/40 px-3 py-1.5 text-xs font-semibold">{usingFrame?"Server 2":"Server 1"}</span>}
           </div>}

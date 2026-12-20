@@ -45,3 +45,13 @@ test('explicit identity mismatch is detected but unknown identity is not assumed
  assert.equal(frameXIdentityMismatch({...ev,data:{event:'frameXTV:ready'}},source,mapping),false);
  assert.equal(frameXIdentityMismatch({...ev,data:{...ev.data,episode:3}},source,mapping),false);
 });
+
+test('Server 4 URL only accepts exact verified movie or TV coordinates',async()=>{
+ const {nontongoUrl}=await import('../src/lib/nontongo.js');
+ const m={provider:'framextv',tmdb_id:360920,season:0,episode:0};
+ assert.equal(nontongoUrl(m),null);
+ assert.ok(nontongoUrl(m,{preview:true})?.endsWith('/embed/movie/360920'));
+ assert.ok(nontongoUrl({...m,nontongo_verified:true,season:2,episode:3})?.endsWith('/embed/tv/360920/2/3'));
+ assert.equal(nontongoUrl({...m,nontongo_verified:true,tmdb_id:'360920'}),null);
+ assert.equal(nontongoUrl({...m,nontongo_verified:true,season:0,episode:2}),null);
+});
