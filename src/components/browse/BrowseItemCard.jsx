@@ -9,5 +9,5 @@ export default function BrowseItemCard({ item }) {
   const isUpdated = isRecentlyUpdated(item.latestActivityAt);
   if (item.type === "franchise") return <FranchiseCard franchise={item.data} itemCount={item.items} isUpdated={isUpdated} />;
   if (item.type === "series") return <SeriesCard series={item.data} isUpdated={isUpdated} />;
-  return <VideoCard video={item.data} isUpdated={isUpdated} />;
+  return <VideoCard video={item.data} isUpdated={isUpdated} showTitle={item.showTitle} />;
 }
