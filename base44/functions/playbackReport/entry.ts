@@ -12,7 +12,24 @@ export default async function(req:Request){
   const rows=await db.PlaybackReport.filter({status:'open'},'-created_date',100);
   const ids=[...new Set(rows.map(r=>r.video_id))];
   const titles=ids.length?await db.Video.filter({id:{$in:ids}},'id',100):[];
-  return json({rows:rows.map(r=>({...r,title:titles.find(v=>v.id===r.video_id)?.title||'Unknown title'}))});
+  const enriched=[];
+  for(let i=0;i<rows.length;i+=5){
+   enriched.push(...await Promise.all(rows.slice(i,i+5).map(async r=>{
+    const v=titles.find(v=>v.id===r.video_id);
+    let suggested=null;
+    // A provider-reported ID/coordinate can identify a metadata candidate,
+    // but does not establish that the video inside the iframe is that asset.
+    if(r.evidence_type==='iframe_identity'){
+     const tmdb=r.reported_tmdb_id||r.expected_tmdb_id,season=r.reported_season||r.expected_season,episode=r.reported_episode||r.expected_episode;
+     if(Number.isSafeInteger(tmdb)&&tmdb>0&&(season>0&&episode>0||r.expected_season===0&&r.expected_episode===0&&!r.reported_season&&!r.reported_episode)){
+      const matching=await db.Video.filter({tmdb_id:tmdb,...(season>0&&episode>0?{season_number:season,episode_number:episode}:{content_type:'movie'})},'id',2);
+      if(matching.length===1){const match=matching[0];suggested={id:match.id,title:match.title,release_date:match.release_date||'',season:match.season_number,episode:match.episode_number};}
+     }
+    }
+    return {...r,title:v?.title||'Unknown title',expected_release_date:v?.release_date||'',suggested};
+   })));
+  }
+  return json({rows:enriched});
  }
  if(b.action==='resolve'&&u.role==='admin'&&typeof b.id==='string'&&b.id.length<=256){await db.PlaybackReport.update(b.id,{status:'resolved'});return json({ok:true});}
  if(typeof b.video_id!=='string'||!b.video_id||b.video_id.length>256||!['report','iframe_observation'].includes(b.action))return json({error:'Invalid report'},400);

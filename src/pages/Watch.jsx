@@ -577,7 +577,7 @@ export default function Watch() {
                   </div>
                 </div>
               ) : usingFrame ? (
-                <FrameXTVPlayer key={videoId+':'+playbackProfileId} mapping={frameEmbed} video={video} profileId={playbackProfileId}/>
+                <FrameXTVPlayer key={videoId+':'+playbackProfileId} mapping={frameEmbed} video={video} profileId={playbackProfileId} canReport={Boolean(user)}/>
               ) : embedUrl ? (
                 <iframe
                   src={embedUrl}
