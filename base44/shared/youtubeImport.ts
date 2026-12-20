@@ -2,7 +2,7 @@ import {group} from './wrestling.ts';
 import {hasHostedSource} from './hostedPlayback.ts';
 import {getDiscoveryControl} from './catalogDiscoveryScan.ts';
 export const youtubeChannels:Record<string,string> = {
- UCJ5v_MCY6GNUBTO8-D3XoAg:'WWE',
+ 'UCJ5v_MCY6GNUBTO8-D3XoAg':'WWE',
  UCNSnSemXKDc9UEZ7m31wY9Q:'WWE Vault',
 };
 export const validYoutubeId=(id:unknown):id is string=>typeof id==='string'&&/^[A-Za-z0-9_-]{11}$/.test(id);
