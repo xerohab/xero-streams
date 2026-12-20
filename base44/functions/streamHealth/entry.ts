@@ -23,7 +23,11 @@ try{
  }
  if(b.action==='catalogYoutubeIngest'){
   if(!worker)return Response.json({error:'Forbidden'},{status:403});
-  return Response.json(await ingestYoutube(db,b));
+  try{return Response.json(await ingestYoutube(db,b));}
+  catch(e:any){
+   // Trusted worker only, bounded diagnostic fields; never return payload or credentials.
+   return Response.json({status:'ingest_error',error_type:String(e?.name||'Error').slice(0,40),http:Number(e?.response?.status||e?.status||0),stage:String(e?.stage||'unknown').slice(0,60)});
+  }
  }
  if(['catalogImportQueue','catalogImportIngest','catalogImportFailure'].includes(b.action)){
   if(!worker)return Response.json({error:'Forbidden'},{status:403});
