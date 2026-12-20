@@ -34,7 +34,7 @@ export const WRESTLING_SECTIONS=['WWE','TNA','AEW','NWA','NJPW','Others','Docume
 export function wrestlingPromotion(c:any){
  const t=normalizeTitle(c?.title),overview=normalizeTitle(c?.overview||c?.description),g=(c?.genres||[]).map(normalizeTitle);
  const pro=/\b(?:pro(?:fessional)? wrestling|wrestling promotion|wrestlers?|wrestling ring|wrestling match|wrestling federation)\b/.test(overview)||g.some(x=>x.startsWith('wrestling'));
- const doc=(g.some(x=>x.includes('documentary'))||c?.genre_ids?.includes(99)||/\b(?:documentary|biography|untold|hall of fame|dark side of the ring|wrestling with shadows|beyond the mat|the wrestlers|wrestling legends|wrestling documentary)\b/.test(t));
+ const doc=(g.some(x=>x.includes('documentary'))||c?.genre_ids?.includes(99)||/\b(?:documentary|biography|untold|hall of fame|wwe evil|dark side of the ring|wrestling with shadows|beyond the mat|the wrestlers|wrestling legends|wrestling documentary)\b/.test(t));
  const wwe=isWweTitle(c)||c?.wwe===true||/^(?:wwe|wwf)\b/.test(t)&&pro;
  let promo='';
  if(wwe)promo='WWE';
@@ -55,7 +55,7 @@ const specificEvents:Record<string,[string,RegExp][]>={
  NWA:[['Crockett Cup',/\bcrockett cup\b/],['Hard Times',/\bhard times\b/],['Anniversary Events',/\b(?:anniversary|nwa [0-9]{2})\b/],['Into the Fire',/\binto the fire\b/]]
 };
 export async function wrestlingGroup(db:any,c:any,meta:any){
- const promotion=wrestlingPromotion({...c,...meta,title:c.title||meta.title})||c.wrestling_promotion;
+ const promotion=c.wrestling_promotion==='Documentaries'?'Documentaries':wrestlingPromotion({...c,...meta,title:c.title||meta.title})||c.wrestling_promotion;
  if(!promotion||!WRESTLING_SECTIONS.includes(promotion))return null;
  const root=await group(db,'Wrestling',null);
  const section=await group(db,promotion,root.id);
