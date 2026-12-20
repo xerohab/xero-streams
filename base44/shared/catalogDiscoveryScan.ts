@@ -185,7 +185,7 @@ export async function ingestWorkerWwe(db:any,b:any){
   creates.push({...c,status:existing&&c.kind==='movie'?'existing':'approved',auto_import_authorized:!existing||c.kind==='tv',auto_import_by:'owner-authorized-wrestling',first_seen:stamp,last_seen:stamp});
   approved++;
  }
- if(creates.length)await db.DiscoveryCandidate.bulkCreate(creates);
+ for(let i=0;i<creates.length;i+=50)await db.DiscoveryCandidate.bulkCreate(creates.slice(i,i+50));
  const limits=Array.from({length:WRESTLING_SEARCH_GROUPS.length},(_,i)=>Number(cfg.wrestling_scan_limits?.[i])||500);
  limits[groupIndex]=Math.max(1,b.total_pages);
  let nextGroup=groupIndex+1,nextPage=page,done=false;

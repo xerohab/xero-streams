@@ -35,16 +35,17 @@ export function wrestlingPromotion(c:any){
  const t=normalizeTitle(c?.title),overview=normalizeTitle(c?.overview||c?.description),g=(c?.genres||[]).map(normalizeTitle);
  const pro=/\b(?:pro(?:fessional)? wrestling|wrestling promotion|wrestlers?|wrestling ring|wrestling match|wrestling federation)\b/.test(overview)||g.some(x=>x.startsWith('wrestling'));
  const doc=(g.some(x=>x.includes('documentary'))||c?.genre_ids?.includes(99)||/\b(?:documentary|biography|untold|hall of fame|wwe evil|dark side of the ring|wrestling with shadows|beyond the mat|the wrestlers|wrestling legends|wrestling documentary)\b/.test(t));
- const wwe=isWweTitle(c)||c?.wwe===true||/^(?:wwe|wwf)\b/.test(t)&&pro;
+ const wwe=isWweTitle(c)||c?.wwe===true||/^wwf (?:wrestling challenge|championship wrestling|all star wrestling|superstars|prime time wrestling|saturday night main event)\b/.test(t)||/^(?:wwe|wwf)\b/.test(t)&&pro;
  let promo='';
  if(wwe)promo='WWE';
  else if(/^(?:aew|all elite wrestling)\b/.test(t))promo='AEW';
- else if(/^(?:tna|impact wrestling|total nonstop action)\b/.test(t))promo='TNA';
+ else if(/^(?:nwa tna|tna|impact wrestling|total nonstop action)\b/.test(t))promo='TNA';
  else if(/^(?:njpw|new japan(?: pro)? wrestling)\b/.test(t))promo='NJPW';
- else if(/^(?:national wrestling alliance|nwa wrestling|nwa powerrr|nwa power|nwa shockwave|nwa hard times|nwa crockett cup|nwa anniversary)\b/.test(t)||/^nwa\b/.test(t)&&pro)promo='NWA';
- else if(/^(?:wcw|ecw|ring of honor|roh wrestling|roh death before dishonor|roh final battle|roh supercard|mlw|major league wrestling|gcw|game changer wrestling|lucha underground|lucha libre aaa|cmll|pro wrestling noah|ddt pro wrestling|world wonder ring stardom|stardom wrestling|chikara|progress wrestling|revpro|revolution pro wrestling|independent wrestling)\b/.test(t))promo='Others';
- else if(/\b(?:dark side of the ring|wrestling with shadows|beyond the mat|the wrestlers|wrestling documentary|wrestling legends|wrestling biography)\b/.test(t))promo='Documentaries';
+ else if(/^(?:national wrestling alliance|nwa wrestling|nwa world championship wrestling|nwa mountain state wrestling|nwa powerrr|nwa power|nwa shockwave|nwa hard times|nwa crockett cup|nwa anniversary)\b/.test(t)||/^nwa\b/.test(t)&&pro)promo='NWA';
+ else if(/^(?:wcw|ecw|ring of honor|roh|mlw|major league wrestling|gcw|game changer wrestling|lucha underground|lucha libre aaa|aaa lucha libre|cmll|pro wrestling noah|noah|ddt|world wonder ring stardom|stardom|chikara|progress wrestling|revpro|revolution pro wrestling|independent wrestling|maple leaf pro wrestling|tjpw|tokyo joshi pro wrestling|sendai girls pro wrestling|pro wrestling eve|glory pro wrestling|razor pro wrestling|attack pro wrestling|power pro wrestling|tampa bay pro wrestling|fight pro wrestling|xtreme pro wrestling|north pro canadian wrestling|world pro wrestling classics|world of pro wrestling|chocopro|mlp mayhem|ajw classics|georgia championship wrestling|uswa championship wrestling|mid south wrestling|wow women of wrestling|world class championship wrestling|memphis wrestling|mid atlantic championship wrestling|catalyst wrestling|monday magic|bar wrestling|warrior wrestling)\b/.test(t))promo='Others';
+ else if(/\b(?:dark side of the ring|wrestling with shadows|beyond the mat|the wrestlers|wrestling documentary|wrestling legends|wrestling biography|who killed wcw|the monday night war|inside pro wrestling|history of professional wrestling|the secret world of professional wrestling|story of the national wrestling alliance)\b/.test(t))promo='Documentaries';
  else if(pro&&/\bwrestling\b/.test(t))promo='Others';
+ if(/\bvideo game wrestling\b/.test(t))return null;
  if(doc&&(promo||pro&&/\bwrestling\b/.test(t)))return 'Documentaries';
  return promo||null;
 }
@@ -55,10 +56,16 @@ const specificEvents:Record<string,[string,RegExp][]>={
  NWA:[['Crockett Cup',/\bcrockett cup\b/],['Hard Times',/\bhard times\b/],['Anniversary Events',/\b(?:anniversary|nwa [0-9]{2})\b/],['Into the Fire',/\binto the fire\b/]]
 };
 export async function wrestlingGroup(db:any,c:any,meta:any){
- const promotion=c.wrestling_promotion==='Documentaries'?'Documentaries':wrestlingPromotion({...c,...meta,title:c.title||meta.title})||c.wrestling_promotion;
+ const detected=wrestlingPromotion({...c,...meta,title:c.title||meta.title});
+ const promotion=detected==='Documentaries'||c.wrestling_promotion==='Documentaries'?'Documentaries':c.wrestling_promotion||detected;
  if(!promotion||!WRESTLING_SECTIONS.includes(promotion))return null;
  const root=await group(db,'Wrestling',null);
- const section=await group(db,promotion,root.id);
+ let section=await group(db,promotion,root.id);
+ if(promotion==='Others'){
+  const t=normalizeTitle(meta.title);
+  const sub=[['WCW',/^wcw\b/],['ECW',/^ecw\b/],['Ring of Honor',/^(?:roh|ring of honor)\b/],['CMLL',/^cmll\b/],['GCW',/^(?:gcw|game changer wrestling)\b/],['MLW',/^(?:mlw|major league wrestling)\b/],['STARDOM',/^(?:stardom|world wonder ring stardom)\b/],['Pro Wrestling NOAH',/^(?:noah|pro wrestling noah)\b/],['DDT',/^ddt\b/],['Lucha Libre AAA',/^(?:aaa|lucha libre aaa)\b/],['Tokyo Joshi Pro-Wrestling',/^(?:tjpw|tokyo joshi pro wrestling)\b/]].find(([,re]:any)=>re.test(t));
+  if(sub)section=await group(db,String(sub[0]),section.id);
+ }
  const art=meta.cover_image||meta.thumbnail_url||'';
  if(promotion==='Documentaries'){
   return c.kind==='tv'?group(db,meta.title,section.id,art):section;
@@ -67,7 +74,7 @@ export async function wrestlingGroup(db:any,c:any,meta:any){
   const name=c.external_id===4656?'WWE Monday Night Raw':meta.title;
   return group(db,name,section.id,art);
  }
- const ppv=await group(db,promotion==='WWE'?'WWE PPVs & Premium Live Events':promotion+' Events & PPVs',section.id);
- const name=promotion==='WWE'?wrestlingSection(meta.title)[1]:specificEvents[promotion]?.find(([,re])=>re.test(normalizeTitle(meta.title)))?.[0]||'Other '+promotion+' Events';
+ const ppv=await group(db,promotion==='WWE'?'WWE PPVs & Premium Live Events':section.title+' Events & PPVs',section.id);
+ const name=promotion==='WWE'?wrestlingSection(meta.title)[1]:specificEvents[promotion]?.find(([,re])=>re.test(normalizeTitle(meta.title)))?.[0]||'Other '+section.title+' Events';
  return group(db,name,ppv.id,art);
 }

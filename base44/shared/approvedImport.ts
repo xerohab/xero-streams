@@ -35,7 +35,7 @@ export async function approvalQueue(db:any){
     add({...refresh,wwe_refresh_season:0,wwe_refresh_episode:0},true);
    }else add(refresh,true);
   }
-  const wrestlingRows=cfg.auto_all===true?(rowsOf(await db.DiscoveryCandidate.filter({status:'approved',wrestling_promotion:{$in:[...WRESTLING_SECTIONS]}},'import_updated',100))||[]).filter(eligible).filter(r=>r.wwe_refresh!==true):[];
+  const wrestlingRows=cfg.auto_all===true?(rowsOf(await db.DiscoveryCandidate.filter({status:'approved',wrestling_promotion:WRESTLING_SECTIONS[Math.floor(Date.now()/60000)%WRESTLING_SECTIONS.length]},'import_updated',100))||[]).filter(eligible).filter(r=>r.wwe_refresh!==true):[];
   const wrestlingTV=wrestlingRows.find(r=>r.kind==='tv'&&!seen.has(r.kind+':'+r.external_id));
   if(wrestlingTV)add(wrestlingTV);
   for(const r of jobs){
