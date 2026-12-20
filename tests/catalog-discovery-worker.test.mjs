@@ -31,3 +31,11 @@ test('search job returns catalogue metadata only and preserves an already approv
  const result=await workerSearchResult(db,{id:'job',lists:[[{id:123,title:'Family Film',adult:false}],[{id:1434,name:'Family Guy',adult:false}]]});
  assert.equal(result.status,'complete');assert.equal(cfg.search_count,2);assert.equal(records[0].status,'approved');assert.equal(records[1].status,'pending');assert.equal(records[1].auto_import_authorized,undefined);
 });
+test('manual scan request overrides daily cadence and is consumed by successful ingest',async()=>{
+ const cfg={id:'control',enabled:true,authorized:true,next_page:2,last_success:'2026-12-20T12:00:00Z',last_attempt:'2026-12-20T12:00:00Z',scan_requested_at:'2026-12-20T13:00:00Z'};
+ const db={DiscoveryControl:{filter:async()=>[cfg],update:async(id,data)=>Object.assign(cfg,data)},Video:{list:async()=>[]},Series:{list:async()=>[]},DiscoveryCandidate:{list:async()=>[],bulkCreate:async()=>{}}};
+ const now=new Date('2026-12-20T13:01:00Z');
+ assert.equal((await discoveryWorkerSettings(db,now)).due,true);
+ assert.equal((await ingestWorkerDiscovery(db,[[],[],[],[]],2,now)).status,'ok');
+ assert.equal((await discoveryWorkerSettings(db,now)).due,false);
+});
