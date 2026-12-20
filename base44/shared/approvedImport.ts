@@ -1,3 +1,4 @@
+import {searchTerms} from './discoverySearch.ts';
 import {isWweTitle,wweGroup,WRESTLING_SEARCH_GROUPS,WRESTLING_SECTIONS} from './wrestling.ts';
 import {ensureSeriesFranchise,movieCollection} from './importFranchise.ts';
 import {getDiscoveryControl,getCatalogRows,isExisting,workerScanRequested,workerScanDue} from './catalogDiscoveryScan.ts';
@@ -8,7 +9,7 @@ const rowsOf=(r:any)=>Array.isArray(r)?r:r?.items;
 const eligible=(r:any)=>r?.status==='approved'&&r.auto_import_authorized===true&&r.source==='tmdb'&&validId(r.external_id)&&['movie','tv'].includes(r.kind);
 export async function approvalQueue(db:any){
  const cfg=await getDiscoveryControl(db);if(!cfg?.authorized)return {jobs:[]};
- if(cfg.search_status==='queued'&&cfg.search_id&&cfg.search_query)return {jobs:[],search:{id:cfg.search_id,query:cfg.search_query}};
+ if(cfg.search_status==='queued'&&cfg.search_id&&cfg.search_query)return {jobs:[],search:{id:cfg.search_id,query:cfg.search_query,terms:searchTerms(cfg.search_query)}};
  if(cfg.enabled&&(workerScanRequested(cfg)||cfg.auto_all===true&&workerScanDue(cfg)))return {jobs:[],scan:{page:Math.max(1,Math.min(10,Number(cfg.next_page)||1))}};
  if(cfg.wwe_auto===true&&(!cfg.wwe_scan_after||Date.parse(cfg.wwe_scan_after)<=Date.now()))return {jobs:[],wweScan:{page:Math.max(1,Math.min(500,Number(cfg.wwe_scan_page)||1)),terms:WRESTLING_SEARCH_GROUPS[Math.max(0,Math.min(WRESTLING_SEARCH_GROUPS.length-1,Number(cfg.wrestling_scan_group)||0))]}};
  const rows=rowsOf(await db.DiscoveryCandidate.filter({status:'approved'},'import_updated',500));
@@ -142,6 +143,11 @@ export async function ingestApproved(db:any,b:any){
  if(collection&&parent.franchise_id!==collection.id){await db.Series.update(parent.id,{franchise_id:collection.id});parent={...parent,franchise_id:collection.id};}
  if(row.anime===true&&!(parent.genres||[]).includes('Anime')){await db.Series.update(parent.id,{genres:[...new Set(['Anime',...(parent.genres||[])])]});parent={...parent,genres:[...new Set(['Anime',...(parent.genres||[])])]};}
  parent=await ensureSeriesFranchise(db,parent);
+ if(!parent.cover_image&&parent.franchise_id){
+  const collection=rowsOf(await db.Franchise.filter({id:parent.franchise_id},'id',2));
+  const cover=meta.cover_image||(collection?.length===1?collection[0].cover_image:'');
+  if(cover){await db.Series.update(parent.id,{cover_image:cover});parent={...parent,cover_image:cover};}
+ }
  await save({catalog_id:parent.id});
  if(season===undefined){await save({status:'added',wwe_refresh:false,wwe_refresh_return:false,wwe_latest_checked:stamp});return {status:'added',created:0};}
  const episodes=b.season.episodes.map((e:any)=>normalizeEpisode(e,season)).filter(Boolean).sort((a:any,b:any)=>a.episode_number-b.episode_number);

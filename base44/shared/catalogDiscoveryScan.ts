@@ -1,3 +1,4 @@
+import {nextSearchState} from './discoverySearch.ts';
 import {isWweTitle,wrestlingPromotion,WRESTLING_SEARCH_GROUPS} from './wrestling.ts';
 const source='tmdb';
 export const normalizeTitle=(x:unknown)=>String(x||'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
@@ -87,7 +88,7 @@ async function ingestLists(db:any,catalog:any,lists:any[],stamp:string,includeEx
    if(!inLibrary)added++;
   }
 
- if(creates.length)await db.DiscoveryCandidate.bulkCreate(creates);
+ for(let i=0;i<creates.length;i+=50)await db.DiscoveryCandidate.bulkCreate(creates.slice(i,i+50));
  return {added,existing};
 }
 export const workerScanRequested=(cfg:any)=>Number.isFinite(Date.parse(cfg?.scan_requested_at||""))&&Date.parse(cfg.scan_requested_at)>(Date.parse(cfg.last_attempt||"")||0);
@@ -142,13 +143,15 @@ export async function ingestWorkerAnime(db:any,lists:any){
 export async function workerSearchResult(db:any,b:any){
  const cfg=await getDiscoveryControl(db);
  if(!cfg?.authorized||cfg.search_status!=='queued'||b.id!==cfg.search_id)return {status:'ignored'};
- if(b.failed===true){await db.DiscoveryControl.update(cfg.id,{search_status:'failed'});return {status:'failed'};}
- if(!Array.isArray(b.lists)||b.lists.length!==2||b.lists.some((list:any)=>!Array.isArray(list)||list.length>20))return {status:'invalid'};
+ if(b.failed===true){await db.DiscoveryControl.update(cfg.id,nextSearchState(cfg,b.id,'failed',[]));return {status:'failed'};}
+ if(!Array.isArray(b.lists)||b.lists.length<2||b.lists.length>24||b.lists.length%2!==0||b.lists.some((list:any)=>!Array.isArray(list)||list.length>20))return {status:'invalid'};
  const catalog=await getCatalogRows(db);
  const result=await ingestLists(db,catalog,b.lists,new Date().toISOString(),true,cfg.auto_all===true);
- const count=b.lists.reduce((n:number,list:any[],i:number)=>n+list.filter(item=>normalizeCandidate(i?'tv':'movie',item)).length,0);
- await db.DiscoveryControl.update(cfg.id,{search_status:'complete',search_count:count});
- return {status:'complete',...result,count};
+ const matches=b.lists.flatMap((list:any[],i:number)=>list.map(item=>normalizeCandidate(i%2?'tv':'movie',item)).filter(Boolean));
+ const fresh=await getDiscoveryControl(db),change=nextSearchState(fresh,b.id,'complete',matches);
+ if(!change)return {status:'ignored'};
+ await db.DiscoveryControl.update(cfg.id,change);
+ return {status:'complete',...result,count:change.search_history[0].count};
 }
 
 export async function workerScanFailure(db:any){

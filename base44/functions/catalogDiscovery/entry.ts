@@ -1,5 +1,7 @@
 import {createClientFromRequest} from 'npm:@base44/sdk@0.8.52';
 import {animeDiscoveryScan,discoveryScan,getDiscoveryControl,getCatalogRows,isExisting,workerScanRequested} from '../../shared/catalogDiscoveryScan.ts';
+import {normalizeTitle} from '../../shared/catalogDiscoveryScan.ts';
+import {searchFilters,searchState} from '../../shared/discoverySearch.ts';
 const json=(body:any,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'no-store'}});
 export default async function(req:Request){
  try{
@@ -14,18 +16,20 @@ export default async function(req:Request){
   if(b.type==='anime'||b.anime===true)filter.anime=true;
   else if(['movie','tv'].includes(b.type)){filter.kind=b.type;filter.anime={$ne:true};}
   const term=typeof b.query==='string'?b.query.trim().slice(0,120):'';
-  if(term)filter.title={$regex:term.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),$options:'i'};
-  if(/^(?:wwe|wwe\s+raw|wwe\s+monday\s+night\s+raw|monday\s+night\s+raw)$/i.test(term)){
-    filter.$or=[{title:filter.title},{source:'tmdb',kind:'tv',external_id:4656}];delete filter.title;
-  }
+  const config=await getDiscoveryControl(db);
+  if(term)filter.$or=searchFilters(config,term);
   const rows=await db.DiscoveryCandidate.filter(filter,'-first_seen',100,page*100);
-  return json({config:await getDiscoveryControl(db),configured:!!key,rows,next:rows.length===100?page+1:null});
+  return json({config,search:term?searchState(config,term):null,configured:!!key,rows,next:rows.length===100?page+1:null});
  }
  if(b.action==='queueSearch'){
   const cfg=await getDiscoveryControl(db),query=typeof b.query==='string'?b.query.trim().slice(0,120):'';
   if(!cfg?.authorized||query.length<2)return json({error:'Enable metadata permission and enter a title'},400);
-  if(cfg.search_status==='queued'&&Date.now()-Date.parse(cfg.search_requested_at)<180000)return json({status:'queued',query:cfg.search_query});
-  await db.DiscoveryControl.update(cfg.id,{search_id:crypto.randomUUID(),search_query:query,search_status:'queued',search_requested_at:new Date().toISOString(),search_count:0});
+  const normalized=normalizeTitle(query);if(!normalized)return json({error:'Enter a title'},400);
+  const active=cfg.search_status==='queued',pending=Array.isArray(cfg.search_queue)?cfg.search_queue:[];
+  if(active&&normalizeTitle(cfg.search_query)===normalized||pending.some((j:any)=>normalizeTitle(j.query)===normalized))return json({status:'queued',query});
+  const request={id:crypto.randomUUID(),query,requested_at:new Date().toISOString()};
+  if(active){if(pending.length>=10)return json({error:'Search queue is full; try again shortly'},429);await db.DiscoveryControl.update(cfg.id,{search_queue:[...pending,request]});}
+  else await db.DiscoveryControl.update(cfg.id,{search_id:request.id,search_query:query,search_status:'queued',search_requested_at:request.requested_at,search_count:0});
   return json({status:'queued',query});
  }
  if(b.action==='configureImportSpeed'){

@@ -17,6 +17,6 @@ export async function movieCollection(db:any,detail:any){
  const existing=await db.Franchise.list('id',500);
  const hits=existing.filter((f:any)=>!f.is_adult&&!f.parent_id&&normalizeTitle(f.title).replace(/ collection$/,'')===normalizeTitle(title).replace(/ collection$/,''));
  if(hits.length>1)return {};
- const f=hits[0]||await db.Franchise.create({title,cover_image:typeof c.poster_path==='string'&&/^\/[A-Za-z0-9_-]+\.(jpg|png|webp)$/.test(c.poster_path)?'https://image.tmdb.org/t/p/w500'+c.poster_path:''});
+ const f=hits[0]||await db.Franchise.create({title,cover_image:typeof c.poster_path==='string'&&/^\/[A-Za-z0-9_-]+\.(jpg|png|webp)$/.test(c.poster_path)?'https://image.tmdb.org/t/p/w500'+c.poster_path:typeof detail.poster_path==='string'&&/^\/[A-Za-z0-9_-]+\.(jpg|png|webp)$/.test(detail.poster_path)?'https://image.tmdb.org/t/p/w500'+detail.poster_path:''});
  return f?.id?{franchise_id:f.id}:{};
 }

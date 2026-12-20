@@ -56,7 +56,10 @@ export default function Search() {
   useEffect(() => setCurrentPage(1), [query, filterType, filterCategory, filterYear, filterCast]);
   const results = useMemo(() => {
     
-    const q = query.toLowerCase().trim();
+    const fold = value => String(value||"").normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase();
+    const q = fold(query).trim();
+    const terms = ["marvel","marvel cinematic universe","mcu"].includes(q)?["marvel","avengers","iron man","captain america","thor","spider-man","x-men","guardians of the galaxy","black panther","doctor strange"]:[q];
+    const matches = item => terms.some(term=>fold(item.title).includes(term)||fold(item.description).includes(term));
     if (!q && filterType === "all" && filterCategory === "all" && !filterYear && !filterCast) {
       return [];
     }
@@ -68,12 +71,12 @@ export default function Search() {
     let filteredBooks = kids ? [] : books.filter(b => !b.is_adult);
 
     if (q) {
-      filteredVideos = filteredVideos.filter(v => v.title?.toLowerCase().includes(q) || v.description?.toLowerCase().includes(q));
-      filteredSeries = filteredSeries.filter(s => s.title?.toLowerCase().includes(q) || s.description?.toLowerCase().includes(q));
-      filteredFranchises = filteredFranchises.filter(f => f.title?.toLowerCase().includes(q) || f.description?.toLowerCase().includes(q));
+      filteredVideos = filteredVideos.filter(v => matches(v));
+      filteredSeries = filteredSeries.filter(s => matches(s));
+      filteredFranchises = filteredFranchises.filter(f => matches(f));
       filteredBooks = filteredBooks.filter(b => {
         const authorName = authors.find(a => a.id === b.author_id)?.name || "";
-        return b.title?.toLowerCase().includes(q) || b.description?.toLowerCase().includes(q) || authorName.toLowerCase().includes(q);
+        return matches(b) || fold(authorName).includes(q);
       });
     }
 

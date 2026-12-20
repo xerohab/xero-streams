@@ -29,6 +29,8 @@
     "existing_count": {
       "type": "number"
     },
+    "search_queue": {"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"query":{"type":"string"},"requested_at":{"type":"string"}}}},
+    "search_history": {"type":"array","items":{"type":"object","properties":{"term":{"type":"string"},"status":{"type":"string"},"count":{"type":"number"},"movie":{"type":"array","items":{"type":"number"}},"tv":{"type":"array","items":{"type":"number"}}}}},
     "search_query": {
       "type": "string"
     },
