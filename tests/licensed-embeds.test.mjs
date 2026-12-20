@@ -19,6 +19,7 @@ test('source must have explicit authorization and be enabled; upcoming sources n
 test('iframe is constrained to provider, exact episode, and no global switching',()=>{
  const url=new URL(frameXUrl({provider:'framextv',tmdb_id:12,season:2,episode:3},120));
  assert.equal(url.origin,FRAME_X_ORIGIN);assert.equal(url.pathname,'/embed/12/2/3');
+ assert.equal(url.searchParams.has('server'),false);
  assert.equal(url.searchParams.get('episodeSelector'),'0');assert.equal(url.searchParams.get('nextEpisode'),'0');
  assert.equal(frameXUrl({provider:'other',tmdb_id:12,season:0,episode:0}),null);
 });
