@@ -52,6 +52,11 @@
     "auto_import_by": {
       "type": "string"
     },
+    "library_backfill": {"type":"boolean"},
+    "library_missing_estimate": {"type":"number"},
+    "legacy_franchise_id": {"type":"string"},
+    "legacy_seasons": {"type":"array","items":{"type":"object","properties":{"season":{"type":"number"},"series_id":{"type":"string"}}}},
+    "legacy_review_seasons": {"type":"array","items":{"type":"number"}},
     "import_season": {
       "type": "number"
     },

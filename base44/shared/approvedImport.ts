@@ -1,3 +1,4 @@
+import {legacyEpisodeIndex,legacySeasonParent} from './legacyEpisodeBackfill.ts';
 import {searchTerms} from './discoverySearch.ts';
 import {isWweTitle,wweGroup,WRESTLING_SEARCH_GROUPS,WRESTLING_SECTIONS} from './wrestling.ts';
 import {ensureSeriesFranchise,movieCollection} from './importFranchise.ts';
@@ -26,7 +27,7 @@ export async function approvalQueue(db:any){
   };
   // One latest-season slot, two or three historical TV slots, plus a separate movie slot.
   const refreshRows=rowsOf(await db.DiscoveryCandidate.filter({kind:'tv',auto_import_authorized:true},'wwe_latest_checked',250))||[];
-  const valid=refreshRows.filter(r=>['approved','added'].includes(r.status)&&r.source==='tmdb'&&validId(r.external_id));
+  const valid=refreshRows.filter(r=>r.library_backfill!==true&&['approved','added'].includes(r.status)&&r.source==='tmdb'&&validId(r.external_id));
   const order=(r:any)=>[4656,1549,31991].includes(r.external_id)&&!r.wwe_latest_checked?-1:0;
   valid.sort((a,b)=>order(a)-order(b)||String(a.wwe_latest_checked||'').localeCompare(String(b.wwe_latest_checked||'')));
   const refresh=valid.find(r=>r.wwe_refresh===true&&r.status==='approved')||valid.find(r=>!r.wwe_latest_checked||Date.now()-Date.parse(r.wwe_latest_checked)>=86400000);
@@ -36,9 +37,12 @@ export async function approvalQueue(db:any){
     add({...refresh,wwe_refresh_season:0,wwe_refresh_episode:0},true);
    }else add(refresh,true);
   }
+  const libraryRows=rowsOf(await db.DiscoveryCandidate.filter({status:'approved',library_backfill:true},'import_updated',100))||[];
+  const library=libraryRows.filter(eligible).filter(r=>r.kind==='tv'&&r.wwe_refresh!==true).sort((a,b)=>String(a.import_updated||'').localeCompare(String(b.import_updated||''))||Number(b.library_missing_estimate||0)-Number(a.library_missing_estimate||0));
+  const chosen=library.find(r=>!seen.has(r.kind+':'+r.external_id));if(chosen&&picked.filter(x=>x.kind==='tv').length<3)add(chosen);
   const wrestlingRows=cfg.auto_all===true?(rowsOf(await db.DiscoveryCandidate.filter({status:'approved',wrestling_promotion:WRESTLING_SECTIONS[Math.floor(Date.now()/60000)%WRESTLING_SECTIONS.length]},'import_updated',100))||[]).filter(eligible).filter(r=>r.wwe_refresh!==true):[];
   const wrestlingTV=wrestlingRows.find(r=>r.kind==='tv'&&!seen.has(r.kind+':'+r.external_id));
-  if(wrestlingTV)add(wrestlingTV);
+  if(wrestlingTV&&picked.filter(x=>x.kind==='tv').length<3)add(wrestlingTV);
   for(const r of jobs){
    if(picked.filter(x=>x.kind==='tv').length>=3)break;
    if(r.kind==='tv')add(r);
@@ -51,7 +55,7 @@ export async function approvalQueue(db:any){
  const refreshSlot=!jobs.length||Math.floor(Date.now()/60000)%3===0;
  if((cfg.wwe_auto===true||cfg.auto_all===true)&&(cfg.auto_all!==true||refreshSlot)){
   const all=rowsOf(await db.DiscoveryCandidate.filter({kind:'tv',...(cfg.auto_all===true?{}:{wwe:true}),auto_import_authorized:true},'wwe_latest_checked',250))||[];
-  const valid=all.filter(r=>['approved','added'].includes(r.status)&&r.source==='tmdb'&&validId(r.external_id));
+  const valid=all.filter(r=>r.library_backfill!==true&&['approved','added'].includes(r.status)&&r.source==='tmdb'&&validId(r.external_id));
   const order=(r:any)=>[4656,1549,31991].includes(r.external_id)&&!r.wwe_latest_checked?-1:0;
   valid.sort((a,b)=>order(a)-order(b)||String(a.wwe_latest_checked||'').localeCompare(String(b.wwe_latest_checked||'')));
   const refresh=valid.find(r=>r.wwe_refresh===true&&r.status==='approved')||valid.find(r=>!r.wwe_latest_checked||Date.now()-Date.parse(r.wwe_latest_checked)>=86400000);
@@ -134,10 +138,16 @@ export async function ingestApproved(db:any,b:any){
  }
  const cursor=row.wwe_refresh===true?row.wwe_refresh_season:row.import_season||1,season=seasons.find(n=>n>=cursor);
  if(season!==undefined&&(b.season?.season_number!==season||!Array.isArray(b.season.episodes)||b.season.episodes.length>10000))return markImportFailure(db,row.id);
+ const legacy=Array.isArray(row.legacy_seasons)&&row.legacy_seasons.length>0;
+ if(season===undefined){await save({status:'added',library_backfill:false,wwe_refresh:false,wwe_refresh_return:false,wwe_latest_checked:stamp});return {status:'added',created:0};}
+ let parent:any;
+ if(legacy){
+  const resolved=await legacySeasonParent(db,row,meta,season,b);parent=resolved.parent;
+ }else{
  const allSeries=await readAll(db.Series);
  const hits=allSeries.filter(s=>s.discovery_import_id===row.id||s.id===row.catalog_id||isExisting(row,[s]));
  if(hits.length>1)throw Error('Conflicting series');
- let parent=hits[0];if(parent&&(parent.is_adult||parent.tmdb_id&&parent.tmdb_id!==row.external_id))throw Error('Conflicting series ID');
+ parent=hits[0];if(parent&&(parent.is_adult||parent.tmdb_id&&parent.tmdb_id!==row.external_id))throw Error('Conflicting series ID');
  if(!parent){parent=await db.Series.create({...meta,discovery_import_id:row.id});if(!parent?.id)throw Error('Missing series ID');}
  const collection=await wweGroup(db,row,meta);
  if(collection&&parent.franchise_id!==collection.id){await db.Series.update(parent.id,{franchise_id:collection.id});parent={...parent,franchise_id:collection.id};}
@@ -149,17 +159,26 @@ export async function ingestApproved(db:any,b:any){
   if(cover){await db.Series.update(parent.id,{cover_image:cover});parent={...parent,cover_image:cover};}
  }
  await save({catalog_id:parent.id});
- if(season===undefined){await save({status:'added',wwe_refresh:false,wwe_refresh_return:false,wwe_latest_checked:stamp});return {status:'added',created:0};}
+ }
  const episodes=b.season.episodes.map((e:any)=>normalizeEpisode(e,season)).filter(Boolean).sort((a:any,b:any)=>a.episode_number-b.episode_number);
  if(new Set(episodes.map((e:any)=>e.episode_number)).size!==episodes.length)throw Error('Duplicate provider episodes');
  const after=season===cursor?(row.wwe_refresh===true?row.wwe_refresh_episode||0:row.import_episode||0):0;
  const remaining=episodes.filter((e:any)=>e.episode_number>after),batch=remaining.slice(0,cfg.import_speed==='fast'?25:15);
- const query={series_id:parent.id,season_number:season},current=await readAll(db.Video,query);
- const creates=batch.filter((e:any)=>!current.some(v=>Number(v.episode_number)===e.episode_number)).map((e:any)=>({title:e.title,description:e.description,thumbnail_url:e.image||meta.cover_image||'',tmdb_id:row.external_id,series_id:parent.id,season_number:season,episode_number:e.episode_number,content_type:'episode',discovery_import_id:row.id,is_adult:false,coming_soon:true,has_playback:false,has_external_playback:false,quality:'Unknown',...(e.air_date?{release_date:e.air_date,release_year:Number(e.air_date.slice(0,4))}:{}),...(e.duration?{duration:e.duration+' min'}:{})}));
+ const query=legacy?{series_id:parent.id}:{series_id:parent.id,season_number:season},current=await readAll(db.Video,query);
+ const known=legacy?legacyEpisodeIndex(current,episodes):null;
+ if(known&&known.uncertain.length&&episodes.some(e=>!known.numbers.has(e.episode_number))){
+  const review=[...new Set([...(row.legacy_review_seasons||[]),season])];
+  const next=season+1,done=!seasons.some(n=>n>=next);
+  await save({legacy_review_seasons:review,import_season:next,import_episode:0,...(done?{status:'added',library_backfill:false}:{})});
+  return {status:'review',season,created:0};
+ }
+
+ const creates=batch.filter((e:any)=>!(known?known.numbers.has(e.episode_number):current.some(v=>Number(v.episode_number)===e.episode_number))).map((e:any)=>({title:e.title,description:e.description,thumbnail_url:e.image||meta.cover_image||'',tmdb_id:row.external_id,series_id:parent.id,season_number:season,episode_number:e.episode_number,content_type:'episode',discovery_import_id:row.id,is_adult:false,coming_soon:true,has_playback:false,has_external_playback:false,quality:'Unknown',...(e.air_date?{release_date:e.air_date,release_year:Number(e.air_date.slice(0,4))}:{}),...(e.duration?{duration:e.duration+' min'}:{})}));
  if(creates.length)await db.Video.bulkCreate(creates);
  const verified=creates.length?await readAll(db.Video,query):current;
  const own=[];
- for(const ep of batch){const matches=verified.filter(v=>Number(v.episode_number)===ep.episode_number);
+ for(const ep of batch){if(known?.numbers.has(ep.episode_number)&&!known.numbers.get(ep.episode_number)?.some(v=>v.discovery_import_id===row.id&&!v.has_external_playback))continue;
+  const matches=verified.filter(v=>Number(v.episode_number)===ep.episode_number&&(!legacy||v.discovery_import_id===row.id));
   if(matches.length!==1)throw Error('Missing or conflicting episode');
   if(matches[0].discovery_import_id===row.id&&!matches[0].has_external_playback)own.push(matches[0]);
  }
@@ -169,7 +188,7 @@ export async function ingestApproved(db:any,b:any){
   await save({imported_episodes:(row.imported_episodes||0)+creates.length,...(more?{wwe_refresh_episode:batch[batch.length-1].episode_number}:{wwe_refresh:false,wwe_refresh_return:false,wwe_refresh_season:0,wwe_refresh_episode:0,wwe_latest_checked:stamp,...(row.wwe_refresh_return?{status:'added'}:{})})});
   return {status:'progress',created:creates.length,season};
  }
- await save({import_season:next,import_episode:more?batch[batch.length-1].episode_number:0,imported_episodes:(row.imported_episodes||0)+creates.length,...(done?{status:'added'}:{})});
+ await save({import_season:next,import_episode:more?batch[batch.length-1].episode_number:0,imported_episodes:(row.imported_episodes||0)+creates.length,...(done?{status:'added',library_backfill:false}:{})});
  return {status:done?'added':'progress',created:creates.length,season};
  }catch{return markImportFailure(db,row.id);}
 }

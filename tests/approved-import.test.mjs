@@ -89,3 +89,15 @@ test('fast episode batch imports up to 25 and preserves continuation cursor',asy
  assert.equal((await ingestApproved(db,{id:'c',detail,season})).created,6);
  assert.equal(data.Video.length,31);
 });
+test('legacy season backfill preserves existing episode labels even if numbers were stored incorrectly',async()=>{
+ const {legacyEpisodeIndex}=await import('../base44/shared/legacyEpisodeBackfill.ts');
+ const episodes=[{title:'Pilot',episode_number:1},{title:'Second',episode_number:2},{title:'Third',episode_number:3}];
+ const index=legacyEpisodeIndex([{title:'Episode 1',episode_number:4},{title:'Episode 2',episode_number:4}],episodes);
+ assert.deepEqual([...index.numbers.keys()],[1,2]);assert.equal(index.uncertain.length,0);
+ const {db,data}=mock({...candidate('tv',2),legacy_seasons:[{season:1,series_id:'old-season'}],catalog_id:'old-season',legacy_franchise_id:'f',library_backfill:true});
+ data.Series.push({id:'old-season',title:'Example Season 1',franchise_id:'f'});data.Franchise.push({id:'f',title:'Example'});
+ data.Video.push({id:'legacy',series_id:'old-season',episode_number:1,title:'Pilot',has_playback:true});
+ const result=await ingestApproved(db,{id:'c',detail:{id:2,adult:false,name:'Example',seasons:[{season_number:1}]},season:{season_number:1,episodes:[{id:1,season_number:1,episode_number:1,name:'Pilot',air_date:'2020-01-01'},{id:2,season_number:1,episode_number:2,name:'Second',air_date:'2020-01-02'}]}});
+ assert.equal(result.created,1);assert.equal(data.Video.length,2);assert.equal(data.Video[0].id,'legacy');assert.equal(data.Video[1].series_id,'old-season');
+ assert.equal(data.Video[1].season_number,1);assert.equal(data.Series.length,1);
+});
