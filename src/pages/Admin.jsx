@@ -1,3 +1,4 @@
+import ConversionDashboard from "@/components/admin/ConversionDashboard";
 import BulkCatalogLabels from "@/components/admin/BulkCatalogLabels";
 import ProtectedSources from "@/components/admin/ProtectedSources";
 import CatalogAnalytics from "@/components/admin/CatalogAnalytics";
@@ -103,6 +104,10 @@ const ADMIN_SECTIONS = [
       {
         "id": "masslinks",
         "label": "Mass Links"
+      },
+      {
+        "id": "conversion-status",
+        "label": "Media Processing"
       },
       {
         "id": "protected-sources",
@@ -351,6 +356,7 @@ export default function Admin() {
             </div>
           </nav>
 
+          <TabsContent value="conversion-status"><ConversionDashboard /></TabsContent>
           <TabsContent value="bulk-labels"><BulkCatalogLabels /></TabsContent>
           <TabsContent value="curated"><CuratedCollections /></TabsContent>
           <TabsContent value="catalog-analytics"><CatalogAnalytics /></TabsContent>

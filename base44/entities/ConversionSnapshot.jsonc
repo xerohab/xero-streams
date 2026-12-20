@@ -1,0 +1,73 @@
+{
+  "name": "ConversionSnapshot",
+  "type": "object",
+  "properties": {
+    "key": {
+      "type": "string"
+    },
+    "reported_at": {
+      "type": "string"
+    },
+    "mkv_count": {
+      "type": "number"
+    },
+    "mp4_count": {
+      "type": "number"
+    },
+    "queued": {
+      "type": "number"
+    },
+    "free_bytes": {
+      "type": "number"
+    },
+    "total_bytes": {
+      "type": "number"
+    },
+    "active": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "progress": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "pending": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "key",
+    "reported_at"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "service_only"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "service_only"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "service_only"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "service_only"
+      }
+    }
+  }
+}

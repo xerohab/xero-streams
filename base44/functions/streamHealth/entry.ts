@@ -12,6 +12,21 @@ try{
  const b=await req.json(),db=base.asServiceRole.entities;
  const offset=b.offset??0;
  if(!Number.isSafeInteger(offset)||offset<0||offset>500000)return Response.json({error:'Invalid offset'},{status:400});
+ if(b.action==='conversionReport'){
+  if(!worker)return Response.json({error:'Forbidden'},{status:403});
+  const counts=['mkv_count','mp4_count','queued','free_bytes','total_bytes'];
+  if(counts.some(k=>!Number.isSafeInteger(b[k])||b[k]<0)||b.free_bytes>b.total_bytes||!Array.isArray(b.active)||b.active.length>10||!Array.isArray(b.pending)||b.pending.length>100)return Response.json({error:'Invalid conversion report'},{status:400});
+  if(b.active.some(a=>typeof a.name!=='string'||a.name.length>512||!Number.isFinite(a.progress)||a.progress<0||a.progress>100)||b.pending.some(n=>typeof n!=='string'||n.length>512))return Response.json({error:'Invalid conversion item'},{status:400});
+  const data={key:'media-server',reported_at:new Date().toISOString(),...Object.fromEntries(counts.map(k=>[k,b[k]])),active:b.active.map(a=>({name:a.name,progress:a.progress})),pending:b.pending};
+  const old=(await db.ConversionSnapshot.filter({key:'media-server'},'id',1))[0];
+  if(old)await db.ConversionSnapshot.update(old.id,data);else await db.ConversionSnapshot.create(data);
+  return Response.json({ok:true});
+ }
+ if(b.action==='conversionStatus'){
+  if(u?.role!=='admin')return Response.json({error:'Forbidden'},{status:403});
+  const row=(await db.ConversionSnapshot.filter({key:'media-server'},'id',1))[0]||null;
+  return Response.json({snapshot:row},{headers:{'Cache-Control':'no-store'}});
+ }
  if(b.action==='catalog'){
  const rows=await db.Video.list('id',500,offset);
  const eligible=rows.filter(v=>!v.is_adult&&!v.coming_soon),out=[];
