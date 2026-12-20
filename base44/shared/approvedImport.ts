@@ -169,7 +169,7 @@ export async function ingestApproved(db:any,b:any){
  if(known&&known.uncertain.length&&episodes.some(e=>!known.numbers.has(e.episode_number))){
   const review=[...new Set([...(row.legacy_review_seasons||[]),season])];
   const next=season+1,done=!seasons.some(n=>n>=next);
-  await save({legacy_review_seasons:review,import_season:next,import_episode:0,...(done?{status:'added',library_backfill:false}:{})});
+  await save({legacy_review_seasons:review,...(row.wwe_refresh===true?{wwe_refresh:false,wwe_refresh_return:false,wwe_refresh_season:0,wwe_refresh_episode:0,wwe_latest_checked:stamp,...(row.wwe_refresh_return?{status:'added'}:{})}:{import_season:next,import_episode:0,...(done?{status:'added',library_backfill:false}:{})})});
   return {status:'review',season,created:0};
  }
 
