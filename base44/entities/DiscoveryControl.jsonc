@@ -46,6 +46,24 @@
     },
     "scan_requested_at": {
       "type": "string"
+    },
+    "wwe_auto": {
+      "type": "boolean"
+    },
+    "wwe_scan_page": {
+      "type": "number"
+    },
+    "wwe_scan_after": {
+      "type": "string"
+    },
+    "wwe_scan_last": {
+      "type": "string"
+    },
+    "wwe_scan_error": {
+      "type": "string"
+    },
+    "wwe_scan_count": {
+      "type": "number"
     }
   },
   "required": [

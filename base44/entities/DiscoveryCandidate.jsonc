@@ -69,6 +69,24 @@
     },
     "anime": {
       "type": "boolean"
+    },
+    "wwe": {
+      "type": "boolean"
+    },
+    "wwe_refresh": {
+      "type": "boolean"
+    },
+    "wwe_refresh_return": {
+      "type": "boolean"
+    },
+    "wwe_refresh_season": {
+      "type": "number"
+    },
+    "wwe_refresh_episode": {
+      "type": "number"
+    },
+    "wwe_latest_checked": {
+      "type": "string"
     }
   },
   "required": [

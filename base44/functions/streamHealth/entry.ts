@@ -1,5 +1,5 @@
 import {approvalQueue,ingestApproved,markImportFailure} from '../../shared/approvedImport.ts';
-import {workerScanFailure,workerSearchResult,animeDiscoveryScan,ingestWorkerAnime,discoveryScan,discoveryWorkerSettings,ingestWorkerDiscovery} from '../../shared/catalogDiscoveryScan.ts';
+import {ingestWorkerWwe,workerScanFailure,workerSearchResult,animeDiscoveryScan,ingestWorkerAnime,discoveryScan,discoveryWorkerSettings,ingestWorkerDiscovery} from '../../shared/catalogDiscoveryScan.ts';
 import {publishDue} from '../../shared/scheduledPublishing.ts';
 import {createClientFromRequest} from 'npm:@base44/sdk@0.8.52';
 export default async function(req:Request){
@@ -18,6 +18,10 @@ try{
  if(['catalogImportQueue','catalogImportIngest','catalogImportFailure'].includes(b.action)){
   if(!worker)return Response.json({error:'Forbidden'},{status:403});
   return Response.json(await (b.action==='catalogImportQueue'?approvalQueue(db):b.action==='catalogImportIngest'?ingestApproved(db,b):markImportFailure(db,b.id)));
+ }
+ if(b.action==='catalogWweIngest'){
+  if(!worker)return Response.json({error:'Forbidden'},{status:403});
+  return Response.json(await ingestWorkerWwe(db,b));
  }
  if(b.action==='catalogSearchResult'){
   if(!worker)return Response.json({error:'Forbidden'},{status:403});

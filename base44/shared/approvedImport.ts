@@ -10,6 +10,16 @@ export async function approvalQueue(db:any){
  const cfg=await getDiscoveryControl(db);if(!cfg?.authorized)return {jobs:[]};
  if(cfg.search_status==='queued'&&cfg.search_id&&cfg.search_query)return {jobs:[],search:{id:cfg.search_id,query:cfg.search_query}};
  if(cfg.enabled&&workerScanRequested(cfg))return {jobs:[],scan:{page:Math.max(1,Math.min(10,Number(cfg.next_page)||1))}};
+ if(cfg.wwe_auto===true&&(!cfg.wwe_scan_after||Date.parse(cfg.wwe_scan_after)<=Date.now()))return {jobs:[],wweScan:{page:Math.max(1,Math.min(500,Number(cfg.wwe_scan_page)||1))}};
+ if(cfg.wwe_auto===true){
+  const wwe=rowsOf(await db.DiscoveryCandidate.filter({kind:'tv',wwe:true,auto_import_authorized:true},'wwe_latest_checked',100))||[];
+  const refresh=wwe.find(r=>r.wwe_refresh===true&&r.status==='approved')||wwe.find(r=>['approved','added'].includes(r.status)&&(!r.wwe_latest_checked||Date.now()-Date.parse(r.wwe_latest_checked)>=86400000));
+  if(refresh){
+   if(!refresh.wwe_refresh)await db.DiscoveryCandidate.update(refresh.id,{status:'approved',wwe_refresh:true,wwe_refresh_return:refresh.status==='added',wwe_refresh_season:0,wwe_refresh_episode:0});
+   return {jobs:[{id:refresh.id,kind:'tv',tmdb_id:refresh.external_id,season:refresh.wwe_refresh_season||999,episode:refresh.wwe_refresh_episode||0}]};
+  }
+ }
+
  const rows=rowsOf(await db.DiscoveryCandidate.filter({status:'approved'},'id',500));
  if(!Array.isArray(rows))throw Error('Queue unavailable');
  const jobs=rows.filter(eligible).sort((a,b)=>String(a.import_updated||'').localeCompare(String(b.import_updated||''))||(a.kind===b.kind?0:a.kind==='tv'?-1:1));
@@ -49,7 +59,7 @@ export async function markImportFailure(db:any,id:any){
  if(typeof id!=='string'||id.length>256)return {status:'invalid'};
  const list=rowsOf(await db.DiscoveryCandidate.filter({id},'id',2)),row=list?.length===1?list[0]:null;
  if(!eligible(row))return {status:'ignored'};
- await db.DiscoveryCandidate.update(id,{import_error:'Import will be retried. Metadata or catalogue operation did not complete.',import_updated:now()});
+ await db.DiscoveryCandidate.update(id,{...(row.wwe_refresh?{wwe_refresh:false,wwe_refresh_return:false,wwe_refresh_season:0,wwe_refresh_episode:0,wwe_latest_checked:now(),...(row.wwe_refresh_return?{status:'added'}:{})}:{}),import_error:'Import will be retried. Metadata or catalogue operation did not complete.',import_updated:now()});
  return {status:'retry'};
 }
 export async function ingestApproved(db:any,b:any){
@@ -75,7 +85,12 @@ export async function ingestApproved(db:any,b:any){
   await save({status:'added'});return {status:'added',created:own.length?0:1};
  }
  const seasons=Array.isArray(b.detail.seasons)?[...new Set(b.detail.seasons.map((s:any)=>s.season_number).filter((n:any)=>validId(n,999)))].sort((a:any,b:any)=>a-b) as number[]:[];
- const cursor=row.import_season||1,season=seasons.find(n=>n>=cursor);
+ if(row.wwe_refresh===true&&!row.wwe_refresh_season){
+  const latest=seasons.at(-1);
+  await save(latest?{wwe_refresh_season:latest,wwe_refresh_episode:0}:{wwe_refresh:false,wwe_refresh_return:false,wwe_latest_checked:stamp,...(row.wwe_refresh_return?{status:'added'}:{})});
+  return {status:'progress',created:0};
+ }
+ const cursor=row.wwe_refresh===true?row.wwe_refresh_season:row.import_season||1,season=seasons.find(n=>n>=cursor);
  if(season!==undefined&&(b.season?.season_number!==season||!Array.isArray(b.season.episodes)||b.season.episodes.length>10000))return markImportFailure(db,row.id);
  const allSeries=await readAll(db.Series);
  const hits=allSeries.filter(s=>s.discovery_import_id===row.id||s.id===row.catalog_id||isExisting(row,[s]));
@@ -87,10 +102,10 @@ export async function ingestApproved(db:any,b:any){
  if(row.anime===true&&!(parent.genres||[]).includes('Anime')){await db.Series.update(parent.id,{genres:[...new Set(['Anime',...(parent.genres||[])])]});parent={...parent,genres:[...new Set(['Anime',...(parent.genres||[])])]};}
  parent=await ensureSeriesFranchise(db,parent);
  await save({catalog_id:parent.id});
- if(season===undefined){await save({status:'added'});return {status:'added',created:0};}
+ if(season===undefined){await save({status:'added',wwe_refresh:false,wwe_refresh_return:false,wwe_latest_checked:stamp});return {status:'added',created:0};}
  const episodes=b.season.episodes.map((e:any)=>normalizeEpisode(e,season)).filter(Boolean).sort((a:any,b:any)=>a.episode_number-b.episode_number);
  if(new Set(episodes.map((e:any)=>e.episode_number)).size!==episodes.length)throw Error('Duplicate provider episodes');
- const after=season===cursor?row.import_episode||0:0;
+ const after=season===cursor?(row.wwe_refresh===true?row.wwe_refresh_episode||0:row.import_episode||0):0;
  const remaining=episodes.filter((e:any)=>e.episode_number>after),batch=remaining.slice(0,15);
  const query={series_id:parent.id,season_number:season},current=await readAll(db.Video,query);
  const creates=batch.filter((e:any)=>!current.some(v=>Number(v.episode_number)===e.episode_number)).map((e:any)=>({title:e.title,description:e.description,thumbnail_url:e.image||meta.cover_image||'',tmdb_id:row.external_id,series_id:parent.id,season_number:season,episode_number:e.episode_number,content_type:'episode',discovery_import_id:row.id,is_adult:false,coming_soon:true,has_playback:false,has_external_playback:false,quality:'Unknown',...(e.air_date?{release_date:e.air_date,release_year:Number(e.air_date.slice(0,4))}:{}),...(e.duration?{duration:e.duration+' min'}:{})}));
@@ -103,6 +118,10 @@ export async function ingestApproved(db:any,b:any){
  }
  await mappings(db,own,row.external_id,actor);
  const more=remaining.length>batch.length,next=more?season:season+1,done=!more&&!seasons.some(n=>n>=next);
+ if(row.wwe_refresh===true){
+  await save({imported_episodes:(row.imported_episodes||0)+creates.length,...(more?{wwe_refresh_episode:batch[batch.length-1].episode_number}:{wwe_refresh:false,wwe_refresh_return:false,wwe_refresh_season:0,wwe_refresh_episode:0,wwe_latest_checked:stamp,...(row.wwe_refresh_return?{status:'added'}:{})})});
+  return {status:'progress',created:creates.length,season};
+ }
  await save({import_season:next,import_episode:more?batch[batch.length-1].episode_number:0,imported_episodes:(row.imported_episodes||0)+creates.length,...(done?{status:'added'}:{})});
  return {status:done?'added':'progress',created:creates.length,season};
  }catch{return markImportFailure(db,row.id);}

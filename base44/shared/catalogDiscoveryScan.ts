@@ -1,3 +1,4 @@
+import {isWweTitle} from './wrestling.ts';
 const source='tmdb';
 export const normalizeTitle=(x:unknown)=>String(x||'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 const yearOf=(v:unknown)=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)?Number(v.slice(0,4)):0;
@@ -136,4 +137,36 @@ export async function workerScanFailure(db:any){
  if(!config?.enabled||!config.authorized||!workerScanRequested(config))return {status:'ignored'};
  await db.DiscoveryControl.update(config.id,{last_attempt:new Date().toISOString(),last_error:'Media-server metadata scan failed. Please retry.'});
  return {status:'error'};
+}
+
+export async function ingestWorkerWwe(db:any,b:any){
+ const cfg=await getDiscoveryControl(db);
+ if(!cfg?.authorized||cfg.wwe_auto!==true)return {status:'disabled'};
+ const page=Math.max(1,Math.min(500,Number(cfg.wwe_scan_page)||1));
+ if(b.page!==page)return {status:'ignored'};
+ const stamp=new Date().toISOString();
+ if(b.failed===true){await db.DiscoveryControl.update(cfg.id,{wwe_scan_after:new Date(Date.now()+300000).toISOString(),wwe_scan_error:'WWE metadata scan will retry.'});return {status:'retry'};}
+ if(!Array.isArray(b.lists)||b.lists.length!==6||b.lists.some((list:any)=>!Array.isArray(list)||list.length>20)||!Number.isSafeInteger(b.total_pages)||b.total_pages<0||b.total_pages>500)return {status:'invalid'};
+ const candidates=new Map<string,any>();
+ b.lists.forEach((list:any[],i:number)=>list.forEach(item=>{const c=normalizeCandidate(i%2?'tv':'movie',item);if(c&&isWweTitle(c))candidates.set(c.kind+':'+c.external_id,c);}));
+ const catalog=await getCatalogRows(db),index=await candidateIndex(db),creates=[];
+ let approved=0;
+ for(const c of candidates.values()){
+  const old=index.get('tmdb:'+c.kind+':'+c.external_id)||[];
+  if(old.length>1)continue;
+  const existing=isExisting(c,catalog[c.kind]);
+  if(old.length){
+   const r=old[0];
+   if(r.status==='pending'||r.status==='existing'&&c.kind==='tv'){
+    await db.DiscoveryCandidate.update(r.id,{...c,wwe:true,status:existing&&c.kind==='movie'?'existing':'approved',auto_import_authorized:!existing||c.kind==='tv',auto_import_by:'owner-authorized-wwe',last_seen:stamp});approved++;
+   }else if(r.status==='approved'&&r.auto_import_authorized===true&&!r.wwe)await db.DiscoveryCandidate.update(r.id,{wwe:true});
+   continue;
+  }
+  creates.push({...c,wwe:true,status:existing&&c.kind==='movie'?'existing':'approved',auto_import_authorized:!existing||c.kind==='tv',auto_import_by:'owner-authorized-wwe',first_seen:stamp,last_seen:stamp});
+  approved++;
+ }
+ if(creates.length)await db.DiscoveryCandidate.bulkCreate(creates);
+ const done=page>=Math.max(1,b.total_pages);
+ await db.DiscoveryControl.update(cfg.id,{wwe_scan_page:done?1:page+1,wwe_scan_after:new Date(Date.now()+(done?86400000:180000)).toISOString(),wwe_scan_last:stamp,wwe_scan_error:'',wwe_scan_count:(cfg.wwe_scan_count||0)+approved});
+ return {status:'ok',approved,page,done};
 }
