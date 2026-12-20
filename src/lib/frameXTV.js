@@ -5,9 +5,13 @@ export function frameXUrl(mapping,start=0){
  const tv=mapping.season!==0||mapping.episode!==0;
  if(tv&&(!pos(mapping.season,999)||!pos(mapping.episode,9999)))return null;
  const url=new URL("/embed/"+mapping.tmdb_id+(tv?"/"+mapping.season+"/"+mapping.episode:""),FRAME_X_ORIGIN);
- const config={autoplay:"0",muted:"0",controls:"1",color:"eab308",progress:"0",resume:"0",skipIntro:"1",episodeSelector:"0",nextEpisode:"0",defaultSub:"en",t:String(Math.max(0,Math.min(604800,Math.floor(Number(start)||0))))};
+ const config={server:"auto",autoplay:"0",muted:"0",controls:"1",color:"eab308",progress:"0",resume:"0",skipIntro:"1",episodeSelector:"0",nextEpisode:"0",defaultSub:"en",t:String(Math.max(0,Math.min(604800,Math.floor(Number(start)||0))))};
  for(const [key,value] of Object.entries(config))url.searchParams.set(key,value);
  return url.href;
+}
+// A failed message is actionable only from the player iframe itself.
+export function frameXPlaybackFailure(event,frameWindow){
+ return Boolean(frameWindow&&event.origin===FRAME_X_ORIGIN&&event.source===frameWindow&&["frameXTV:error","frameXTV:playbackError","frameXTV:unavailable"].includes(event.data?.event));
 }
 // A message from the real iframe declaring a different ID/episode is a
 // positive mismatch signal. Missing identity fields are not proof of mismatch.
