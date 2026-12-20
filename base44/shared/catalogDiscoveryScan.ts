@@ -18,7 +18,7 @@ export async function getDiscoveryControl(db:any){
 }
 export async function getCatalogRows(db:any){
  const read=async(entity:any)=>{
-  const rows=[];for(let i=0;i<40;i++){const page=await entity.list('id',500,i*500);if(!Array.isArray(page)||page.length>500)throw Error('Incomplete library scan');rows.push(...page);if(page.length<500)return rows;}
+  const rows=[],seen=new Set();for(let i=0;i<40;i++){const raw=await entity.list('id',500,i*500);const page=Array.isArray(raw)?raw:raw?.items;if(!Array.isArray(page)||page.length>500||page.some(r=>!r.id||seen.has(r.id)))throw Error('Incomplete library scan');for(const r of page){seen.add(r.id);rows.push(r);}if(page.length<500)return rows;}
   throw Error('Library scan limit reached');
  };
  const [video,series]=await Promise.all([read(db.Video),read(db.Series)]);
@@ -26,7 +26,7 @@ export async function getCatalogRows(db:any){
 }
 async function tmdbList(path:string,key:string,page:number){
  const url=new URL('https://api.themoviedb.org/3/'+path);url.searchParams.set('api_key',key);url.searchParams.set('language','en-GB');url.searchParams.set('page',String(page));
- const r=await fetch(url,{headers:{accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(6000)});
+ let r;try{r=await fetch(url,{headers:{accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(12000)});}catch(e){throw Error('Metadata provider connection failed');}
  if(!r.ok)throw Error('Metadata provider returned HTTP '+r.status);
  const data=await r.json();if(!Array.isArray(data.results))throw Error('Invalid metadata response');return data.results.slice(0,20);
 }
@@ -35,12 +35,15 @@ export async function discoveryScan(db:any,key:string|undefined,manual=false,now
  if(!config?.enabled||!config.authorized)return {status:'disabled'};
  if(!key)return {status:'missing_key'};
  const elapsed=now.getTime()-Date.parse(config.last_attempt||'');
- if(Number.isFinite(elapsed)&&elapsed<(manual?300000:20*3600000))return {status:'recently_scanned'};
+ if(Number.isFinite(elapsed)&&elapsed<(manual||config.last_error?300000:20*3600000))return {status:'recently_scanned'};
  const page=Math.max(1,Math.min(10,Number(config.next_page)||1));const stamp=now.toISOString();
  await db.DiscoveryControl.update(config.id,{last_attempt:stamp,last_error:''});
+ let phase='metadata';
  try{
-  const catalog=await getCatalogRows(db);
   const lists=await Promise.all([tmdbList('movie/now_playing',key,1),tmdbList('tv/on_the_air',key,1),tmdbList('movie/popular',key,page),tmdbList('tv/popular',key,page)]);
+  phase='library';
+  const catalog=await getCatalogRows(db);
+  phase='candidate records';
   const collected=new Map<string,any>();
   lists.forEach((list,i)=>{const kind=i%2?'tv':'movie';for(const item of list){const data=normalizeCandidate(kind,item);if(data)collected.set(kind+':'+data.external_id,data);}});
   let added=0,existing=0;
@@ -55,5 +58,5 @@ export async function discoveryScan(db:any,key:string|undefined,manual=false,now
   }
   await db.DiscoveryControl.update(config.id,{last_success:stamp,last_error:'',next_page:page===10?1:page+1,added_count:added,existing_count:existing});
   return {status:'ok',added,existing};
- }catch(e){const msg=e instanceof Error&&/^Metadata provider returned HTTP \d{3}$/.test(e.message)?e.message:'Scan could not be completed. Retry later.';await db.DiscoveryControl.update(config.id,{last_error:msg});return {status:'error',error:msg};}
+ }catch(e){const safe=['Metadata provider connection failed','Invalid metadata response','Incomplete library scan','Library scan limit reached'];const msg=e instanceof Error&&(/^Metadata provider returned HTTP \d{3}$/.test(e.message)||safe.includes(e.message))?e.message:'Scan failed during '+phase+'. Retry later.';await db.DiscoveryControl.update(config.id,{last_error:msg});return {status:'error',error:msg};}
 }
