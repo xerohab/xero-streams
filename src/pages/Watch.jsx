@@ -582,7 +582,7 @@ export default function Watch() {
                     <h2 className="text-white text-2xl md:text-3xl font-black">{purchaseRequired && !video.coming_soon ? 'Purchase required' : video.coming_soon ? 'Coming Soon' : 'Playback unavailable'}</h2>
                     {video.coming_soon&&<p className="text-amber-400 text-base font-semibold">{expectedPublishLabel(video)}</p>}
                     <p className="text-white/60 text-sm max-w-xs">
-                      {video.coming_soon ? RELEASE_DISCLAIMER : !serverAvailable ? (playerServer===1 ? "Not hosted locally. Please select another server." : "This server is unavailable for this title. Please select another server.") : "No working playback source is currently available for this title."}
+                      {video.coming_soon ? RELEASE_DISCLAIMER : !serverAvailable ? (playerServer===1 ? "Please select another server" : "This server is unavailable for this title. Please select another server.") : "No working playback source is currently available for this title."}
                     </p>
                   </div>
                 </div>
