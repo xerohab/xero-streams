@@ -46,7 +46,7 @@ export async function discoveryScan(db:any,key:string|undefined,manual=false,now
   phase='library';
   const catalog=await getCatalogRows(db);
   phase='candidate records';
-  const {added,existing}=await ingestLists(db,catalog,lists,stamp);
+  const {added,existing}=await ingestLists(db,catalog,lists,stamp,false,config.auto_all===true);
   await db.DiscoveryControl.update(config.id,{last_success:stamp,last_error:'',next_page:page===10?1:page+1,added_count:added,existing_count:existing});
   return {status:'ok',added,existing};
  }catch(e){const safe=['Metadata provider connection failed','Invalid metadata response','Incomplete library scan','Library scan limit reached'];const msg=e instanceof Error&&(/^Metadata provider returned HTTP \d{3}$/.test(e.message)||safe.includes(e.message))?e.message:'Scan failed during '+phase+'. Retry later.';await db.DiscoveryControl.update(config.id,{last_error:msg});return {status:'error',error:msg};}
@@ -60,7 +60,7 @@ async function candidateIndex(db:any){
  if(page.length<500)return map;}
  throw Error('Candidate scan limit reached');
 }
-async function ingestLists(db:any,catalog:any,lists:any[],stamp:string,includeExistingMovies=false){
+async function ingestLists(db:any,catalog:any,lists:any[],stamp:string,includeExistingMovies=false,autoAll=false){
  const index=await candidateIndex(db);
   const collected=new Map<string,any>();
   lists.forEach((list,i)=>{const kind=i%2?'tv':'movie';for(const item of list){const data=normalizeCandidate(kind,item);if(data)collected.set(kind+':'+data.external_id,data);}});
@@ -68,29 +68,48 @@ async function ingestLists(db:any,catalog:any,lists:any[],stamp:string,includeEx
   for(const candidate of collected.values()){
    const old=index.get(source+':'+candidate.kind+':'+candidate.external_id)||[];
    if(old.length>1)continue;
-   if(isExisting(candidate,catalog[candidate.kind])){
-    existing++;if(old[0]&&['pending','approved'].includes(old[0].status)&&!(old[0].status==='approved'&&old[0].auto_import_authorized===true))await db.DiscoveryCandidate.update(old[0].id,{status:'existing',last_seen:stamp});else if(!old.length&&(candidate.kind==='tv'||includeExistingMovies))creates.push({...candidate,status:'existing',first_seen:stamp,last_seen:stamp});continue;
+   const inLibrary=isExisting(candidate,catalog[candidate.kind]);
+   const exact=catalog[candidate.kind].filter((r:any)=>r.tmdb_id===candidate.external_id&&!r.is_adult);
+   const canAuto=autoAll&&(!inLibrary||candidate.kind==='tv'&&exact.length===1);
+   const approval=canAuto?{status:'approved',auto_import_authorized:true,auto_import_by:'owner-authorized-catalogue',...(exact.length===1?{catalog_id:exact[0].id}:{})}:{};
+   if(inLibrary)existing++;
+   const prior=old[0];
+   if(prior){
+    if(prior.status==='pending'||prior.status==='existing'&&canAuto){
+      await db.DiscoveryCandidate.update(prior.id,{...candidate,last_seen:stamp,...(canAuto?approval:inLibrary?{status:'existing'}:{})});
+    }else if(inLibrary&&prior.status==='approved'&&prior.auto_import_authorized!==true){
+      await db.DiscoveryCandidate.update(prior.id,{status:'existing',last_seen:stamp});
+    }
+    continue;
    }
-   if(old.length){if(old[0].status==='pending')await db.DiscoveryCandidate.update(old[0].id,{...candidate,last_seen:stamp});continue;}
-   creates.push({...candidate,status:'pending',first_seen:stamp,last_seen:stamp});added++;
+   if(inLibrary&&candidate.kind==='movie'&&!includeExistingMovies)continue;
+   creates.push({...candidate,status:inLibrary?'existing':'pending',...approval,first_seen:stamp,last_seen:stamp});
+   if(!inLibrary)added++;
   }
 
  if(creates.length)await db.DiscoveryCandidate.bulkCreate(creates);
  return {added,existing};
 }
 export const workerScanRequested=(cfg:any)=>Number.isFinite(Date.parse(cfg?.scan_requested_at||""))&&Date.parse(cfg.scan_requested_at)>(Date.parse(cfg.last_attempt||"")||0);
+export function workerScanDue(cfg:any,now=new Date()){
+ if(!cfg?.enabled||!cfg.authorized)return false;
+ if(workerScanRequested(cfg))return true;
+ const since=now.getTime()-Date.parse(cfg.last_success||'');
+ const attempt=now.getTime()-Date.parse(cfg.last_attempt||'');
+ return (!Number.isFinite(since)||since>=(cfg.auto_all===true?4:20)*3600000)&&(!cfg.last_error||!Number.isFinite(attempt)||attempt>=900000);
+}
 export async function discoveryWorkerSettings(db:any,now=new Date()){
  const config=await getDiscoveryControl(db);
  const elapsed=now.getTime()-Date.parse(config?.last_success||'');
- return {enabled:!!(config?.enabled&&config.authorized),due:workerScanRequested(config)||!Number.isFinite(elapsed)||elapsed>=20*3600000,page:Math.max(1,Math.min(10,Number(config?.next_page)||1))};
+ return {enabled:!!(config?.enabled&&config.authorized),due:workerScanDue(config,now),page:Math.max(1,Math.min(10,Number(config?.next_page)||1))};
 }
 export async function ingestWorkerDiscovery(db:any,lists:any,page:any,now=new Date()){
  const config=await getDiscoveryControl(db);if(!config?.enabled||!config.authorized)return {status:'disabled'};
- const elapsed=now.getTime()-Date.parse(config.last_success||'');if(!workerScanRequested(config)&&Number.isFinite(elapsed)&&elapsed<20*3600000)return {status:'recently_scanned'};
+ const elapsed=now.getTime()-Date.parse(config.last_success||'');if(!workerScanDue(config,now))return {status:'recently_scanned'};
  const expected=Math.max(1,Math.min(10,Number(config.next_page)||1));
  if(page!==expected||!Array.isArray(lists)||lists.length!==4||lists.some(list=>!Array.isArray(list)||list.length>20))return {status:'error',error:'Invalid worker metadata batch'};
  const stamp=now.toISOString();await db.DiscoveryControl.update(config.id,{last_attempt:stamp,last_error:''});let phase='library';
- try{const catalog=await getCatalogRows(db);phase='candidate records';const {added,existing}=await ingestLists(db,catalog,lists,stamp);
+ try{const catalog=await getCatalogRows(db);phase='candidate records';const {added,existing}=await ingestLists(db,catalog,lists,stamp,false,config.auto_all===true);
  await db.DiscoveryControl.update(config.id,{last_success:stamp,last_error:'',next_page:page===10?1:page+1,added_count:added,existing_count:existing});return {status:'ok',added,existing};}
  catch(e){const safe=['Incomplete library scan','Library scan limit reached','Incomplete candidate scan','Candidate scan limit reached'];const msg=e instanceof Error&&safe.includes(e.message)?e.message:'Worker scan failed during '+phase+'.';await db.DiscoveryControl.update(config.id,{last_error:msg});return {status:'error',error:msg};}
 }
@@ -107,7 +126,7 @@ export async function animeDiscoveryScan(db:any,key:string|undefined){
   lists.push(...pair.map(list=>list.filter(item=>item.original_language==='ja'&&Array.isArray(item.genre_ids)&&item.genre_ids.includes(16))));
  }
  const catalog=await getCatalogRows(db);
- return {status:'ok',scanned:lists.reduce((n,list)=>n+list.length,0),...await ingestLists(db,catalog,lists,new Date().toISOString())};
+ return {status:'ok',scanned:lists.reduce((n,list)=>n+list.length,0),...await ingestLists(db,catalog,lists,new Date().toISOString(),false,cfg.auto_all===true)};
 }
 
 export async function ingestWorkerAnime(db:any,lists:any){
@@ -116,7 +135,7 @@ export async function ingestWorkerAnime(db:any,lists:any){
  if(!Array.isArray(lists)||lists.length<2||lists.length>8||lists.length%2!==0||lists.some(list=>!Array.isArray(list)||list.length>20))return {status:'error',error:'Invalid anime metadata batch'};
  const validated=lists.map(list=>list.filter(item=>item?.original_language==='ja'&&Array.isArray(item.genre_ids)&&item.genre_ids.includes(16)));
  const catalog=await getCatalogRows(db);
- return {status:'ok',scanned:validated.reduce((n,list)=>n+list.length,0),...await ingestLists(db,catalog,validated,new Date().toISOString())};
+ return {status:'ok',scanned:validated.reduce((n,list)=>n+list.length,0),...await ingestLists(db,catalog,validated,new Date().toISOString(),false,cfg.auto_all===true)};
 }
 
 
@@ -126,7 +145,7 @@ export async function workerSearchResult(db:any,b:any){
  if(b.failed===true){await db.DiscoveryControl.update(cfg.id,{search_status:'failed'});return {status:'failed'};}
  if(!Array.isArray(b.lists)||b.lists.length!==2||b.lists.some((list:any)=>!Array.isArray(list)||list.length>20))return {status:'invalid'};
  const catalog=await getCatalogRows(db);
- const result=await ingestLists(db,catalog,b.lists,new Date().toISOString(),true);
+ const result=await ingestLists(db,catalog,b.lists,new Date().toISOString(),true,cfg.auto_all===true);
  const count=b.lists.reduce((n:number,list:any[],i:number)=>n+list.filter(item=>normalizeCandidate(i?'tv':'movie',item)).length,0);
  await db.DiscoveryControl.update(cfg.id,{search_status:'complete',search_count:count});
  return {status:'complete',...result,count};
@@ -134,7 +153,7 @@ export async function workerSearchResult(db:any,b:any){
 
 export async function workerScanFailure(db:any){
  const config=await getDiscoveryControl(db);
- if(!config?.enabled||!config.authorized||!workerScanRequested(config))return {status:'ignored'};
+ if(!config?.enabled||!config.authorized||!workerScanDue(config))return {status:'ignored'};
  await db.DiscoveryControl.update(config.id,{last_attempt:new Date().toISOString(),last_error:'Media-server metadata scan failed. Please retry.'});
  return {status:'error'};
 }

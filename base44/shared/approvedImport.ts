@@ -1,6 +1,6 @@
 import {isWweTitle,wweGroup} from './wrestling.ts';
 import {ensureSeriesFranchise,movieCollection} from './importFranchise.ts';
-import {getDiscoveryControl,getCatalogRows,isExisting,workerScanRequested} from './catalogDiscoveryScan.ts';
+import {getDiscoveryControl,getCatalogRows,isExisting,workerScanRequested,workerScanDue} from './catalogDiscoveryScan.ts';
 import {validId,mediaMetadata,normalizeEpisode,aired,readAll} from './discoveryImport.ts';
 import {validateMapping} from './licensedEmbed.ts';
 const now=()=>new Date().toISOString();
@@ -9,22 +9,24 @@ const eligible=(r:any)=>r?.status==='approved'&&r.auto_import_authorized===true&
 export async function approvalQueue(db:any){
  const cfg=await getDiscoveryControl(db);if(!cfg?.authorized)return {jobs:[]};
  if(cfg.search_status==='queued'&&cfg.search_id&&cfg.search_query)return {jobs:[],search:{id:cfg.search_id,query:cfg.search_query}};
- if(cfg.enabled&&workerScanRequested(cfg))return {jobs:[],scan:{page:Math.max(1,Math.min(10,Number(cfg.next_page)||1))}};
+ if(cfg.enabled&&(workerScanRequested(cfg)||cfg.auto_all===true&&workerScanDue(cfg)))return {jobs:[],scan:{page:Math.max(1,Math.min(10,Number(cfg.next_page)||1))}};
  if(cfg.wwe_auto===true&&(!cfg.wwe_scan_after||Date.parse(cfg.wwe_scan_after)<=Date.now()))return {jobs:[],wweScan:{page:Math.max(1,Math.min(500,Number(cfg.wwe_scan_page)||1))}};
- if(cfg.wwe_auto===true){
-  const wwe=rowsOf(await db.DiscoveryCandidate.filter({kind:'tv',wwe:true,auto_import_authorized:true},'wwe_latest_checked',100))||[];
-  const refresh=wwe.find(r=>r.wwe_refresh===true&&r.status==='approved')||wwe.find(r=>['approved','added'].includes(r.status)&&(!r.wwe_latest_checked||Date.now()-Date.parse(r.wwe_latest_checked)>=86400000));
+ const rows=rowsOf(await db.DiscoveryCandidate.filter({status:'approved'},'import_updated',500));
+ if(!Array.isArray(rows))throw Error('Queue unavailable');
+ const jobs=rows.filter(eligible).filter(r=>r.wwe_refresh!==true).sort((a,b)=>String(a.import_updated||'').localeCompare(String(b.import_updated||''))||(a.kind===b.kind?0:a.kind==='tv'?-1:1));
+ const refreshSlot=!jobs.length||Math.floor(Date.now()/60000)%3===0;
+ if((cfg.wwe_auto===true||cfg.auto_all===true)&&(cfg.auto_all!==true||refreshSlot)){
+  const all=rowsOf(await db.DiscoveryCandidate.filter({kind:'tv',...(cfg.auto_all===true?{}:{wwe:true}),auto_import_authorized:true},'wwe_latest_checked',250))||[];
+  const valid=all.filter(r=>['approved','added'].includes(r.status)&&r.source==='tmdb'&&validId(r.external_id));
+  const order=(r:any)=>[4656,1549,31991].includes(r.external_id)&&!r.wwe_latest_checked?-1:0;
+  valid.sort((a,b)=>order(a)-order(b)||String(a.wwe_latest_checked||'').localeCompare(String(b.wwe_latest_checked||'')));
+  const refresh=valid.find(r=>r.wwe_refresh===true&&r.status==='approved')||valid.find(r=>!r.wwe_latest_checked||Date.now()-Date.parse(r.wwe_latest_checked)>=86400000);
   if(refresh){
    if(!refresh.wwe_refresh)await db.DiscoveryCandidate.update(refresh.id,{status:'approved',wwe_refresh:true,wwe_refresh_return:refresh.status==='added',wwe_refresh_season:0,wwe_refresh_episode:0});
    return {jobs:[{id:refresh.id,kind:'tv',tmdb_id:refresh.external_id,season:refresh.wwe_refresh_season||999,episode:refresh.wwe_refresh_episode||0}]};
   }
  }
-
- const rows=rowsOf(await db.DiscoveryCandidate.filter({status:'approved'},'id',500));
- if(!Array.isArray(rows))throw Error('Queue unavailable');
- const jobs=rows.filter(eligible).sort((a,b)=>String(a.import_updated||'').localeCompare(String(b.import_updated||''))||(a.kind===b.kind?0:a.kind==='tv'?-1:1));
- // When initial imports finish, revisit the last completed season daily for new episodes.
- {
+ if(cfg.auto_all!==true){
   const done=rowsOf(await db.DiscoveryCandidate.filter({status:'added',kind:'tv',auto_import_authorized:true},'import_updated',100))||[];
   const row=done.find(r=>r.catalog_id&&r.source==='tmdb'&&validId(r.external_id)&&Number.isFinite(Date.parse(r.import_updated||''))&&Date.now()-Date.parse(r.import_updated)>=86400000);
   if(row){
@@ -33,7 +35,11 @@ export async function approvalQueue(db:any){
    jobs.unshift({...row,status:'approved',import_season:season,import_episode:0});
   }
  }
- // One bounded import per worker tick; avoid bursting the backend during large catalog scans.
+ // Alternate steady historical imports with recent-season checks and recent movie releases.
+ if(cfg.auto_all===true&&Math.floor(Date.now()/60000)%3===1){
+  const recentMovie=jobs.filter(r=>r.kind==='movie'&&!r.import_updated).sort((a,b)=>Number(b.year||0)-Number(a.year||0)||String(b.first_seen||'').localeCompare(String(a.first_seen||'')))[0];
+  if(recentMovie)return {jobs:[{id:recentMovie.id,kind:'movie',tmdb_id:recentMovie.external_id,season:1,episode:0}]};
+ }
  return {jobs:jobs.slice(0,1).map(r=>({id:r.id,kind:r.kind,tmdb_id:r.external_id,season:r.import_season||1,episode:r.import_episode||0}))};
 }
 async function mappings(db:any,videos:any[],tmdbId:number,actor:string){

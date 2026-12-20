@@ -28,6 +28,12 @@ export default async function(req:Request){
   await db.DiscoveryControl.update(cfg.id,{search_id:crypto.randomUUID(),search_query:query,search_status:'queued',search_requested_at:new Date().toISOString(),search_count:0});
   return json({status:'queued',query});
  }
+ if(b.action==='configureAutoAll'){
+  const cfg=await getDiscoveryControl(db);
+  if(!cfg?.authorized||typeof b.enabled!=='boolean'||b.enabled&&b.authorized!==true)return json({error:'Confirm catalogue distribution rights before enabling automation.'},400);
+  await db.DiscoveryControl.update(cfg.id,{auto_all:b.enabled,...(b.enabled?{auto_all_since:new Date().toISOString(),enabled:true}:{} )});
+  return json({ok:true});
+ }
  if(b.action==='configureWwe'){
   const cfg=await getDiscoveryControl(db);
   if(!cfg?.authorized||typeof b.enabled!=='boolean'||b.enabled&&b.authorized!==true)return json({error:'Confirm WWE distribution rights before enabling automation.'},400);

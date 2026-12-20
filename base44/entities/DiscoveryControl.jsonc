@@ -64,6 +64,12 @@
     },
     "wwe_scan_count": {
       "type": "number"
+    },
+    "auto_all": {
+      "type": "boolean"
+    },
+    "auto_all_since": {
+      "type": "string"
     }
   },
   "required": [
