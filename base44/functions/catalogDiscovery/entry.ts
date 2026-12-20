@@ -10,7 +10,7 @@ export default async function(req:Request){
  if(b.action==='list'){
   const status=['pending','approved','skipped','added','existing'].includes(b.status)?b.status:'pending';
   const page=Number.isSafeInteger(b.page)&&b.page>=0&&b.page<10000?b.page:0;
-  const rows=await db.DiscoveryCandidate.filter({status},'-first_seen',100,page*100);
+  const rows=await db.DiscoveryCandidate.filter({status,...(b.anime===true?{anime:true}:{})},'-first_seen',100,page*100);
   return json({config:await getDiscoveryControl(db),configured:!!key,rows,next:rows.length===100?page+1:null});
  }
  if(b.action==='configure'){

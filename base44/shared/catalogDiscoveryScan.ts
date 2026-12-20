@@ -9,7 +9,7 @@ export function normalizeCandidate(kind:string,item:any){
  if(!item||item.adult!==false||!Number.isSafeInteger(item.id)||item.id<=0||!['movie','tv'].includes(kind))return null;
  const title=String(kind==='movie'?item.title||'':item.name||'').trim().slice(0,200);
  if(!title)return null;
- return {source,external_id:item.id,kind,title,year:yearOf(kind==='movie'?item.release_date:item.first_air_date),overview:String(item.overview||'').slice(0,1000),poster_path:typeof item.poster_path==='string'&&/^\/[A-Za-z0-9_-]+\.(jpg|png|webp)$/.test(item.poster_path)?item.poster_path:''};
+ return {source,external_id:item.id,kind,title,anime:item.original_language==="ja"&&Array.isArray(item.genre_ids)&&item.genre_ids.includes(16),year:yearOf(kind==='movie'?item.release_date:item.first_air_date),overview:String(item.overview||'').slice(0,1000),poster_path:typeof item.poster_path==='string'&&/^\/[A-Za-z0-9_-]+\.(jpg|png|webp)$/.test(item.poster_path)?item.poster_path:''};
 }
 export async function getDiscoveryControl(db:any){
  const rows=await db.DiscoveryControl.filter({key:'tmdb'},'id',2);

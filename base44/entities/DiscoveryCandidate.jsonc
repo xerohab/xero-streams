@@ -66,6 +66,9 @@
     },
     "import_error": {
       "type": "string"
+    },
+    "anime": {
+      "type": "boolean"
     }
   },
   "required": [

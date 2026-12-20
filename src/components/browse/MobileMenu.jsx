@@ -7,6 +7,7 @@ const LINKS = [
   { to: "/", label: "Home", Icon: HomeIcon },
   { to: "/movies", label: "Movies", Icon: Film },
   { to: "/tv-series", label: "TV Series", Icon: Tv },
+  { to: "/anime", label: "Anime", Icon: Tv },
   { to: "/books", label: "Books", Icon: BookOpen },
   { to: "/community", label: "Community", Icon: Users },
   { to: "/releases", label: "Release Calendar", Icon: CalendarDays },

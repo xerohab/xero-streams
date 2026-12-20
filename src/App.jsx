@@ -16,6 +16,7 @@ import Admin from '@/pages/Admin';
 import SeriesDetail from '@/pages/SeriesDetail';
 import MoviesBrowse from '@/pages/MoviesBrowse';
 import SeriesBrowse from '@/pages/SeriesBrowse';
+import AnimeBrowse from '@/pages/AnimeBrowse';
 import Search from '@/pages/Search';
 import FranchiseDetail from '@/pages/FranchiseDetail';
 import MovieDetail from '@/pages/MovieDetail';
@@ -102,6 +103,7 @@ const AuthenticatedApp = () => {
       <Route path="/series" element={<SeriesDetail />} />
       <Route path="/movies" element={<MoviesBrowse />} />
       <Route path="/tv-series" element={<SeriesBrowse />} />
+      <Route path="/anime" element={<AnimeBrowse />} />
       <Route path="/search" element={<Search />} />
       <Route path="/franchise" element={<FranchiseDetail />} />
       <Route path="/movie" element={<MovieDetail />} />

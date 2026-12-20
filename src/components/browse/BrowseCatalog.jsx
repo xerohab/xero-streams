@@ -12,7 +12,7 @@ import useBrowseCatalog from "@/components/browse/useBrowseCatalog";
 
 export default function BrowseCatalog({ type, title, subtitle }) {
   const catalog = useBrowseCatalog(type);
-  const noun = type === "video" ? "Movies" : "Series";
+  const noun = type === "video" ? "Movies" : type==="anime" ? "Titles" : "Series";
   const genreLabel = catalog.genre !== "all" ? `${catalog.genre} ${title}` : title;
   useEffect(() => {
     document.title = `${genreLabel} | Xero Streams`;

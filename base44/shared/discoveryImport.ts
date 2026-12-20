@@ -12,6 +12,7 @@ export function mediaMetadata(kind:string,d:any){
  if(!title||d.adult!==false||!validId(d.id))return null;
  const image=imageUrl(d.poster_path),year=date?Number(date.slice(0,4)):0;
  const genres=Array.isArray(d.genres)?[...new Set(d.genres.map((g:any)=>clean(g?.name,80)).filter(Boolean))].slice(0,20):[];
+ if(d.original_language==="ja"&&Array.isArray(d.genres)&&d.genres.some((g:any)=>g?.id===16||g?.name==="Animation")&&!genres.includes("Anime"))genres.unshift("Anime");
  return {title,description:clean(d.overview,4000),tmdb_id:d.id,is_adult:false,...(genres.length?{genres}:{}),...(year?{release_year:year}:{}),...(image?(kind==='movie'?{thumbnail_url:image}:{cover_image:image}):{}),...(kind==='movie'&&date?{release_date:date}:{}),...(kind==='movie'&&validId(d.runtime,1000)?{duration:String(d.runtime)+' min'}:{})};
 }
 export function normalizeEpisode(d:any,season:number){
