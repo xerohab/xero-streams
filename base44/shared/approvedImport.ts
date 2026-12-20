@@ -35,7 +35,9 @@ export async function approvalQueue(db:any){
    return true;
   };
   // One latest-season slot, two or three historical TV slots, plus a separate movie slot.
-  const refreshRows=rowsOf(await db.DiscoveryCandidate.filter({kind:'tv',auto_import_authorized:true},'wwe_latest_checked',250))||[];
+  const active=rowsOf(await db.DiscoveryCandidate.filter({kind:'tv',auto_import_authorized:true,wwe_refresh:true},'wwe_latest_checked',100))||[];
+  const pending=rowsOf(await db.DiscoveryCandidate.filter({kind:'tv',auto_import_authorized:true},'wwe_latest_checked',250))||[];
+  const refreshRows=[...new Map([...active,...pending].map(r=>[r.id,r])).values()];
   const valid=refreshRows.filter(r=>refreshable(r)&&['approved','added'].includes(r.status)&&r.source==='tmdb'&&validId(r.external_id));
   const order=(r:any)=>[4656,1549,31991].includes(r.external_id)&&!r.wwe_latest_checked?-1:0;
   valid.sort((a,b)=>order(a)-order(b)||String(a.wwe_latest_checked||'').localeCompare(String(b.wwe_latest_checked||'')));
@@ -63,7 +65,10 @@ export async function approvalQueue(db:any){
  }
  const refreshSlot=!jobs.length||Math.floor(Date.now()/60000)%3===0;
  if((cfg.wwe_auto===true||cfg.auto_all===true)&&(cfg.auto_all!==true||refreshSlot)){
-  const all=rowsOf(await db.DiscoveryCandidate.filter({kind:'tv',...(cfg.auto_all===true?{}:{wwe:true}),auto_import_authorized:true},'wwe_latest_checked',250))||[];
+  const filter={kind:'tv',...(cfg.auto_all===true?{}:{wwe:true}),auto_import_authorized:true};
+  const active=rowsOf(await db.DiscoveryCandidate.filter({...filter,wwe_refresh:true},'wwe_latest_checked',100))||[];
+  const pending=rowsOf(await db.DiscoveryCandidate.filter(filter,'wwe_latest_checked',250))||[];
+  const all=[...new Map([...active,...pending].map(r=>[r.id,r])).values()];
   const valid=all.filter(r=>refreshable(r)&&['approved','added'].includes(r.status)&&r.source==='tmdb'&&validId(r.external_id));
   const order=(r:any)=>[4656,1549,31991].includes(r.external_id)&&!r.wwe_latest_checked?-1:0;
   valid.sort((a,b)=>order(a)-order(b)||String(a.wwe_latest_checked||'').localeCompare(String(b.wwe_latest_checked||'')));
