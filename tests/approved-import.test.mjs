@@ -66,3 +66,26 @@ test('WWE recent season uses an independent cursor without resetting backfill',a
  assert.equal(data.DiscoveryCandidate[0].import_season,2);assert.equal(data.DiscoveryCandidate[0].import_episode,5);assert.equal(data.DiscoveryCandidate[0].wwe_refresh,false);
  assert.equal(data.Franchise.find(f=>f.title==='WWE Monday Night Raw').parent_id,data.Franchise.find(f=>f.title==='Wrestling').id);
 });
+test('fast mode chooses three distinct TV jobs and one movie, retaining a latest-season slot',async()=>{
+ const {db,data}=mock({...candidate('tv',4656),title:'Raw'});
+ data.DiscoveryControl[0].import_speed='fast';
+ for(let i=1;i<=5;i++)data.DiscoveryCandidate.push({...candidate('tv',i),id:'tv'+i,title:'TV '+i});
+ data.DiscoveryCandidate.push({...candidate('movie',11),id:'movie'});
+ const result=await approvalQueue(db);
+ assert.equal(result.jobs.filter(j=>j.kind==='tv').length,3);
+ assert.equal(result.jobs.filter(j=>j.kind==='movie').length,1);
+ assert.equal(new Set(result.jobs.map(x=>x.id)).size,4);
+ assert.equal(result.jobs.find(x=>x.tmdb_id===4656).season,999);
+});
+test('fast episode batch imports up to 25 and preserves continuation cursor',async()=>{
+ const {db,data}=mock(candidate('tv',2));
+ data.DiscoveryControl[0].import_speed='fast';
+ const detail={id:2,adult:false,name:'Example',first_air_date:'2020-01-01',seasons:[{season_number:1}]};
+ const season={season_number:1,episodes:Array.from({length:31},(_,i)=>({id:i+10,season_number:1,episode_number:i+1,name:'Ep '+(i+1),air_date:'2020-01-01'}))};
+ const a=await ingestApproved(db,{id:'c',detail,season});
+ assert.equal(a.created,25);
+ assert.equal(data.DiscoveryCandidate[0].import_episode,25);
+ assert.equal(data.LicensedEmbedSource.length,25);
+ assert.equal((await ingestApproved(db,{id:'c',detail,season})).created,6);
+ assert.equal(data.Video.length,31);
+});

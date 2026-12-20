@@ -70,6 +70,15 @@
     },
     "auto_all_since": {
       "type": "string"
+    },
+    "import_speed": {
+      "type": "string",
+      "enum": [
+        "standard",
+        "fast"
+      ],
+      "default": "standard",
+      "description": "Bounded import-throughput preset; fast processes three TV jobs plus one movie per worker cycle."
     }
   },
   "required": [
