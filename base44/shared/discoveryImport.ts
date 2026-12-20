@@ -11,7 +11,8 @@ export function mediaMetadata(kind:string,d:any){
  const title=clean(kind==='movie'?d.title:d.name,200),date=dateOf(kind==='movie'?d.release_date:d.first_air_date);
  if(!title||d.adult!==false||!validId(d.id))return null;
  const image=imageUrl(d.poster_path),year=date?Number(date.slice(0,4)):0;
- return {title,description:clean(d.overview,4000),tmdb_id:d.id,is_adult:false,...(year?{release_year:year}:{}),...(image?(kind==='movie'?{thumbnail_url:image}:{cover_image:image}):{}),...(kind==='movie'&&date?{release_date:date}:{}),...(kind==='movie'&&validId(d.runtime,1000)?{duration:String(d.runtime)+' min'}:{})};
+ const genres=Array.isArray(d.genres)?[...new Set(d.genres.map((g:any)=>clean(g?.name,80)).filter(Boolean))].slice(0,20):[];
+ return {title,description:clean(d.overview,4000),tmdb_id:d.id,is_adult:false,...(genres.length?{genres}:{}),...(year?{release_year:year}:{}),...(image?(kind==='movie'?{thumbnail_url:image}:{cover_image:image}):{}),...(kind==='movie'&&date?{release_date:date}:{}),...(kind==='movie'&&validId(d.runtime,1000)?{duration:String(d.runtime)+' min'}:{})};
 }
 export function normalizeEpisode(d:any,season:number){
  if(!d||d.season_number!==season||!validId(d.episode_number,9999)||!validId(d.id))return null;

@@ -67,7 +67,7 @@ async function ingestLists(db:any,catalog:any,lists:any[],stamp:string){
    const old=index.get(source+':'+candidate.kind+':'+candidate.external_id)||[];
    if(old.length>1)continue;
    if(isExisting(candidate,catalog[candidate.kind])){
-    existing++;if(old[0]&&['pending','approved'].includes(old[0].status))await db.DiscoveryCandidate.update(old[0].id,{status:'existing',last_seen:stamp});else if(!old.length&&candidate.kind==='tv')creates.push({...candidate,status:'existing',first_seen:stamp,last_seen:stamp});continue;
+    existing++;if(old[0]&&['pending','approved'].includes(old[0].status)&&!(old[0].status==='approved'&&old[0].auto_import_authorized===true))await db.DiscoveryCandidate.update(old[0].id,{status:'existing',last_seen:stamp});else if(!old.length&&candidate.kind==='tv')creates.push({...candidate,status:'existing',first_seen:stamp,last_seen:stamp});continue;
    }
    if(old.length){if(old[0].status==='pending')await db.DiscoveryCandidate.update(old[0].id,{...candidate,last_seen:stamp});continue;}
    creates.push({...candidate,status:'pending',first_seen:stamp,last_seen:stamp});added++;
