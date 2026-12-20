@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import Navbar from "@/components/browse/Navbar";
 import DetailHero from "@/components/browse/DetailHero";
 import VideoCard from "@/components/browse/VideoCard";
+import {expectedPublishLabel,RELEASE_DISCLAIMER} from '@/lib/upcomingRelease';
 import MediaGrid from "@/components/browse/MediaGrid";
 import SectionHeader from "@/components/browse/SectionHeader";
 import WatchlistButton from "@/components/browse/WatchlistButton";
@@ -179,7 +180,7 @@ export default function MovieDetail() {
       >
         {(video.coming_soon || !hasPlaybackSource(video)) ? (
           <Button disabled className="gap-2 font-bold h-12 px-6 rounded-full bg-secondary text-secondary-foreground">
-            <CalendarClock className="w-5 h-5" /> Coming Soon
+            <CalendarClock className="w-5 h-5" /> {video.coming_soon?'Coming Soon':'Unavailable'}
           </Button>
         ) : (
           <Button
@@ -189,6 +190,7 @@ export default function MovieDetail() {
             <Play className="w-5 h-5 fill-current" /> Watch Now
           </Button>
         )}
+        {video.coming_soon&&<div className="basis-full text-sm text-muted-foreground"><p className="font-semibold text-foreground">{expectedPublishLabel(video)}</p><p>{RELEASE_DISCLAIMER}</p></div>}
         <WatchlistButton videoId={video.id} variant="outline" className={OUTLINE_BTN} label="My List" />
 
         {!kids && video.is_for_sale && (
