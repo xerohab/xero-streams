@@ -107,3 +107,12 @@ export async function animeDiscoveryScan(db:any,key:string|undefined){
  const catalog=await getCatalogRows(db);
  return {status:'ok',scanned:lists.reduce((n,list)=>n+list.length,0),...await ingestLists(db,catalog,lists,new Date().toISOString())};
 }
+
+export async function ingestWorkerAnime(db:any,lists:any){
+ const cfg=await getDiscoveryControl(db);
+ if(!cfg?.authorized)return {status:'disabled'};
+ if(!Array.isArray(lists)||lists.length<2||lists.length>8||lists.length%2!==0||lists.some(list=>!Array.isArray(list)||list.length>20))return {status:'error',error:'Invalid anime metadata batch'};
+ const validated=lists.map(list=>list.filter(item=>item?.original_language==='ja'&&Array.isArray(item.genre_ids)&&item.genre_ids.includes(16)));
+ const catalog=await getCatalogRows(db);
+ return {status:'ok',scanned:validated.reduce((n,list)=>n+list.length,0),...await ingestLists(db,catalog,validated,new Date().toISOString())};
+}

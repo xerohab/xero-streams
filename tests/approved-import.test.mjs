@@ -49,3 +49,9 @@ test('queue returns a single bounded job per worker tick',async()=>{
  data.DiscoveryCandidate.push({...candidate('movie',2),id:'second'});
  assert.equal((await approvalQueue(db)).jobs.length,1);
 });
+
+test('completed authorized series is requeued daily, not on every tick',async()=>{
+ const {db,data}=mock({...candidate('tv',2),status:'added',catalog_id:'series',import_season:4,import_updated:'2020-01-01T00:00:00Z'});
+ const result=await approvalQueue(db);
+ assert.equal(result.jobs[0].season,3);assert.equal(data.DiscoveryCandidate[0].status,'approved');
+});
