@@ -113,3 +113,13 @@ test('wrestling refresh picks aired season then previous, not future season',asy
  assert.equal(data.DiscoveryCandidate[0].wwe_refresh,false);
  assert.equal(data.DiscoveryCandidate[0].import_season,2);
 });
+test('trusted local video hint is attached before external source for imported episode',async()=>{
+ const {db,data}=mock(candidate('tv',2));
+ const rows=[];db.ProtectedMediaSource={filter:async q=>rows.filter(r=>r.video_id===q.video_id),create:async d=>{rows.push({...d,id:'source'});}};
+ const detail={id:2,adult:false,name:'Example',seasons:[{season_number:1}]};
+ const season={season_number:1,episodes:[{id:1,season_number:1,episode_number:1,name:'Ep 1',air_date:'2020-01-01'},{id:2,season_number:1,episode_number:2,name:'Ep 2',air_date:'2020-01-01'}]};
+ const url='https://vids2.hab-lounge.com/tvshows/example/Example.S01E01.mp4';
+ await ingestApproved(db,{id:'c',detail,season,local_sources:[{season:1,episode:1,url}]});
+ assert.equal(data.Video[0].has_playback,true);assert.equal(data.Video[0].has_external_playback,false);assert.equal(rows[0].video_url,url);
+ assert.equal(data.Video[1].has_external_playback,true);assert.equal(data.LicensedEmbedSource.length,1);
+});

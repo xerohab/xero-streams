@@ -1,4 +1,4 @@
-import {hasHostedSource} from './hostedPlayback.ts';
+import {hasHostedSource,localEpisodeUrl,attachLocalEpisode} from './hostedPlayback.ts';
 import {legacyEpisodeIndex,legacySeasonParent} from './legacyEpisodeBackfill.ts';
 import {searchTerms} from './discoverySearch.ts';
 import {isWweTitle,wweGroup,WRESTLING_SEARCH_GROUPS,WRESTLING_SECTIONS} from './wrestling.ts';
@@ -195,7 +195,12 @@ export async function ingestApproved(db:any,b:any){
  if(creates.length)await db.Video.bulkCreate(creates);
  const verified=creates.length?await readAll(db.Video,query):current;
  const own=[];
- for(const ep of batch){if(known?.numbers.has(ep.episode_number)&&!known.numbers.get(ep.episode_number)?.some(v=>v.discovery_import_id===row.id&&!v.has_external_playback))continue;
+ const localHints=Array.isArray(b.local_sources)?b.local_sources.slice(0,10000):[];
+ for(const ep of batch){
+  // A unique on-disk match is attached before external mapping is considered.
+  const urls=localHints.filter((x:any)=>x.episode===ep.episode_number&&x.season===season).map((x:any)=>localEpisodeUrl(x.url,season,ep.episode_number)).filter(Boolean);
+  const localMatches=known?.numbers.get(ep.episode_number)||verified.filter(v=>Number(v.episode_number)===ep.episode_number);
+  if(urls.length===1&&localMatches.length===1&&await attachLocalEpisode(db,localMatches[0],urls[0]))continue;if(known?.numbers.has(ep.episode_number)&&!known.numbers.get(ep.episode_number)?.some(v=>v.discovery_import_id===row.id&&!v.has_external_playback))continue;
   const matches=verified.filter(v=>Number(v.episode_number)===ep.episode_number&&(!legacy||v.discovery_import_id===row.id));
   if(matches.length!==1)throw Error('Missing or conflicting episode');
   if(matches[0].discovery_import_id===row.id&&!matches[0].has_external_playback)own.push(matches[0]);
