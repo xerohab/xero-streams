@@ -67,13 +67,15 @@ export async function approvalQueue(db:any){
   const weekly=[4656,1549,31991,4638,95275,126997,107566];
   const main=[...wweTV,...wrestlingTV].filter(r=>weekly.includes(r.external_id));
   // One rotated promotion and one main-programme slot, when available.
-  take(wrestlingTV,'tv',5,1);
-  take(main,'tv',5,1);
-  take([...wweTV,...wrestlingTV],'tv',5,Math.max(0,4-tvCount()));
+  const wrestlingCap=minute%3===0?4:5;
+  take(wrestlingTV,'tv',wrestlingCap,1);
+  take(main,'tv',wrestlingCap,1);
+  take([...wweTV,...wrestlingTV],'tv',wrestlingCap,Math.max(0,wrestlingCap-tvCount()));
   const animeTV=cfg.auto_all===true?await target({kind:'tv',anime:true}):[];
   // A reserved rotating slot keeps lower-priority categories moving rather than starving.
-  if(tvCount()<5&&minute%3!==0)take(animeTV,'tv',5,1);
-  take([...library,...jobs],'tv',5,5-tvCount());
+  if(tvCount()<5&&minute%6===3)take(animeTV,'tv',5,1);
+  if(tvCount()<5&&minute%6===0)take(jobs.filter(r=>!isWrestling(r)&&!r.anime&&!r.library_backfill),'tv',5,1);
+  take([...library,...wweTV,...wrestlingTV,...animeTV,...jobs],'tv',5,5-tvCount());
   const ppv=cfg.auto_all===true?await target({kind:'movie',wrestling_promotion:promotion}):[];
   const wweMovies=cfg.auto_all===true?await target({kind:'movie',wrestling_promotion:'WWE'}):[];
   const recent=cfg.auto_all===true?await target({kind:'movie'},'-year',100):[];

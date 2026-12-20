@@ -74,7 +74,7 @@ test('fast mode chooses five distinct TV jobs and one movie when only one is que
  const result=await approvalQueue(db);
  assert.equal(result.jobs.filter(j=>j.kind==='tv').length,5);
  assert.equal(result.jobs.filter(j=>j.kind==='movie').length,1);
- assert.equal(new Set(result.jobs.map(x=>x.id)).size,4);
+ assert.equal(new Set(result.jobs.map(x=>x.id)).size,6);
  assert.equal(result.jobs.find(x=>x.tmdb_id===4656).season,999);
 });
 test('fast episode batch imports up to 40 and preserves continuation cursor',async()=>{
@@ -130,4 +130,14 @@ test('new episode on completed series requeues full historical backfill',async()
  await ingestApproved(db,{id:'c',detail,season});
  const row=data.DiscoveryCandidate[0];
  assert.equal(row.status,'approved');assert.equal(row.library_backfill,true);assert.equal(row.import_season,1);assert.equal(row.import_episode,0);assert.equal(row.wwe_refresh,false);
+});
+
+test('expanded fast queue reserves library and wrestling jobs and selects up to three distinct movies',async()=>{
+ const {db,data}=mock({...candidate('tv',4656),title:'Raw',wwe:true,wrestling_promotion:'WWE',library_backfill:true});
+ data.DiscoveryControl[0].import_speed='fast';data.DiscoveryControl[0].auto_all=true;
+ data.DiscoveryCandidate.push({...candidate('tv',2),id:'local',library_backfill:true,legacy_seasons:[{season:1,series_id:'old'}]});
+ for(let i=3;i<9;i++)data.DiscoveryCandidate.push({...candidate('tv',i),id:'tv'+i});
+ for(let i=20;i<26;i++)data.DiscoveryCandidate.push({...candidate('movie',i),id:'movie'+i,wrestling_promotion:i===20?'WWE':null});
+ const q=await approvalQueue(db);
+ assert.equal(q.jobs.length,8);assert.equal(q.jobs.filter(x=>x.kind==='movie').length,3);assert.ok(q.jobs.some(x=>x.id==='local'));assert.ok(q.jobs.some(x=>x.tmdb_id===4656));assert.equal(new Set(q.jobs.map(x=>x.id)).size,8);
 });
