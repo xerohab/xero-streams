@@ -79,20 +79,31 @@ const historicalWeeklyTitles:Record<string,string[]>={
  WWE:['WWE Velocity','WWE Afterburn','WWE Experience','WWE Ahora',"WWE's The Bump",'WWE The Bump','WWE Talking Smack'],
  AEW:['All Elite Wrestling: Rampage','AEW Rampage','Rampage','AEW Dark','All Elite Wrestling: Dark','AEW Dark: Elevation','All Elite Wrestling: Dark Elevation'],
 };
+const mainWeekly:Record<string,string[][]>={
+ WWE:[['Raw','WWE Monday Night Raw','WWE Raw','Monday Night Raw'],['NXT','WWE NXT'],['SmackDown','WWE Friday Night SmackDown','WWE SmackDown','Friday Night SmackDown'],['Evolve','WWE EVOLVE']],
+ AEW:[['Dynamite','All Elite Wrestling: Dynamite','AEW Dynamite'],['Collision','All Elite Wrestling: Collision','AEW Collision'],['ROH on HonorClub','Ring of Honor on HonorClub']],
+ TNA:[['Impact','TNA iMPACT!','TNA Impact','Impact Wrestling']],
+};
+const otherShows=(db:any,section:any,art:string)=>group(db,section.title+' Other Shows & Specials',section.id,section.cover_image||art);
 async function weeklyShowGroup(db:any,section:any,promotion:string,name:string,art:string){
  const prefix=section.title==='Others'?'Other Wrestling':section.title;
- const historical=(historicalWeeklyTitles[promotion]||[]).some(t=>normalizeTitle(t)===normalizeTitle(name));
- const title=prefix+(historical?' Historical Weekly Shows':' Weekly Shows');
- const weekly=await group(db,title,section.id,section.cover_image||art);
- // Reuse and reparent a matching show only from this promotion's own folders.
- const same=(await db.Franchise.filter({title:name},'id',50)).filter((f:any)=>!f.is_adult);
- const nested=same.find((f:any)=>f.parent_id===weekly.id);
+ const main=mainWeekly[promotion];
+ const aliases=main?.find(names=>names.some(t=>normalizeTitle(t)===normalizeTitle(name)));
+ const historical=(historicalWeeklyTitles[promotion]||[]).some(t=>normalizeTitle(t)===normalizeTitle(name))||(promotion==='AEW'&&normalizeTitle(name)==='ring of honor wrestling');
+ const other=main&&!aliases?await otherShows(db,section,art):null;
+ const weekly=other?(historical?await group(db,prefix+' Historical Weekly Shows',other.id,section.cover_image||art):other):await group(db,prefix+(historical?' Historical Weekly Shows':main?' Weekly':' Weekly Shows'),section.id,section.cover_image||art);
+ const canonical=aliases?.[0]||name;
+ const same=(await db.Franchise.filter({title:{$in:[...new Set([canonical,name,...(aliases||[])])]}},'id',50)).filter((f:any)=>!f.is_adult);
+ const nested=same.find((f:any)=>f.parent_id===weekly.id&&f.title===canonical);
  if(nested)return nested;
  const siblings=await db.Franchise.filter({parent_id:section.id},'id',100);
- const priorIds=new Set([section.id,...siblings.filter((f:any)=>['Weekly Shows',prefix+' Weekly Shows',prefix+' Historical Weekly Shows'].includes(f.title)).map((f:any)=>f.id)]);
+ const priorIds=new Set([section.id,weekly.id,...siblings.filter((f:any)=>['Weekly Shows',prefix+' Weekly',prefix+' Weekly Shows',prefix+' Historical Weekly Shows',prefix+' Other Shows & Specials'].includes(f.title)).map((f:any)=>f.id)]);
  const old=same.find((f:any)=>priorIds.has(f.parent_id));
- if(old){await db.Franchise.update(old.id,{parent_id:weekly.id,...(!old.cover_image&&art?{cover_image:art}:{})});return {...old,parent_id:weekly.id};}
- return group(db,name,weekly.id,art);
+ const fields={title:canonical,parent_id:weekly.id,...(aliases?{sort_order:main.indexOf(aliases)}:{})};
+ if(old){await db.Franchise.update(old.id,{...fields,...(!old.cover_image&&art?{cover_image:art}:{})});return {...old,...fields};}
+ const created=await group(db,canonical,weekly.id,art);
+ if(aliases)await db.Franchise.update(created.id,{sort_order:main.indexOf(aliases)});
+ return created;
 }
 export async function wrestlingGroup(db:any,c:any,meta:any){
  const detected=wrestlingPromotion({...c,...meta,title:c.title||meta.title});
@@ -112,9 +123,12 @@ export async function wrestlingGroup(db:any,c:any,meta:any){
  }
  if(c.kind==='tv'){
   const name=c.external_id===4656?'WWE Monday Night Raw':meta.title;
-  return isWeeklyWrestlingShow(promotion,name)?weeklyShowGroup(db,section,promotion,name,fallbackArt):group(db,name,section.id,fallbackArt);
+  if(isWeeklyWrestlingShow(promotion,name)||mainWeekly[promotion]?.some(names=>names.some(t=>normalizeTitle(t)===normalizeTitle(name))))return weeklyShowGroup(db,section,promotion,name,fallbackArt);
+  const parent=mainWeekly[promotion]?await otherShows(db,section,fallbackArt):section;
+  return group(db,name,parent.id,fallbackArt);
  }
  const ppv=await group(db,promotion==='WWE'?'WWE PPVs & Premium Live Events':section.title+' Events & PPVs',section.id,fallbackArt);
  const name=promotion==='WWE'?wrestlingSection(meta.title)[1]:specificEvents[promotion]?.find(([,re])=>re.test(normalizeTitle(meta.title)))?.[0]||'Other '+section.title+' Events';
- return group(db,name,ppv.id,fallbackArt||ppv.cover_image||'');
+ const parent=promotion==='WWE'&&name==='WWE Specials'?await otherShows(db,section,fallbackArt):ppv;
+ return group(db,name,parent.id,fallbackArt||ppv.cover_image||'');
 }
