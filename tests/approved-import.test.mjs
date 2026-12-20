@@ -64,7 +64,7 @@ test('WWE recent season uses an independent cursor without resetting backfill',a
  assert.equal((await approvalQueue(db)).jobs[0].season,34);
  await ingestApproved(db,{id:'c',detail,season:{season_number:34,episodes:[{id:1,season_number:34,episode_number:1,name:'Raw',air_date:'2026-01-01'}]}});
  assert.equal(data.DiscoveryCandidate[0].import_season,2);assert.equal(data.DiscoveryCandidate[0].import_episode,5);assert.equal(data.DiscoveryCandidate[0].wwe_refresh,false);
- assert.equal(data.Franchise.find(f=>f.title==='WWE Monday Night Raw').parent_id,data.Franchise.find(f=>f.title==='WWE').id);
+ assert.equal(data.Franchise.find(f=>f.title==='WWE Monday Night Raw').parent_id,data.Franchise.find(f=>f.title==='Weekly Shows').id);
 });
 test('fast mode chooses five distinct TV jobs and one movie when only one is queued, retaining a latest-season slot',async()=>{
  const {db,data}=mock({...candidate('tv',4656),title:'Raw'});
@@ -140,4 +140,16 @@ test('expanded fast queue reserves library and wrestling jobs and selects up to 
  for(let i=20;i<26;i++)data.DiscoveryCandidate.push({...candidate('movie',i),id:'movie'+i,wrestling_promotion:i===20?'WWE':null});
  const q=await approvalQueue(db);
  assert.equal(q.jobs.length,8);assert.equal(q.jobs.filter(x=>x.kind==='movie').length,3);assert.ok(q.jobs.some(x=>x.id==='local'));assert.ok(q.jobs.some(x=>x.tmdb_id===4656));assert.equal(new Set(q.jobs.map(x=>x.id)).size,8);
+});
+test('weekly wrestling collections are reused while periodic specials stay separate',async()=>{
+ const {isWeeklyWrestlingShow,wrestlingGroup}=await import('../base44/shared/wrestling.ts');
+ assert.equal(isWeeklyWrestlingShow('WWE','WWE Friday Night SmackDown'),true);
+ assert.equal(isWeeklyWrestlingShow('AEW','All Elite Wrestling: Dynamite'),true);
+ assert.equal(isWeeklyWrestlingShow('TNA','TNA iMPACT!'),true);
+ for(const [promotion,title] of [['WWE','WWE Evolution (2025)'],['AEW','All Elite Wrestling: Battle of the Belts'],['TNA','TNA British Bootcamp'],['NWA','NWA Powerrr Surge'],['NJPW','NJPW G1 Climax']])assert.equal(isWeeklyWrestlingShow(promotion,title),false);
+ const {db,data}=mock(candidate('tv',4656));
+ data.Franchise.push({id:'root',title:'Wrestling'},{id:'brand',title:'WWE',parent_id:'root',cover_image:'cover'},{id:'raw',title:'WWE Monday Night Raw',parent_id:'brand',cover_image:'raw-art'});
+ const row=await wrestlingGroup(db,{kind:'tv',external_id:4656,title:'Raw',wrestling_promotion:'WWE'},{title:'Raw'});
+ assert.equal(row.id,'raw');const weekly=data.Franchise.find(f=>f.title==='Weekly Shows');assert.equal(weekly.parent_id,'brand');assert.equal(weekly.cover_image,'cover');assert.equal(data.Franchise.find(f=>f.id==='raw').parent_id,weekly.id);
+ assert.equal(data.Franchise.filter(f=>f.title==='WWE Monday Night Raw').length,1);
 });

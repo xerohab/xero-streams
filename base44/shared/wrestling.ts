@@ -59,6 +59,30 @@ const specificEvents:Record<string,[string,RegExp][]>={
  NJPW:[['Wrestle Kingdom',/\bwrestle kingdom\b/],['G1 Climax',/\bg1 climax\b/],['Dominion',/\bdominion\b/],['New Japan Cup',/\bnew japan cup\b/],['Battle in the Valley',/\bbattle in the valley\b/],['Sakura Genesis',/\bsakura genesis\b/],['Wrestling Dontaku',/\bwrestling dontaku\b/],['Best of the Super Juniors',/\bbest of the super juniors\b/]],
  NWA:[['Crockett Cup',/\bcrockett cup\b/],['Hard Times',/\bhard times\b/],['Anniversary Events',/\b(?:anniversary|nwa [0-9]{2})\b/],['Into the Fire',/\binto the fire\b/]]
 };
+// Known recurring wrestling programmes (including historical weekly runs).
+// Deliberately exclude PPVs, tournaments, documentaries, seasonal competitions,
+// irregular specials and unverified generic event collections.
+const weeklyTitles:Record<string,string[]>={
+ WWE:['Raw','WWE Raw','WWE Monday Night Raw','Monday Night Raw','WWE SmackDown','WWE Friday Night SmackDown','Friday Night SmackDown','SmackDown','WWE NXT','NXT','WWE Main Event','WWE NXT UK','WWE NXT: Level Up','WWE 205 Live','WWE EVOLVE','WWE ECW','WWE Heat','WWE Superstars','WWE Velocity','WWE Afterburn','WWE Experience','WWE Bottom Line','WWE Vintage','WWE Metal','WWE Saturday Morning Slam','WWE Talking Smack',"WWE's The Bump",'WWE Ahora','WWE Confidential','WWF Jakked','WWF Prime Time Wrestling','WWF All-Star Wrestling','WWF Championship Wrestling','WWF Wrestling Challenge'],
+ AEW:['All Elite Wrestling: Dynamite','AEW Dynamite','Dynamite','All Elite Wrestling: Collision','AEW Collision','Collision','All Elite Wrestling: Rampage','AEW Rampage','Rampage','AEW Dark','AEW Dark: Elevation','All Elite Wrestling: Dark','AEW Unrestricted'],
+ TNA:['TNA iMPACT!','TNA Impact','Impact Wrestling','TNA Xplosion','Impact Wrestling Xplosion','Xplosion'],
+ NWA:['NWA Powerrr','NWA Power','NWA USA','NWA Wrestling Showcase','NWA Mountain State Wrestling','NWA World Championship Wrestling'],
+ NJPW:['NJPW STRONG','NJPW Strong on Demand'],
+ Others:['ROH on HonorClub','Ring of Honor Wrestling','Ring of Honor','ECW on TNN','ECW Hardcore TV','WCW Power Hour','WCW Prime','WCW WorldWide','WCW Pro','WCW Main Event','WCW Thunder','WCW Monday Nitro','WCW Saturday Night','Georgia Championship Wrestling','Power Pro Wrestling','Memphis Wrestling','Mid-Atlantic Championship Wrestling','Mid-South Wrestling','USWA Championship Wrestling','World Class Championship Wrestling','Florida Championship Wrestling','MLW Underground Wrestling','Major League Wrestling: Underground TV','MLW Fusion','Lucha Underground','WOW - Women of Wrestling','Women of Wrestling','Wrestling Society X'],
+};
+export function isWeeklyWrestlingShow(promotion:string,title:string){
+ return (weeklyTitles[promotion]||[]).some(name=>normalizeTitle(name)===normalizeTitle(title));
+}
+async function weeklyShowGroup(db:any,section:any,name:string,art:string){
+ const weekly=await group(db,'Weekly Shows',section.id,section.cover_image||art);
+ // Reparent an existing direct collection rather than creating duplicate series.
+ const same=(await db.Franchise.filter({title:name},'id',50)).filter((f:any)=>!f.is_adult);
+ const nested=same.find((f:any)=>f.parent_id===weekly.id);
+ if(nested)return nested;
+ const old=same.find((f:any)=>f.parent_id===section.id);
+ if(old){await db.Franchise.update(old.id,{parent_id:weekly.id,...(!old.cover_image&&art?{cover_image:art}:{})});return {...old,parent_id:weekly.id};}
+ return group(db,name,weekly.id,art);
+}
 export async function wrestlingGroup(db:any,c:any,meta:any){
  const detected=wrestlingPromotion({...c,...meta,title:c.title||meta.title});
  const promotion=detected==='Documentaries'||c.wrestling_promotion==='Documentaries'?'Documentaries':c.wrestling_promotion||detected;
@@ -77,7 +101,7 @@ export async function wrestlingGroup(db:any,c:any,meta:any){
  }
  if(c.kind==='tv'){
   const name=c.external_id===4656?'WWE Monday Night Raw':meta.title;
-  return group(db,name,section.id,fallbackArt);
+  return isWeeklyWrestlingShow(promotion,name)?weeklyShowGroup(db,section,name,fallbackArt):group(db,name,section.id,fallbackArt);
  }
  const ppv=await group(db,promotion==='WWE'?'WWE PPVs & Premium Live Events':section.title+' Events & PPVs',section.id,fallbackArt);
  const name=promotion==='WWE'?wrestlingSection(meta.title)[1]:specificEvents[promotion]?.find(([,re])=>re.test(normalizeTitle(meta.title)))?.[0]||'Other '+section.title+' Events';
