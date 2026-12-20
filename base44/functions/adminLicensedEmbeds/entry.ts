@@ -1,3 +1,4 @@
+import {hasHostedSource} from '../../shared/hostedPlayback.ts';
 import {createClientFromRequest} from 'npm:@base44/sdk@0.8.52';
 import {validateMapping} from '../../shared/licensedEmbed.ts';
 const json=(body:any,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'no-store'}});
@@ -24,6 +25,7 @@ export default async function(req:Request){
    if(old[0])await db.LicensedEmbedSource.update(old[0].id,{enabled:false,updated_by:u.id,updated_at:new Date().toISOString()});
    await db.Video.update(v.id,{has_external_playback:false});results.push({id:v.id,status:'disabled'});continue;
   }
+  if(await hasHostedSource(db,v)){results.push({id:v.id,status:'hosted source exists; unchanged'});continue;}
   const parents=v.series_id?await db.Series.filter({id:v.series_id},'id',2):[];
   // Automatic matching only uses a stored, exact TMDB identity. No title guesses.
   const tmdbId=b.action==='saveMatched'?(v.series_id?parents[0]?.tmdb_id:v.tmdb_id):b.tmdb_id;

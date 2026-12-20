@@ -1,3 +1,4 @@
+import {hasHostedSource} from './hostedPlayback.ts';
 const validId=(n:unknown,max=999999999)=>typeof n==='number'&&Number.isSafeInteger(n)&&n>0&&n<=max;
 export function validateMapping(v:any,tmdbId:unknown){
  if(!v||v.is_adult||v.is_for_sale||v.content_type==='book'||!validId(tmdbId))return null;
@@ -7,6 +8,7 @@ export function validateMapping(v:any,tmdbId:unknown){
 }
 export async function licensedEmbed(db:any,v:any,includeUpcoming=false){
  if(!v||!v.has_external_playback||v.is_adult||v.is_for_sale||(!includeUpcoming&&v.coming_soon)||!db.LicensedEmbedSource)return null;
+ if(await hasHostedSource(db,v))return null;
  if(v.series_id){const parents=await db.Series.filter({id:v.series_id},'id',2);if(parents.length!==1||parents[0].is_adult)return null;}
  const rows=await db.LicensedEmbedSource.filter({video_id:v.id},'id',2);
  if(rows.length!==1||rows[0].enabled!==true||rows[0].authorized!==true||rows[0].provider!=='framextv')return null;

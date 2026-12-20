@@ -18,7 +18,11 @@ export default async function(req:Request){
  if(old)await db.ProtectedMediaSource.update(old.id,data);else await db.ProtectedMediaSource.create(data);
  const saved=await db.ProtectedMediaSource.filter({video_id:v.id});
  if(saved.length!==1||saved[0].video_url!==data.video_url||saved[0].download_url!==data.download_url||JSON.stringify((saved[0].subtitles||[]).map(t=>[t.url,t.language,t.label]))!==JSON.stringify(data.subtitles.map(t=>[t.url,t.language,t.label])))return Response.json({error:'Source verification failed'},{status:409,headers});
- await db.Video.update(v.id,{has_playback:Boolean(data.video_url)&&!v.coming_soon});
+ if(data.video_url&&db.LicensedEmbedSource){
+  const mappings=await db.LicensedEmbedSource.filter({video_id:v.id},'id',2);
+  for(const mapping of mappings)if(mapping.enabled===true)await db.LicensedEmbedSource.update(mapping.id,{enabled:false});
+ }
+ await db.Video.update(v.id,{has_playback:Boolean(data.video_url)&&!v.coming_soon,...(data.video_url?{has_external_playback:false}:{})});
  return Response.json({ok:true},{headers});
  }catch{return Response.json({error:'Source management unavailable'},{status:500,headers});}
 }

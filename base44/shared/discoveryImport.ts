@@ -1,3 +1,4 @@
+import {hasHostedSource} from './hostedPlayback.ts';
 import {normalizeTitle,isExisting} from './catalogDiscoveryScan.ts';
 import {validateMapping} from './licensedEmbed.ts';
 export const validId=(n:unknown,max=999999999)=>typeof n==='number'&&Number.isSafeInteger(n)&&n>0&&n<=max;
@@ -32,6 +33,7 @@ export async function matchingSeries(db:any,candidate:any,meta:any){
  return existing||null;
 }
 export async function attachNewEmbed(db:any,video:any,tmdbId:number,userId:string,publish:boolean){
+ if(await hasHostedSource(db,video))return 'hosted';
  const mapping=validateMapping(video,tmdbId);if(!mapping||!video.id)throw Error('Invalid new external mapping');
  const old=await db.LicensedEmbedSource.filter({video_id:video.id},'id',2);if(old.length)throw Error('External source already exists');
  await db.LicensedEmbedSource.create({video_id:video.id,provider:'framextv',...mapping,enabled:true,authorized:true,updated_by:userId,updated_at:new Date().toISOString()});

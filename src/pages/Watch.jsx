@@ -262,9 +262,8 @@ export default function Watch() {
   });
   const playbackSource = profilePending || (video?.is_for_sale && !isPurchased && user?.role !== 'admin') ? null : useProtectedSource ? approvedSource?.source : null;
   const playbackSubtitles = useProtectedSource ? approvedSource?.subtitles : [];
-  const frameEmbed = !kids && useProtectedSource ? approvedSource?.embed : null;
-  const [sourceChoice,setSourceChoice]=useState({id:null,source:'hosted'});
-  const usingFrame=Boolean(frameEmbed&&(!playbackSource||(sourceChoice.id===videoId&&sourceChoice.source==='external')));
+  const frameEmbed = !kids && useProtectedSource && !playbackSource && !video?.has_playback ? approvedSource?.embed : null;
+  const usingFrame=Boolean(frameEmbed&&!playbackSource);
 
   // HLS hook — stop local playback when cast overlay is open
   const hlsSrc = (() => {
@@ -699,7 +698,7 @@ export default function Watch() {
 
         </div>
         <div className="xero-container">
-          {!playerUnavailable&&frameEmbed&&playbackSource&&<div className="flex flex-wrap gap-2 items-center py-2"><Button size="sm" variant={!usingFrame?"default":"outline"} onClick={()=>{cancelAutoplay();setSourceChoice({id:videoId,source:"hosted"});}}>Hosted player</Button><Button size="sm" variant={usingFrame?"default":"outline"} onClick={()=>{cancelAutoplay();setSourceChoice({id:videoId,source:"external"});}}>Alternate player</Button></div>}
+          {!playerUnavailable&&(playbackSource||usingFrame)&&<div className="flex items-center py-2"><span className="rounded border border-primary/40 bg-muted/40 px-3 py-1.5 text-xs font-semibold">{usingFrame?"Location 2":"Location 1 · XeroStreams"}</span></div>}
           {!usingFrame&&autoplayBlocked && !playerUnavailable && <button className="xero-action px-3 py-2" onClick={()=>videoRef.current?.play().then(()=>setAutoplayBlocked(false)).catch(()=>{})}>Play video</button>}
           {!usingFrame&&castNotice && !kids && <p role="status" className="py-2 text-sm text-muted-foreground">{castNotice}</p>}
           {user && !playerUnavailable && !isEmbedded && !video.is_adult && <WatchPartyControls key={videoId} videoId={videoId} videoRef={videoRef} />}

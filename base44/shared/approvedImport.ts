@@ -1,3 +1,4 @@
+import {hasHostedSource} from './hostedPlayback.ts';
 import {legacyEpisodeIndex,legacySeasonParent} from './legacyEpisodeBackfill.ts';
 import {searchTerms} from './discoverySearch.ts';
 import {isWweTitle,wweGroup,WRESTLING_SEARCH_GROUPS,WRESTLING_SECTIONS} from './wrestling.ts';
@@ -95,6 +96,9 @@ export async function approvalQueue(db:any){
  return {jobs:jobs.slice(0,1).map(r=>({id:r.id,kind:r.kind,tmdb_id:r.external_id,season:r.import_season||1,episode:r.import_episode||0}))};
 }
 async function mappings(db:any,videos:any[],tmdbId:number,actor:string){
+ if(!videos.length)return;
+ const decisions=await Promise.all(videos.map(async v=>({v,hosted:await hasHostedSource(db,v)})));
+ videos=decisions.filter(x=>!x.hosted).map(x=>x.v);
  if(!videos.length)return;
  const ids=videos.map(v=>v.id),query={video_id:{$in:ids}};
  const list=async()=>{const r=rowsOf(await db.LicensedEmbedSource.filter(query,'id',100));if(!Array.isArray(r))throw Error('Mapping lookup failed');return r;};

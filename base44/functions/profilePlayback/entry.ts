@@ -80,7 +80,7 @@ if(b.action==='source'){
   ? media.subtitles.filter(track=>typeof track?.url==='string'&&track.url)
       .map(({url,language,label})=>({url,language,label}))
   : [];
- const embed=profile.is_kids?null:await licensedEmbed(db,v);
+ const embed=source||profile.is_kids?null:await licensedEmbed(db,v);
  return Response.json({source,subtitles,...(embed?{embed}:{})},{headers:{'Cache-Control':'no-store'}});
 }
 if(b.action==='list'){

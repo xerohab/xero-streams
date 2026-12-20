@@ -10,3 +10,12 @@ test('guest playback only resolves public free available titles',async()=>{
  video.series_id='parent';assert.equal((await call()).status,404);delete video.series_id;
  user={id:'u'};assert.equal((await call()).status,403);
 });
+test('a hosted source takes precedence over a valid external mapping',async()=>{
+ const v={id:'v',has_external_playback:true},m={provider:'framextv',tmdb_id:10,season:0,episode:0,authorized:true,enabled:true};
+ let sources=[{video_url:'https://vids2.hab-lounge.com/tvshows/example.mp4'}];
+ globalThis.__testClient={auth:{me:async()=>null},asServiceRole:{entities:{Video:{filter:async()=>[v]},ProtectedMediaSource:{filter:async()=>sources},LicensedEmbedSource:{filter:async()=>[m]}}}};
+ const call=async()=>await (await handler(new Request('https://example.test',{method:'POST',body:JSON.stringify({video_id:'v'})}))).json();
+ assert.equal((await call()).embed,undefined);assert.equal((await call()).source,sources[0].video_url);
+ sources=[];assert.equal((await call()).embed.tmdb_id,10);
+ v.has_playback=true;assert.equal((await call()).embed,undefined);
+});
