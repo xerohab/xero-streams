@@ -52,11 +52,35 @@
     "auto_import_by": {
       "type": "string"
     },
-    "library_backfill": {"type":"boolean"},
-    "library_missing_estimate": {"type":"number"},
-    "legacy_franchise_id": {"type":"string"},
-    "legacy_seasons": {"type":"array","items":{"type":"object","properties":{"season":{"type":"number"},"series_id":{"type":"string"}}}},
-    "legacy_review_seasons": {"type":"array","items":{"type":"number"}},
+    "library_backfill": {
+      "type": "boolean"
+    },
+    "library_missing_estimate": {
+      "type": "number"
+    },
+    "legacy_franchise_id": {
+      "type": "string"
+    },
+    "legacy_seasons": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "season": {
+            "type": "number"
+          },
+          "series_id": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "legacy_review_seasons": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      }
+    },
     "import_season": {
       "type": "number"
     },
@@ -75,7 +99,18 @@
     "anime": {
       "type": "boolean"
     },
-    "wrestling_promotion": {"type":"string","enum":["WWE","TNA","AEW","NWA","NJPW","Others","Documentaries"]},
+    "wrestling_promotion": {
+      "type": "string",
+      "enum": [
+        "WWE",
+        "TNA",
+        "AEW",
+        "NWA",
+        "NJPW",
+        "Others",
+        "Documentaries"
+      ]
+    },
     "wwe": {
       "type": "boolean"
     },
@@ -102,6 +137,15 @@
     },
     "metadata_count_checked_at": {
       "type": "string"
+    },
+    "wwe_refresh_plan": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      }
+    },
+    "refresh_found_new": {
+      "type": "boolean"
     }
   },
   "required": [

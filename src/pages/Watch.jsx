@@ -577,7 +577,7 @@ export default function Watch() {
                   </div>
                 </div>
               ) : usingFrame ? (
-                <FrameXTVPlayer key={videoId+':'+playbackProfileId} mapping={frameEmbed} video={video} profileId={playbackProfileId} canReport={Boolean(user)}/>
+                frameEmbed.provider==='youtube' && /^[A-Za-z0-9_-]{11}$/.test(frameEmbed.youtube_id||'') ? <iframe key={frameEmbed.youtube_id} src={'https://www.youtube-nocookie.com/embed/'+frameEmbed.youtube_id+'?rel=0'} title={video.title} className="w-full h-full" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen/> : <FrameXTVPlayer key={videoId+':'+playbackProfileId} mapping={frameEmbed} video={video} profileId={playbackProfileId} canReport={Boolean(user)}/>
               ) : embedUrl ? (
                 <iframe
                   src={embedUrl}
@@ -698,7 +698,7 @@ export default function Watch() {
 
         </div>
         <div className="xero-container">
-          {!playerUnavailable&&(playbackSource||usingFrame)&&<div className="flex items-center py-2"><span className="rounded border border-primary/40 bg-muted/40 px-3 py-1.5 text-xs font-semibold">{usingFrame?"Location 2":"Location 1 · XeroStreams"}</span></div>}
+          {!playerUnavailable&&(playbackSource||usingFrame)&&<div className="flex items-center py-2"><span className="rounded border border-primary/40 bg-muted/40 px-3 py-1.5 text-xs font-semibold">{usingFrame?(frameEmbed.provider==="youtube"?"Location 2 · YouTube":"Location 2"):"Location 1 · XeroStreams"}</span></div>}
           {!usingFrame&&autoplayBlocked && !playerUnavailable && <button className="xero-action px-3 py-2" onClick={()=>videoRef.current?.play().then(()=>setAutoplayBlocked(false)).catch(()=>{})}>Play video</button>}
           {!usingFrame&&castNotice && !kids && <p role="status" className="py-2 text-sm text-muted-foreground">{castNotice}</p>}
           {user && !playerUnavailable && !isEmbedded && !video.is_adult && <WatchPartyControls key={videoId} videoId={videoId} videoRef={videoRef} />}

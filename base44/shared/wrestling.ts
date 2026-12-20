@@ -11,7 +11,7 @@ export function wrestlingSection(title:string){
  if(/\b(?:documentary|hall of fame|brothers of destruction|news dvd|biography|best of|john cena classic)\b/.test(t))return ['Wrestling Documentaries Collection','WWE Specials'];
  return ['WWE PPVs & Premium Live Events',groups.find(([,re])=>re.test(t))?.[0]||'Other WWE Events'];
 }
-async function group(db:any,title:string,parent_id:string|null,art=''){
+export async function group(db:any,title:string,parent_id:string|null,art=''){
  const arr=await db.Franchise.filter({title},'id',20),hits=arr.filter((f:any)=>(f.parent_id||null)===parent_id&&!f.is_adult);
  if(hits.length!==0){
   const existing=hits[0];

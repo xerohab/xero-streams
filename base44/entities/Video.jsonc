@@ -210,6 +210,30 @@
     "discovery_import_id": {
       "type": "string",
       "description": "Internal provenance of a catalogue record created by the approved metadata importer"
+    },
+    "youtube_video_id": {
+      "type": "string"
+    },
+    "youtube_channel_id": {
+      "type": "string"
+    },
+    "youtube_status": {
+      "type": "string",
+      "enum": [
+        "upcoming",
+        "live",
+        "published",
+        "unavailable"
+      ]
+    },
+    "youtube_embeddable": {
+      "type": "boolean"
+    },
+    "release_datetime": {
+      "type": "string"
+    },
+    "youtube_checked_at": {
+      "type": "string"
     }
   },
   "required": [

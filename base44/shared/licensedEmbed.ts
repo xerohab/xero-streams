@@ -1,3 +1,4 @@
+import {youtubeEmbed} from './youtubeImport.ts';
 import {hasHostedSource} from './hostedPlayback.ts';
 const validId=(n:unknown,max=999999999)=>typeof n==='number'&&Number.isSafeInteger(n)&&n>0&&n<=max;
 export function validateMapping(v:any,tmdbId:unknown){
@@ -7,6 +8,7 @@ export function validateMapping(v:any,tmdbId:unknown){
  return {tmdb_id:tmdbId,season:0,episode:0};
 }
 export async function licensedEmbed(db:any,v:any,includeUpcoming=false){
+ if(v?.youtube_video_id)return youtubeEmbed(db,v);
  if(!v||!v.has_external_playback||v.is_adult||v.is_for_sale||(!includeUpcoming&&v.coming_soon)||!db.LicensedEmbedSource)return null;
  if(await hasHostedSource(db,v))return null;
  if(v.series_id){const parents=await db.Series.filter({id:v.series_id},'id',2);if(parents.length!==1||parents[0].is_adult)return null;}

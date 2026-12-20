@@ -1,3 +1,4 @@
+import {ingestYoutube} from '../../shared/youtubeImport.ts';
 import {approvalQueue,ingestApproved,markImportFailure} from '../../shared/approvedImport.ts';
 import {ingestWorkerWwe,workerScanFailure,workerSearchResult,animeDiscoveryScan,ingestWorkerAnime,discoveryScan,discoveryWorkerSettings,ingestWorkerDiscovery} from '../../shared/catalogDiscoveryScan.ts';
 import {publishDue,publishImportedDue} from '../../shared/scheduledPublishing.ts';
@@ -15,6 +16,10 @@ try{
  const b=await req.json(),db=base.asServiceRole.entities;
  const offset=b.offset??0;
  if(!Number.isSafeInteger(offset)||offset<0||offset>500000)return Response.json({error:'Invalid offset'},{status:400});
+ if(b.action==='catalogYoutubeIngest'){
+  if(!worker)return Response.json({error:'Forbidden'},{status:403});
+  return Response.json(await ingestYoutube(db,b));
+ }
  if(['catalogImportQueue','catalogImportIngest','catalogImportFailure'].includes(b.action)){
   if(!worker)return Response.json({error:'Forbidden'},{status:403});
   if(b.action==='catalogImportQueue'){

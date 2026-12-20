@@ -45,7 +45,7 @@ export async function approvalQueue(db:any){
   const refresh=valid.find(r=>r.wwe_refresh===true&&r.status==='approved')||valid.find(r=>!r.wwe_latest_checked||Date.now()-Date.parse(r.wwe_latest_checked)>=86400000);
   if(refresh){
    if(!refresh.wwe_refresh){
-    await db.DiscoveryCandidate.update(refresh.id,{status:'approved',wwe_refresh:true,wwe_refresh_return:refresh.status==='added',wwe_refresh_season:0,wwe_refresh_episode:0});
+    await db.DiscoveryCandidate.update(refresh.id,{status:'approved',wwe_refresh:true,wwe_refresh_return:refresh.status==='added',wwe_refresh_season:0,wwe_refresh_episode:0,wwe_refresh_plan:[],refresh_found_new:false});
     add({...refresh,wwe_refresh_season:0,wwe_refresh_episode:0},true);
    }else add(refresh,true);
   }
@@ -75,7 +75,7 @@ export async function approvalQueue(db:any){
   valid.sort((a,b)=>order(a)-order(b)||String(a.wwe_latest_checked||'').localeCompare(String(b.wwe_latest_checked||'')));
   const refresh=valid.find(r=>r.wwe_refresh===true&&r.status==='approved')||valid.find(r=>!r.wwe_latest_checked||Date.now()-Date.parse(r.wwe_latest_checked)>=86400000);
   if(refresh){
-   if(!refresh.wwe_refresh)await db.DiscoveryCandidate.update(refresh.id,{status:'approved',wwe_refresh:true,wwe_refresh_return:refresh.status==='added',wwe_refresh_season:0,wwe_refresh_episode:0});
+   if(!refresh.wwe_refresh)await db.DiscoveryCandidate.update(refresh.id,{status:'approved',wwe_refresh:true,wwe_refresh_return:refresh.status==='added',wwe_refresh_season:0,wwe_refresh_episode:0,wwe_refresh_plan:[],refresh_found_new:false});
    return {jobs:[{id:refresh.id,kind:'tv',tmdb_id:refresh.external_id,season:refresh.wwe_refresh_season||999,episode:refresh.wwe_refresh_episode||0}]};
   }
  }
@@ -150,8 +150,10 @@ export async function ingestApproved(db:any,b:any){
  }
  const seasons=Array.isArray(b.detail.seasons)?[...new Set(b.detail.seasons.map((s:any)=>s.season_number).filter((n:any)=>validId(n,999)))].sort((a:any,b:any)=>a-b) as number[]:[];
  if(row.wwe_refresh===true&&!row.wwe_refresh_season){
-  const latest=airedSeasonNumbers(b.detail,stamp).at(-1);
-  await save(latest?{wwe_refresh_season:latest,wwe_refresh_episode:0}:{wwe_refresh:false,wwe_refresh_return:false,wwe_latest_checked:stamp,...(row.wwe_refresh_return?{status:'added'}:{})});
+  const aired=airedSeasonNumbers(b.detail,stamp),latest=aired.at(-1),previous=isWrestling(row)?aired.at(-2):undefined;
+  const upcoming=(b.detail.seasons||[]).filter((x:any)=>validId(x.season_number,999)&&Date.parse(x.air_date)>Date.parse(stamp)&&Date.parse(x.air_date)<=Date.parse(stamp)+120*86400000).sort((a:any,b:any)=>a.season_number-b.season_number)[0]?.season_number;
+  const plan=[...new Set([latest,previous,upcoming].filter(Boolean))];
+  await save(plan.length?{wwe_refresh_season:plan[0],wwe_refresh_episode:0,wwe_refresh_plan:plan,refresh_found_new:false}:{wwe_refresh:false,wwe_refresh_return:false,wwe_latest_checked:stamp,...(row.wwe_refresh_return?{status:'added'}:{})});
   return {status:'progress',created:0};
  }
  const cursor=row.wwe_refresh===true?row.wwe_refresh_season:row.import_season||1,season=seasons.find(n=>n>=cursor);
@@ -203,15 +205,20 @@ export async function ingestApproved(db:any,b:any){
   if(urls.length===1&&localMatches.length===1&&await attachLocalEpisode(db,localMatches[0],urls[0]))continue;if(known?.numbers.has(ep.episode_number)&&!known.numbers.get(ep.episode_number)?.some(v=>v.discovery_import_id===row.id&&!v.has_external_playback))continue;
   const matches=verified.filter(v=>Number(v.episode_number)===ep.episode_number&&(!legacy||v.discovery_import_id===row.id));
   if(matches.length!==1)throw Error('Missing or conflicting episode');
-  if(matches[0].discovery_import_id===row.id&&!matches[0].has_external_playback)own.push(matches[0]);
+  const match=matches[0];
+  if(match.discovery_import_id===row.id&&match.coming_soon&&ep.air_date&&match.release_date!==ep.air_date&&!(await hasHostedSource(db,match))&&(!db.ScheduledRelease||!(await db.ScheduledRelease.filter({video_id:match.id},'id',1)).length))await db.Video.update(match.id,{release_date:ep.air_date,release_year:Number(ep.air_date.slice(0,4))});
+  if(match.discovery_import_id===row.id&&!match.has_external_playback)own.push(match);
  }
  await mappings(db,own,row.external_id,actor);
  const more=remaining.length>batch.length,next=more?season:season+1,done=!more&&!seasons.some(n=>n>=next);
  if(row.wwe_refresh===true){
   const aired=airedSeasonNumbers(b.detail,stamp);
   // Current season first. For wrestling, also check the previous aired season.
-  const previous=isWrestling(row)&&season===aired.at(-1)&&b.detail.seasons.some((x:any)=>x.air_date)?aired.at(-2):undefined;
-  await save({imported_episodes:(row.imported_episodes||0)+creates.length,...(more?{wwe_refresh_episode:batch[batch.length-1].episode_number}:previous?{wwe_refresh_season:previous,wwe_refresh_episode:0}:{wwe_refresh:false,wwe_refresh_return:false,wwe_refresh_season:0,wwe_refresh_episode:0,wwe_latest_checked:stamp,...(row.wwe_refresh_return?{status:'added'}:{})})});
+  const plan=Array.isArray(row.wwe_refresh_plan)&&row.wwe_refresh_plan.includes(season)?row.wwe_refresh_plan.slice(row.wwe_refresh_plan.indexOf(season)+1):[];
+  const previous=plan[0]??(isWrestling(row)&&season===aired.at(-1)&&b.detail.seasons.some((x:any)=>x.air_date)?aired.at(-2):undefined);
+  const found=row.refresh_found_new===true||creates.length>0;
+  const backfill=found?{status:'approved',library_backfill:true,...(row.wwe_refresh_return?{import_season:1,import_episode:0}:{})}:row.wwe_refresh_return?{status:'added'}:{};
+  await save({imported_episodes:(row.imported_episodes||0)+creates.length,...(more?{wwe_refresh_episode:batch[batch.length-1].episode_number,refresh_found_new:found}:previous?{wwe_refresh_season:previous,wwe_refresh_episode:0,refresh_found_new:found}:{wwe_refresh:false,wwe_refresh_return:false,wwe_refresh_season:0,wwe_refresh_episode:0,wwe_refresh_plan:[],refresh_found_new:false,wwe_latest_checked:stamp,...backfill})});
   return {status:'progress',created:creates.length,season};
  }
  await save({import_season:next,import_episode:more?batch[batch.length-1].episode_number:0,imported_episodes:(row.imported_episodes||0)+creates.length,...(done?{status:'added',library_backfill:false}:{})});
