@@ -1,21 +1,26 @@
 import React,{useEffect,useRef,useState} from "react";
 import {getProgress,saveProgress,addWatched} from "@/hooks/useContinueWatching";
 import {base44} from "@/api/base44Client";
-import {frameXUrl,frameXEvent,frameXIdentityMismatch,frameXObservation} from "@/lib/frameXTV";
+import {frameXUrl,frameXEvent,frameXIdentityMismatch,frameXObservation,frameXPlaybackFailure} from "@/lib/frameXTV";
+
 export default function FrameXTVPlayer({mapping,video,profileId,canReport=false}){
- const frame=useRef(null),lastSave=useRef(0),[attempt,A]=useState(0),[ready,R]=useState(false),[slow,S]=useState(false),[mismatch,M]=useState(false);
+ const frame=useRef(null),lastSave=useRef(0),[failure,setFailure]=useState(false);
  const [initial]=useState(()=>getProgress(video.id)?.currentTime||0);
  const url=frameXUrl(mapping,initial);
  useEffect(()=>{
-  R(false);S(false);M(false);lastSave.current=0;
-  const timer=window.setTimeout(()=>S(true),15000);
-  let identitySent=false,durationSent=false;
+  setFailure(false);lastSave.current=0;
+  let failed=false,identitySent=false,durationSent=false;
+  const fail=()=>{failed=true;setFailure(true);window.clearTimeout(timer);};
+  const timer=window.setTimeout(fail,25000);
   const report=reported=>{if(canReport&&reported)base44.functions.invoke("playbackReport",{action:"iframe_observation",video_id:video.id,reported}).catch(()=>{});};
   const listener=event=>{
-   const observation=frameXObservation(event,frame.current?.contentWindow);
-   if(frameXIdentityMismatch(event,frame.current?.contentWindow,mapping)){
+   if(failed)return;
+   const player=frame.current?.contentWindow;
+   if(frameXPlaybackFailure(event,player)){fail();return;}
+   const observation=frameXObservation(event,player);
+   if(frameXIdentityMismatch(event,player,mapping)){
     if(!identitySent){identitySent=true;report(observation);}
-    M(true);window.clearTimeout(timer);return;
+    fail();return;
    }
    if(!durationSent&&observation?.duration_seconds){
     durationSent=true;
@@ -23,18 +28,16 @@ export default function FrameXTVPlayer({mapping,video,profileId,canReport=false}
     const expected=match?Number(match[1])*60:0,observed=observation.duration_seconds;
     if(expected&&Math.abs(expected-observed)>=1200&&(observed<expected*.5||observed>expected*1.75))report(observation);
    }
-   const data=frameXEvent(event,frame.current?.contentWindow,mapping);
+   const data=frameXEvent(event,player,mapping);
    if(!data)return;
-   R(true);S(false);window.clearTimeout(timer);
+   window.clearTimeout(timer);
    if(data.event==="frameXTV:ready")return;
    if(data.event==="frameXTV:ended"&&data.currentTime>=data.duration*.9){addWatched(video.id,profileId);return;}
    if(data.event==="frameXTV:pause"||Date.now()-lastSave.current>=10000){lastSave.current=Date.now();saveProgress(video,data.currentTime,data.duration,profileId);}
   };
   window.addEventListener("message",listener);
   return ()=>{window.clearTimeout(timer);window.removeEventListener("message",listener);};
- },[mapping,video,profileId,attempt,canReport]);
- if(mismatch)return <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center"><p>The player reported a different title or episode. Playback is unavailable.</p><button className="rounded border px-3 py-2" onClick={()=>{M(false);A(x=>x+1);}}>Retry player</button></div>;
- if(!url)return <div className="flex h-full items-center justify-center">External player unavailable.</div>;
- return <div className="relative w-full h-full bg-black"><iframe key={attempt} ref={frame} src={url} title={video.title+" · frameXTV"} className="w-full h-full border-0" sandbox="allow-scripts allow-same-origin allow-presentation" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" referrerPolicy="no-referrer" allowFullScreen/>
- {slow&&!ready&&<button type="button" className="absolute top-2 right-2 rounded bg-black/80 text-white text-xs px-3 py-2" onClick={()=>A(x=>x+1)}>Reload external player</button>}</div>;
+ },[url,video.id,video.duration,mapping.tmdb_id,mapping.season,mapping.episode,profileId,canReport]);
+ if(failure||!url)return <div role="alert" className="flex h-full flex-col items-center justify-center gap-2 bg-black p-6 text-center text-white"><h2 className="text-xl font-bold">Unable to play</h2><p className="text-sm text-white/70">This title is currently unavailable from the default player. Please try again later.</p></div>;
+ return <div className="relative w-full h-full bg-black"><iframe ref={frame} src={url} title={video.title+" · frameXTV"} className="w-full h-full border-0" sandbox="allow-scripts allow-same-origin allow-presentation" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" referrerPolicy="no-referrer" allowFullScreen onError={()=>setFailure(true)}/></div>;
 }
