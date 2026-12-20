@@ -18,7 +18,7 @@ export function normalizeEpisode(d:any,season:number){
  return {episode_number:d.episode_number,title:clean(d.name,200)||('Episode '+d.episode_number),description:clean(d.overview,4000),air_date:dateOf(d.air_date),image:imageUrl(d.still_path,'w780'),duration:validId(d.runtime,1000)?d.runtime:0};
 }
 export async function readAll(entity:any,query?:any){
- const out=[],seen=new Set();for(let i=0;i<40;i++){const rows=query?await entity.filter(query,'id',500,i*500):await entity.list('id',500,i*500);if(!Array.isArray(rows)||rows.length>500||rows.some(r=>!r.id||seen.has(r.id)))throw Error('Incomplete library scan');for(const r of rows){seen.add(r.id);out.push(r);}if(rows.length<500)return out;}
+ const out=[],seen=new Set();for(let i=0;i<40;i++){const raw=query?await entity.filter(query,'id',500,i*500):await entity.list('id',500,i*500);const rows=Array.isArray(raw)?raw:raw?.items;if(!Array.isArray(rows)||rows.length>500||rows.some(r=>!r.id||seen.has(r.id)))throw Error('Incomplete library scan');for(const r of rows){seen.add(r.id);out.push(r);}if(rows.length<500)return out;}
  throw Error('Library scan limit reached');
 }
 export async function matchingSeries(db:any,candidate:any,meta:any){

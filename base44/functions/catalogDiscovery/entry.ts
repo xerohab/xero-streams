@@ -23,6 +23,7 @@ export default async function(req:Request){
  if(b.action==='scan')return json(await discoveryScan(db,key,true));
  if(b.action==='review'||b.action==='add'){
   if(!Array.isArray(b.ids)||!b.ids.length||b.ids.length>20||b.ids.some((id:any)=>typeof id!=='string'||!id||id.length>256))return json({error:'Select 1–20 candidates'},400);
+  if(b.action==='review'&&b.status==='approved'&&(b.authorized!==true||!(await getDiscoveryControl(db))?.authorized))return json({error:'Confirm distribution rights for the selected titles before approval.'},400);
   if(b.action==='review'&&!['approved','skipped','pending'].includes(b.status))return json({error:'Invalid review status'},400);
   if(b.action==='add'&&b.confirm!==true)return json({error:'Confirm metadata-only catalogue creation; no stream will be added'},400);
   const rows=await db.DiscoveryCandidate.filter({id:{$in:[...new Set(b.ids)]}},'id',20),catalog=b.action==='add'?await getCatalogRows(db):null;
@@ -30,9 +31,9 @@ export default async function(req:Request){
   for(const row of rows){
    if(b.action==='review'){
     if(['added','existing'].includes(row.status))continue;
-    await db.DiscoveryCandidate.update(row.id,{status:b.status});results.push({id:row.id,status:b.status});continue;
+    await db.DiscoveryCandidate.update(row.id,{status:b.status,auto_import_authorized:b.status==='approved',...(b.status==='approved'?{auto_import_by:u.id,import_error:''}:{})});results.push({id:row.id,status:b.status});continue;
    }
-   if(row.status!=='approved')continue;
+   if(row.status!=='approved'||row.auto_import_authorized===true)continue;
    if(isExisting(row,catalog[row.kind])){await db.DiscoveryCandidate.update(row.id,{status:'existing'});results.push({id:row.id,status:'existing'});continue;}
    const image=typeof row.poster_path==='string'&&/^\/[A-Za-z0-9_-]+\.(jpg|png|webp)$/.test(row.poster_path)?'https://image.tmdb.org/t/p/w500'+row.poster_path:'';
    const data={title:row.title,description:row.overview||'',tmdb_id:row.external_id,...(image?(row.kind==='movie'?{thumbnail_url:image}:{cover_image:image}):{}),...(row.year?{release_year:row.year}:{}),is_adult:false};

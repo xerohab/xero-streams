@@ -45,6 +45,27 @@
     },
     "catalog_id": {
       "type": "string"
+    },
+    "auto_import_authorized": {
+      "type": "boolean"
+    },
+    "auto_import_by": {
+      "type": "string"
+    },
+    "import_season": {
+      "type": "number"
+    },
+    "import_episode": {
+      "type": "number"
+    },
+    "imported_episodes": {
+      "type": "number"
+    },
+    "import_updated": {
+      "type": "string"
+    },
+    "import_error": {
+      "type": "string"
     }
   },
   "required": [

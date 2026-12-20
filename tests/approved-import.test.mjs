@@ -1,0 +1,45 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {approvalQueue,ingestApproved} from '../base44/shared/approvedImport.ts';
+function mock(row){
+ const data={DiscoveryControl:[{id:'control',key:'tmdb',authorized:true}],DiscoveryCandidate:[row],Video:[],Series:[],LicensedEmbedSource:[]};
+ const match=(r,q)=>Object.entries(q).every(([k,v])=>v?.$in?v.$in.includes(r[k]):r[k]===v);
+ let n=0;
+ const db=Object.fromEntries(Object.entries(data).map(([k,arr])=>[k,{
+ list:async()=>arr,filter:async q=>arr.filter(r=>match(r,q)),
+ create:async d=>{const r={...d,id:'record'+(++n)};arr.push(r);return r;},
+ bulkCreate:async ds=>{for(const d of ds)arr.push({...d,id:'record'+(++n)});},
+ update:async(id,d)=>Object.assign(arr.find(r=>r.id===id),d)
+ }]));
+ return {db,data};
+}
+const candidate=(kind,id)=>({id:'c',source:'tmdb',external_id:id,kind,title:'Example',year:2020,status:'approved',auto_import_authorized:true,auto_import_by:'admin'});
+test('approval queue never imports pending or unlicensed titles',async()=>{
+ const {db,data}=mock({...candidate('movie',1),auto_import_authorized:false});
+ data.DiscoveryCandidate.push({...candidate('movie',2),status:'pending'});
+ assert.deepEqual(await approvalQueue(db),{jobs:[]});
+ assert.equal((await ingestApproved(db,{id:'c'})).status,'ignored');
+});
+test('approved movie creates metadata plus a verified embed and publishes only released content',async()=>{
+ const {db,data}=mock(candidate('movie',1));
+ const job={id:'c',detail:{id:1,adult:false,title:'Example',release_date:'2020-01-01',poster_path:'/poster.jpg',overview:'Description'}};
+ assert.equal((await ingestApproved(db,job)).status,'added');
+ assert.equal(data.Video[0].coming_soon,false);assert.equal(data.Video[0].has_external_playback,true);assert.equal(data.LicensedEmbedSource[0].tmdb_id,1);
+ assert.equal((await ingestApproved(db,job)).status,'ignored');assert.equal(data.Video.length,1);
+});
+test('future movie remains coming soon',async()=>{
+ const {db,data}=mock(candidate('movie',1));
+ await ingestApproved(db,{id:'c',detail:{id:1,adult:false,title:'Example',release_date:'2099-01-01'}});
+ assert.equal(data.Video[0].coming_soon,true);
+});
+test('series imports episodes in bounded batches and preserves existing hosted episodes',async()=>{
+ const {db,data}=mock(candidate('tv',2));
+ data.Series.push({id:'s',title:'Example',tmdb_id:2});
+ data.Video.push({id:'old',series_id:'s',season_number:1,episode_number:1,video_url:'https://example.test/owned.mp4'});
+ const detail={id:2,adult:false,name:'Example',first_air_date:'2020-01-01',seasons:[{season_number:1}]};
+ const season={season_number:1,episodes:Array.from({length:17},(_,i)=>({id:i+10,season_number:1,episode_number:i+1,name:'Ep '+(i+1),air_date:'2020-01-01'}))};
+ assert.equal((await ingestApproved(db,{id:'c',detail,season})).status,'progress');
+ assert.equal(data.Video.length,15);assert.equal(data.LicensedEmbedSource.length,14);
+ assert.equal((await ingestApproved(db,{id:'c',detail,season})).status,'added');
+ assert.equal(data.Video.length,17);assert.equal(data.LicensedEmbedSource.length,16);assert.equal(data.Video[0].video_url,'https://example.test/owned.mp4');
+});

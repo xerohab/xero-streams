@@ -1,0 +1,86 @@
+import {getDiscoveryControl,getCatalogRows,isExisting} from './catalogDiscoveryScan.ts';
+import {validId,mediaMetadata,normalizeEpisode,aired,readAll} from './discoveryImport.ts';
+import {validateMapping} from './licensedEmbed.ts';
+const now=()=>new Date().toISOString();
+const rowsOf=(r:any)=>Array.isArray(r)?r:r?.items;
+const eligible=(r:any)=>r?.status==='approved'&&r.auto_import_authorized===true&&r.source==='tmdb'&&validId(r.external_id)&&['movie','tv'].includes(r.kind);
+export async function approvalQueue(db:any){
+ const cfg=await getDiscoveryControl(db);if(!cfg?.authorized)return {jobs:[]};
+ const rows=rowsOf(await db.DiscoveryCandidate.filter({status:'approved'},'id',500));
+ if(!Array.isArray(rows))throw Error('Queue unavailable');
+ const jobs=rows.filter(eligible).sort((a,b)=>a.kind===b.kind?String(a.import_updated||'').localeCompare(String(b.import_updated||'')):a.kind==='movie'?-1:1);
+ return {jobs:jobs.slice(0,20).map(r=>({id:r.id,kind:r.kind,tmdb_id:r.external_id,season:r.import_season||1,episode:r.import_episode||0}))};
+}
+async function mappings(db:any,videos:any[],tmdbId:number,actor:string){
+ if(!videos.length)return;
+ const ids=videos.map(v=>v.id),query={video_id:{$in:ids}};
+ const list=async()=>{const r=rowsOf(await db.LicensedEmbedSource.filter(query,'id',100));if(!Array.isArray(r))throw Error('Mapping lookup failed');return r;};
+ let rows=await list();const creates:any[]=[];
+ for(const v of videos){
+  const mapping=validateMapping(v,tmdbId);if(!mapping)throw Error('Invalid mapping');
+  const matches=rows.filter(r=>r.video_id===v.id);
+  if(matches.length>1)throw Error('Conflicting mapping');
+  if(matches.length===0)creates.push({video_id:v.id,provider:'framextv',...mapping,enabled:true,authorized:true,updated_by:actor,updated_at:now()});
+ }
+ if(creates.length){await db.LicensedEmbedSource.bulkCreate(creates);rows=await list();}
+ for(const v of videos){const mapping=validateMapping(v,tmdbId),matches=rows.filter(r=>r.video_id===v.id),r=matches[0];
+  if(matches.length!==1||!mapping||r.provider!=='framextv'||r.authorized!==true||r.enabled!==true||r.tmdb_id!==tmdbId||r.season!==mapping.season||r.episode!==mapping.episode)throw Error('Mapping not verified');
+ }
+ for(let i=0;i<videos.length;i+=5)await Promise.all(videos.slice(i,i+5).filter(v=>!v.has_external_playback).map(v=>db.Video.update(v.id,{has_external_playback:true,coming_soon:!aired(v.release_date),content_updated_at:now()})));
+}
+export async function markImportFailure(db:any,id:any){
+ if(typeof id!=='string'||id.length>256)return {status:'invalid'};
+ const list=rowsOf(await db.DiscoveryCandidate.filter({id},'id',2)),row=list?.length===1?list[0]:null;
+ if(!eligible(row))return {status:'ignored'};
+ await db.DiscoveryCandidate.update(id,{import_error:'Import will be retried. Metadata or catalogue operation did not complete.',import_updated:now()});
+ return {status:'retry'};
+}
+export async function ingestApproved(db:any,b:any){
+ const cfg=await getDiscoveryControl(db);if(!cfg?.authorized)return {status:'disabled'};
+ if(typeof b.id!=='string'||!b.id||b.id.length>256)return {status:'invalid'};
+ const list=rowsOf(await db.DiscoveryCandidate.filter({id:b.id},'id',2)),row=list?.length===1?list[0]:null;
+ if(!eligible(row))return {status:'ignored'};
+ const meta=mediaMetadata(row.kind,b.detail||{});if(!meta||meta.tmdb_id!==row.external_id)return markImportFailure(db,row.id);
+ const stamp=now(),actor=row.auto_import_by||'approved-catalogue-import';
+ const save=(data:any)=>db.DiscoveryCandidate.update(row.id,{...data,import_updated:stamp,import_error:''});
+ try{
+ if(row.kind==='movie'){
+  const catalog=await getCatalogRows(db);
+  const own=catalog.movie.filter(v=>v.discovery_import_id===row.id);
+  if(own.length>1)throw Error('Duplicate import records');
+  if(!own.length&&isExisting(row,catalog.movie)){await save({status:'existing'});return {status:'existing'};}
+  const video=own[0]||await db.Video.create({...meta,discovery_import_id:row.id,content_type:'movie',coming_soon:true,has_playback:false,has_external_playback:false,quality:'Unknown'});
+  if(!video?.id)throw Error('Missing movie ID');
+  await save({catalog_id:video.id});
+  await mappings(db,[video],row.external_id,actor);
+  await save({status:'added'});return {status:'added',created:own.length?0:1};
+ }
+ const seasons=Array.isArray(b.detail.seasons)?[...new Set(b.detail.seasons.map((s:any)=>s.season_number).filter((n:any)=>validId(n,999)))].sort((a:any,b:any)=>a-b) as number[]:[];
+ const cursor=row.import_season||1,season=seasons.find(n=>n>=cursor);
+ if(season!==undefined&&(b.season?.season_number!==season||!Array.isArray(b.season.episodes)||b.season.episodes.length>10000))return markImportFailure(db,row.id);
+ const allSeries=await readAll(db.Series);
+ const hits=allSeries.filter(s=>s.discovery_import_id===row.id||s.id===row.catalog_id||isExisting(row,[s]));
+ if(hits.length>1)throw Error('Conflicting series');
+ let parent=hits[0];if(parent&&(parent.is_adult||parent.tmdb_id&&parent.tmdb_id!==row.external_id))throw Error('Conflicting series ID');
+ if(!parent){parent=await db.Series.create({...meta,discovery_import_id:row.id});if(!parent?.id)throw Error('Missing series ID');}
+ await save({catalog_id:parent.id});
+ if(season===undefined){await save({status:'added'});return {status:'added',created:0};}
+ const episodes=b.season.episodes.map((e:any)=>normalizeEpisode(e,season)).filter(Boolean).sort((a:any,b:any)=>a.episode_number-b.episode_number);
+ if(new Set(episodes.map((e:any)=>e.episode_number)).size!==episodes.length)throw Error('Duplicate provider episodes');
+ const after=season===cursor?row.import_episode||0:0;
+ const remaining=episodes.filter((e:any)=>e.episode_number>after),batch=remaining.slice(0,15);
+ const query={series_id:parent.id,season_number:season},current=await readAll(db.Video,query);
+ const creates=batch.filter((e:any)=>!current.some(v=>Number(v.episode_number)===e.episode_number)).map((e:any)=>({title:e.title,description:e.description,thumbnail_url:e.image||meta.cover_image||'',tmdb_id:row.external_id,series_id:parent.id,season_number:season,episode_number:e.episode_number,content_type:'episode',discovery_import_id:row.id,is_adult:false,coming_soon:true,has_playback:false,has_external_playback:false,quality:'Unknown',...(e.air_date?{release_date:e.air_date,release_year:Number(e.air_date.slice(0,4))}:{}),...(e.duration?{duration:e.duration+' min'}:{})}));
+ if(creates.length)await db.Video.bulkCreate(creates);
+ const verified=creates.length?await readAll(db.Video,query):current;
+ const own=[];
+ for(const ep of batch){const matches=verified.filter(v=>Number(v.episode_number)===ep.episode_number);
+  if(matches.length!==1)throw Error('Missing or conflicting episode');
+  if(matches[0].discovery_import_id===row.id)own.push(matches[0]);
+ }
+ await mappings(db,own,row.external_id,actor);
+ const more=remaining.length>batch.length,next=more?season:season+1,done=!more&&!seasons.some(n=>n>=next);
+ await save({import_season:next,import_episode:more?batch[batch.length-1].episode_number:0,imported_episodes:(row.imported_episodes||0)+own.length,...(done?{status:'added'}:{})});
+ return {status:done?'added':'progress',created:creates.length,season};
+ }catch{return markImportFailure(db,row.id);}
+}

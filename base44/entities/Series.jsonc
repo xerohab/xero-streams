@@ -124,6 +124,10 @@
     "tmdb_id": {
       "type": "number",
       "description": "TMDB TV series ID for verified catalogue metadata"
+    },
+    "discovery_import_id": {
+      "type": "string",
+      "description": "Internal provenance of a catalogue record created by the approved metadata importer"
     }
   },
   "required": [
