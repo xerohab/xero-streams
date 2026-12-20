@@ -150,6 +150,16 @@ test('weekly wrestling collections are reused while periodic specials stay separ
  const {db,data}=mock(candidate('tv',4656));
  data.Franchise.push({id:'root',title:'Wrestling'},{id:'brand',title:'WWE',parent_id:'root',cover_image:'cover'},{id:'raw',title:'WWE Monday Night Raw',parent_id:'brand',cover_image:'raw-art'});
  const row=await wrestlingGroup(db,{kind:'tv',external_id:4656,title:'Raw',wrestling_promotion:'WWE'},{title:'Raw'});
- assert.equal(row.id,'raw');const weekly=data.Franchise.find(f=>f.title==='Weekly Shows');assert.equal(weekly.parent_id,'brand');assert.equal(weekly.cover_image,'cover');assert.equal(data.Franchise.find(f=>f.id==='raw').parent_id,weekly.id);
+ assert.equal(row.id,'raw');const weekly=data.Franchise.find(f=>f.title==='WWE Weekly Shows');assert.equal(weekly.parent_id,'brand');assert.equal(weekly.cover_image,'cover');assert.equal(data.Franchise.find(f=>f.id==='raw').parent_id,weekly.id);
  assert.equal(data.Franchise.filter(f=>f.title==='WWE Monday Night Raw').length,1);
+ data.Franchise.push({id:'velocity',title:'WWE Velocity',parent_id:weekly.id});
+ const velocity=await wrestlingGroup(db,{kind:'tv',title:'WWE Velocity',wrestling_promotion:'WWE'},{title:'WWE Velocity'});
+ assert.equal(velocity.id,'velocity');
+ const historical=data.Franchise.find(f=>f.title==='WWE Historical Weekly Shows');
+ assert.equal(velocity.parent_id,historical.id);
+ const dynamite=await wrestlingGroup(db,{kind:'tv',title:'All Elite Wrestling: Dynamite',wrestling_promotion:'AEW'},{title:'All Elite Wrestling: Dynamite'});
+ const rampage=await wrestlingGroup(db,{kind:'tv',title:'All Elite Wrestling: Rampage',wrestling_promotion:'AEW'},{title:'All Elite Wrestling: Rampage'});
+ assert.equal(dynamite.parent_id,data.Franchise.find(f=>f.title==='AEW Weekly Shows').id);
+ assert.equal(rampage.parent_id,data.Franchise.find(f=>f.title==='AEW Historical Weekly Shows').id);
+ assert.equal(data.Franchise.some(f=>f.title==='Weekly Shows'),false);
 });
