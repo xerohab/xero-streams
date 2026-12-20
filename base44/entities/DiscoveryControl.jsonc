@@ -50,6 +50,8 @@
     "wwe_auto": {
       "type": "boolean"
     },
+    "wrestling_scan_group": {"type":"number"},
+    "wrestling_scan_limits": {"type":"array","items":{"type":"number"}},
     "wwe_scan_page": {
       "type": "number"
     },

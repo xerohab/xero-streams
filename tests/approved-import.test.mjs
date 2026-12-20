@@ -64,7 +64,7 @@ test('WWE recent season uses an independent cursor without resetting backfill',a
  assert.equal((await approvalQueue(db)).jobs[0].season,34);
  await ingestApproved(db,{id:'c',detail,season:{season_number:34,episodes:[{id:1,season_number:34,episode_number:1,name:'Raw',air_date:'2026-01-01'}]}});
  assert.equal(data.DiscoveryCandidate[0].import_season,2);assert.equal(data.DiscoveryCandidate[0].import_episode,5);assert.equal(data.DiscoveryCandidate[0].wwe_refresh,false);
- assert.equal(data.Franchise.find(f=>f.title==='WWE Monday Night Raw').parent_id,data.Franchise.find(f=>f.title==='Wrestling').id);
+ assert.equal(data.Franchise.find(f=>f.title==='WWE Monday Night Raw').parent_id,data.Franchise.find(f=>f.title==='WWE').id);
 });
 test('fast mode chooses three distinct TV jobs and one movie, retaining a latest-season slot',async()=>{
  const {db,data}=mock({...candidate('tv',4656),title:'Raw'});

@@ -1,4 +1,4 @@
-import {isWweTitle} from './wrestling.ts';
+import {isWweTitle,wrestlingPromotion,WRESTLING_SEARCH_GROUPS} from './wrestling.ts';
 const source='tmdb';
 export const normalizeTitle=(x:unknown)=>String(x||'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 const yearOf=(v:unknown)=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)?Number(v.slice(0,4)):0;
@@ -164,10 +164,11 @@ export async function ingestWorkerWwe(db:any,b:any){
  const page=Math.max(1,Math.min(500,Number(cfg.wwe_scan_page)||1));
  if(b.page!==page)return {status:'ignored'};
  const stamp=new Date().toISOString();
- if(b.failed===true){await db.DiscoveryControl.update(cfg.id,{wwe_scan_after:new Date(Date.now()+300000).toISOString(),wwe_scan_error:'WWE metadata scan will retry.'});return {status:'retry'};}
+ if(b.failed===true){await db.DiscoveryControl.update(cfg.id,{wwe_scan_after:new Date(Date.now()+300000).toISOString(),wwe_scan_error:'Wrestling metadata scan will retry.'});return {status:'retry'};}
  if(!Array.isArray(b.lists)||b.lists.length!==6||b.lists.some((list:any)=>!Array.isArray(list)||list.length>20)||!Number.isSafeInteger(b.total_pages)||b.total_pages<0||b.total_pages>500)return {status:'invalid'};
+ const groupIndex=Math.max(0,Math.min(WRESTLING_SEARCH_GROUPS.length-1,Number(cfg.wrestling_scan_group)||0));
  const candidates=new Map<string,any>();
- b.lists.forEach((list:any[],i:number)=>list.forEach(item=>{const c=normalizeCandidate(i%2?'tv':'movie',item);if(c&&isWweTitle(c))candidates.set(c.kind+':'+c.external_id,c);}));
+ b.lists.forEach((list:any[],i:number)=>list.forEach(item=>{const c=normalizeCandidate(i%2?'tv':'movie',item);const promotion=c&&wrestlingPromotion({...c,genre_ids:item.genre_ids});if(c&&promotion)candidates.set(c.kind+':'+c.external_id,{...c,wrestling_promotion:promotion,wwe:isWweTitle(c)});}));
  const catalog=await getCatalogRows(db),index=await candidateIndex(db),creates=[];
  let approved=0;
  for(const c of candidates.values()){
@@ -177,15 +178,23 @@ export async function ingestWorkerWwe(db:any,b:any){
   if(old.length){
    const r=old[0];
    if(r.status==='pending'||r.status==='existing'&&c.kind==='tv'){
-    await db.DiscoveryCandidate.update(r.id,{...c,wwe:true,status:existing&&c.kind==='movie'?'existing':'approved',auto_import_authorized:!existing||c.kind==='tv',auto_import_by:'owner-authorized-wwe',last_seen:stamp});approved++;
-   }else if(r.status==='approved'&&r.auto_import_authorized===true&&!r.wwe)await db.DiscoveryCandidate.update(r.id,{wwe:true});
+    await db.DiscoveryCandidate.update(r.id,{...c,status:existing&&c.kind==='movie'?'existing':'approved',auto_import_authorized:!existing||c.kind==='tv',auto_import_by:'owner-authorized-wrestling',last_seen:stamp});approved++;
+   }else if(r.wrestling_promotion!==c.wrestling_promotion||r.wwe!==c.wwe)await db.DiscoveryCandidate.update(r.id,{wrestling_promotion:c.wrestling_promotion,wwe:c.wwe});
    continue;
   }
-  creates.push({...c,wwe:true,status:existing&&c.kind==='movie'?'existing':'approved',auto_import_authorized:!existing||c.kind==='tv',auto_import_by:'owner-authorized-wwe',first_seen:stamp,last_seen:stamp});
+  creates.push({...c,status:existing&&c.kind==='movie'?'existing':'approved',auto_import_authorized:!existing||c.kind==='tv',auto_import_by:'owner-authorized-wrestling',first_seen:stamp,last_seen:stamp});
   approved++;
  }
  if(creates.length)await db.DiscoveryCandidate.bulkCreate(creates);
- const done=page>=Math.max(1,b.total_pages);
- await db.DiscoveryControl.update(cfg.id,{wwe_scan_page:done?1:page+1,wwe_scan_after:new Date(Date.now()+(done?86400000:240000)).toISOString(),wwe_scan_last:stamp,wwe_scan_error:'',wwe_scan_count:(cfg.wwe_scan_count||0)+approved});
- return {status:'ok',approved,page,done};
+ const limits=Array.from({length:WRESTLING_SEARCH_GROUPS.length},(_,i)=>Number(cfg.wrestling_scan_limits?.[i])||500);
+ limits[groupIndex]=Math.max(1,b.total_pages);
+ let nextGroup=groupIndex+1,nextPage=page,done=false;
+ while(true){
+  if(nextGroup>=WRESTLING_SEARCH_GROUPS.length){nextGroup=0;nextPage++;}
+  if(nextPage>Math.max(...limits)){done=true;nextPage=1;nextGroup=0;break;}
+  if(nextPage<=limits[nextGroup])break;
+  nextGroup++;
+ }
+ await db.DiscoveryControl.update(cfg.id,{wwe_scan_page:nextPage,wrestling_scan_group:nextGroup,wrestling_scan_limits:done?[]:limits,wwe_scan_after:new Date(Date.now()+(done?86400000:120000)).toISOString(),wwe_scan_last:stamp,wwe_scan_error:'',wwe_scan_count:(cfg.wwe_scan_count||0)+approved});
+ return {status:'ok',approved,matched:candidates.size,page,group:groupIndex,done};
 }

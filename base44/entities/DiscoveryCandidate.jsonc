@@ -70,6 +70,7 @@
     "anime": {
       "type": "boolean"
     },
+    "wrestling_promotion": {"type":"string","enum":["WWE","TNA","AEW","NWA","NJPW","Others","Documentaries"]},
     "wwe": {
       "type": "boolean"
     },

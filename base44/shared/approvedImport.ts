@@ -1,4 +1,4 @@
-import {isWweTitle,wweGroup} from './wrestling.ts';
+import {isWweTitle,wweGroup,WRESTLING_SEARCH_GROUPS,WRESTLING_SECTIONS} from './wrestling.ts';
 import {ensureSeriesFranchise,movieCollection} from './importFranchise.ts';
 import {getDiscoveryControl,getCatalogRows,isExisting,workerScanRequested,workerScanDue} from './catalogDiscoveryScan.ts';
 import {validId,mediaMetadata,normalizeEpisode,releaseDelayElapsed,readAll} from './discoveryImport.ts';
@@ -10,7 +10,7 @@ export async function approvalQueue(db:any){
  const cfg=await getDiscoveryControl(db);if(!cfg?.authorized)return {jobs:[]};
  if(cfg.search_status==='queued'&&cfg.search_id&&cfg.search_query)return {jobs:[],search:{id:cfg.search_id,query:cfg.search_query}};
  if(cfg.enabled&&(workerScanRequested(cfg)||cfg.auto_all===true&&workerScanDue(cfg)))return {jobs:[],scan:{page:Math.max(1,Math.min(10,Number(cfg.next_page)||1))}};
- if(cfg.wwe_auto===true&&(!cfg.wwe_scan_after||Date.parse(cfg.wwe_scan_after)<=Date.now()))return {jobs:[],wweScan:{page:Math.max(1,Math.min(500,Number(cfg.wwe_scan_page)||1))}};
+ if(cfg.wwe_auto===true&&(!cfg.wwe_scan_after||Date.parse(cfg.wwe_scan_after)<=Date.now()))return {jobs:[],wweScan:{page:Math.max(1,Math.min(500,Number(cfg.wwe_scan_page)||1)),terms:WRESTLING_SEARCH_GROUPS[Math.max(0,Math.min(WRESTLING_SEARCH_GROUPS.length-1,Number(cfg.wrestling_scan_group)||0))]}};
  const rows=rowsOf(await db.DiscoveryCandidate.filter({status:'approved'},'import_updated',500));
  if(!Array.isArray(rows))throw Error('Queue unavailable');
  const jobs=rows.filter(eligible).filter(r=>r.wwe_refresh!==true).sort((a,b)=>String(a.import_updated||'').localeCompare(String(b.import_updated||''))||(a.kind===b.kind?0:a.kind==='tv'?-1:1));
@@ -35,11 +35,14 @@ export async function approvalQueue(db:any){
     add({...refresh,wwe_refresh_season:0,wwe_refresh_episode:0},true);
    }else add(refresh,true);
   }
+  const wrestlingRows=cfg.auto_all===true?(rowsOf(await db.DiscoveryCandidate.filter({status:'approved',wrestling_promotion:{$in:[...WRESTLING_SECTIONS]}},'import_updated',100))||[]).filter(eligible).filter(r=>r.wwe_refresh!==true):[];
+  const wrestlingTV=wrestlingRows.find(r=>r.kind==='tv'&&!seen.has(r.kind+':'+r.external_id));
+  if(wrestlingTV)add(wrestlingTV);
   for(const r of jobs){
    if(picked.filter(x=>x.kind==='tv').length>=3)break;
    if(r.kind==='tv')add(r);
   }
-  const movies=jobs.filter(r=>r.kind==='movie');
+  const movies=(Math.floor(Date.now()/60000)%2===1?[...wrestlingRows,...jobs]:jobs).filter(r=>r.kind==='movie');
   if(Math.floor(Date.now()/60000)%2===0)movies.sort((a,b)=>Number(b.year||0)-Number(a.year||0)||String(a.import_updated||'').localeCompare(String(b.import_updated||'')));
   for(const m of movies){if(add(m))break;}
   return {jobs:picked};
