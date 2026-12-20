@@ -1,0 +1,63 @@
+{
+  "name": "EpisodeDiscussion",
+  "type": "object",
+  "properties": {
+    "user_id": {
+      "type": "string"
+    },
+    "profile_id": {
+      "type": "string"
+    },
+    "public_profile_id": {
+      "type": "string"
+    },
+    "video_id": {
+      "type": "string"
+    },
+    "body": {
+      "type": "string"
+    },
+    "spoiler": {
+      "type": "boolean"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "approved",
+        "hidden"
+      ]
+    }
+  },
+  "required": [
+    "user_id",
+    "profile_id",
+    "public_profile_id",
+    "video_id",
+    "body",
+    "spoiler",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "service_only"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "service_only"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "service_only"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "service_only"
+      }
+    }
+  }
+}

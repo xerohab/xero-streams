@@ -71,6 +71,7 @@ export default function Navbar() {
               <Link to="/movies" className={`transition-colors ${location.pathname === '/movies' ? 'text-foreground font-bold' : 'text-muted-foreground hover:text-foreground'}`}>Movies</Link>
               <Link to="/tv-series" className={`transition-colors ${location.pathname === '/tv-series' ? 'text-foreground font-bold' : 'text-muted-foreground hover:text-foreground'}`}>TV Series</Link>
               <Link to="/releases" className={`transition-colors ${location.pathname === '/releases' ? 'text-foreground font-bold' : 'text-muted-foreground hover:text-foreground'}`}>Releases</Link>
+              {user && !activeProfile?.is_kids && <Link to="/community" className={`transition-colors ${location.pathname === '/community' ? 'text-foreground font-bold' : 'text-muted-foreground hover:text-foreground'}`}>Community</Link>}
               <Link to="/books" className={`transition-colors ${location.pathname === '/books' ? 'text-foreground font-bold' : 'text-muted-foreground hover:text-foreground'}`}>Books</Link>
             </div>
           </div>

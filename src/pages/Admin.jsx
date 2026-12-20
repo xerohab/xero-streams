@@ -1,3 +1,6 @@
+import CommunityModeration from "@/components/admin/CommunityModeration";
+import ScheduledPublishing from "@/components/admin/ScheduledPublishing";
+import AuthorizedImporter from "@/components/admin/AuthorizedImporter";
 import ConversionDashboard from "@/components/admin/ConversionDashboard";
 import BulkCatalogLabels from "@/components/admin/BulkCatalogLabels";
 import ProtectedSources from "@/components/admin/ProtectedSources";
@@ -69,7 +72,8 @@ const ADMIN_SECTIONS = [
         "label": "Add Franchise"
       },
       {
-        "id": "bulk-labels",
+        "id": "scheduled-publishing", "label": "Scheduled Publishing" },
+      { "id": "bulk-labels",
         "label": "Bulk Labels"
       },
       {
@@ -106,7 +110,8 @@ const ADMIN_SECTIONS = [
         "label": "Mass Links"
       },
       {
-        "id": "conversion-status",
+        "id": "authorized-importer", "label": "Media Importer" },
+      { "id": "conversion-status",
         "label": "Media Processing"
       },
       {
@@ -140,7 +145,8 @@ const ADMIN_SECTIONS = [
     "label": "Users & support",
     "items": [
       {
-        "id": "users",
+        "id": "community-moderation", "label": "Community Moderation" },
+      { "id": "users",
         "label": "Users"
       },
       {
@@ -356,6 +362,9 @@ export default function Admin() {
             </div>
           </nav>
 
+          <TabsContent value="community-moderation"><CommunityModeration /></TabsContent>
+          <TabsContent value="scheduled-publishing"><ScheduledPublishing /></TabsContent>
+          <TabsContent value="authorized-importer"><AuthorizedImporter seriesList={seriesList}/></TabsContent>
           <TabsContent value="conversion-status"><ConversionDashboard /></TabsContent>
           <TabsContent value="bulk-labels"><BulkCatalogLabels /></TabsContent>
           <TabsContent value="curated"><CuratedCollections /></TabsContent>

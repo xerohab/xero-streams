@@ -1,0 +1,53 @@
+{
+  "name": "CommunityProfile",
+  "type": "object",
+  "properties": {
+    "user_id": {
+      "type": "string"
+    },
+    "profile_id": {
+      "type": "string"
+    },
+    "alias": {
+      "type": "string"
+    },
+    "bio": {
+      "type": "string"
+    },
+    "visible": {
+      "type": "boolean"
+    },
+    "approved": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "user_id",
+    "profile_id",
+    "alias",
+    "visible",
+    "approved"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "service_only"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "service_only"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "service_only"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "service_only"
+      }
+    }
+  }
+}

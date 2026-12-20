@@ -1,0 +1,42 @@
+{
+  "name": "CommunityPollVote",
+  "type": "object",
+  "properties": {
+    "poll_id": {
+      "type": "string"
+    },
+    "user_id": {
+      "type": "string"
+    },
+    "choice": {
+      "type": "number"
+    }
+  },
+  "required": [
+    "poll_id",
+    "user_id",
+    "choice"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "service_only"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "service_only"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "service_only"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "service_only"
+      }
+    }
+  }
+}

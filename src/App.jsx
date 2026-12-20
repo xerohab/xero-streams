@@ -9,6 +9,7 @@ import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import { CastProvider } from '@/lib/CastContext';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 import Home from '@/pages/Home';
+import Community from '@/pages/Community';
 import ReleaseCalendar from '@/pages/ReleaseCalendar';
 import Watch from '@/pages/Watch';
 import Admin from '@/pages/Admin';
@@ -40,7 +41,7 @@ function ProfileRouteGate(){
  const {user}=useAuth(),{activeProfile,loading}=useProfile()||{},location=useLocation();
  if(user&&loading)return <div className="fixed inset-0 bg-background" role="status" aria-label="Loading"><div className="h-0.5 w-full overflow-hidden bg-muted"><div className="h-full w-1/3 animate-pulse bg-primary"/></div></div>;
  if(user&&!activeProfile&&!["/privacy","/terms","/callback"].includes(location.pathname.toLowerCase()))return <Navigate to="/profiles" replace state={{from:location.pathname+location.search}}/>;
- if(activeProfile?.is_kids&&["/admin","/leaks","/leaks/section","/cast","/books","/dashboard","/franchise","/donate"].includes(location.pathname.toLowerCase().replace(/\/+$/,"")))return <Navigate to="/" replace/>;
+ if(activeProfile?.is_kids&&["/community","/admin","/leaks","/leaks/section","/cast","/books","/dashboard","/franchise","/donate"].includes(location.pathname.toLowerCase().replace(/\/+$/,"")))return <Navigate to="/" replace/>;
  if(activeProfile?.is_kids&&location.pathname.toLowerCase().startsWith("/dl/"))return <Navigate to="/" replace/>;
  return <Outlet/>;
 }
@@ -94,6 +95,7 @@ const AuthenticatedApp = () => {
       <Route path="/profiles" element={<ProfileSelect />} />
       <Route element={<ProfileRouteGate />}>
       <Route path="/" element={<Home />} />
+      <Route path="/community" element={<Community />} />
       <Route path="/releases" element={<ReleaseCalendar />} />
       <Route path="/watch" element={<Watch />} />
       <Route path="/admin" element={<Admin />} />

@@ -22,6 +22,8 @@ import WatchInfo from "@/components/browse/WatchInfo";
 import loadMediaRecords, { mediaCatalogueQuery } from "@/components/browse/loadMediaRecords";
 import Navbar from "@/components/browse/Navbar";
 import { format } from "date-fns";
+import EpisodeDiscussion from "@/components/browse/EpisodeDiscussion";
+import SubtitleSettings from "@/components/browse/SubtitleSettings";
 import ReviewSection from "@/components/browse/ReviewSection";
 import { saveProgress, getProgress, removeProgress, addWatched, syncPlayback } from "@/hooks/useContinueWatching";
 
@@ -693,6 +695,7 @@ export default function Watch() {
           {autoplayBlocked && !playerUnavailable && <button className="xero-action px-3 py-2" onClick={()=>videoRef.current?.play().then(()=>setAutoplayBlocked(false)).catch(()=>{})}>Play video</button>}
           {castNotice && !kids && <p role="status" className="py-2 text-sm text-muted-foreground">{castNotice}</p>}
           {user && !playerUnavailable && !embedUrl && !video.is_adult && <WatchPartyControls key={videoId} videoId={videoId} videoRef={videoRef} />}
+          {!playerUnavailable&&!embedUrl&&Boolean(playbackSubtitles?.length)&&<SubtitleSettings key={videoId+":"+playbackProfileId} videoRef={videoRef} tracks={playbackSubtitles} profileId={playbackProfileId}/>}
           {!playerUnavailable&&!embedUrl&&<div className="flex gap-3 items-center py-2"><button className="xero-action px-3 py-2" onClick={()=>{const v=videoRef.current;if(v){v.currentTime=0;v.play().catch(()=>{});}}}>Restart</button><label className="flex items-center gap-2"><input type="checkbox" checked={bingeMode} onChange={e=>{setBingeMode(e.target.checked);localStorage.setItem("xero_binge_mode",String(e.target.checked));}}/>Binge Mode</label><button className="xero-action px-3 py-2" onClick={()=>{const v=videoRef.current;if(!v)return;if(document.fullscreenElement){document.exitFullscreen().catch(()=>{});setCinemaMode(false);}else{v.requestFullscreen?.().then(()=>setCinemaMode(true)).catch(()=>{});}}}>{cinemaMode&&isFullscreen?"Exit Cinema Mode":"Cinema Mode"}</button></div>}
           <WatchPrimaryControls video={video} series={series} isComingSoon={isComingSoon} isPremium={isPremium} allowTransactions={!kids} isPurchased={isPurchased} isFavourited={isFavourited} onFavourite={handleToggleFavourite} prevVideo={prevVideo} nextVideo={nextVideo} prevLabel={prevSeriesEpisode || prevEpisode ? "Previous Episode" : "Previous Movie"} nextLabel={nextEpisode ? "Next Episode" : "Next Movie"} onNavigate={navigate} onPurchase={handlePurchase} purchasing={purchasing} />
           <WatchInfo video={video} series={series} />
@@ -713,6 +716,7 @@ export default function Watch() {
       </div>
       
       <div className="xero-container pb-20">
+        {!kids && video.series_id && !playerUnavailable && !video.is_adult && <EpisodeDiscussion key={videoId} videoId={videoId}/>}
         <ReviewSection contentId={videoId} contentType="video" />
       </div>
     </div>

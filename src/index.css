@@ -154,3 +154,4 @@ img:not([data-allow-context]) {
   .xero-filter-select { height: 38px; min-width: 0; border-radius: 8px; border: 1px solid hsl(var(--border)); background: hsl(var(--card)); padding-inline: 12px; font-size: 12px; color: hsl(var(--foreground)); outline: none; }
   .xero-filter-select:focus-visible { border-color: hsl(var(--primary)); box-shadow: 0 0 0 2px hsl(var(--primary) / .3); }
 }
+video::cue {font-size:var(--caption-size,100%);color:var(--caption-colour,white);background-color:var(--caption-bg,rgba(0,0,0,.8));}

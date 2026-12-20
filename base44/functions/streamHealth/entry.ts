@@ -1,3 +1,4 @@
+import {publishDue} from '../../shared/scheduledPublishing.ts';
 import {createClientFromRequest} from 'npm:@base44/sdk@0.8.52';
 export default async function(req:Request){
 try{
@@ -20,7 +21,8 @@ try{
   const data={key:'media-server',reported_at:new Date().toISOString(),...Object.fromEntries(counts.map(k=>[k,b[k]])),active:b.active.map(a=>({name:a.name,progress:a.progress})),pending:b.pending};
   const old=(await db.ConversionSnapshot.filter({key:'media-server'},'id',1))[0];
   if(old)await db.ConversionSnapshot.update(old.id,data);else await db.ConversionSnapshot.create(data);
-  return Response.json({ok:true});
+  let publishing=null;try{publishing=await publishDue(db);}catch{/* Independent of health reporting; next report retries. */}
+  return Response.json({ok:true,publishing});
  }
  if(b.action==='conversionStatus'){
   if(u?.role!=='admin')return Response.json({error:'Forbidden'},{status:403});
