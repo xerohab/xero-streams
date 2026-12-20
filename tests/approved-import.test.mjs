@@ -162,4 +162,21 @@ test('weekly wrestling collections are reused while periodic specials stay separ
  assert.equal(dynamite.parent_id,data.Franchise.find(f=>f.title==='AEW Weekly Shows').id);
  assert.equal(rampage.parent_id,data.Franchise.find(f=>f.title==='AEW Historical Weekly Shows').id);
  assert.equal(data.Franchise.some(f=>f.title==='Weekly Shows'),false);
+ const collision=await wrestlingGroup(db,{kind:'tv',external_id:226687,title:'All Elite Wrestling: Collision',wrestling_promotion:'AEW'},{title:'All Elite Wrestling: Collision'});
+ const roh=await wrestlingGroup(db,{kind:'tv',external_id:221681,title:'ROH on HonorClub',wrestling_promotion:'Others'},{title:'ROH on HonorClub'});
+ const original=await wrestlingGroup(db,{kind:'tv',external_id:17543,title:'Ring of Honor Wrestling',wrestling_promotion:'Others'},{title:'Ring of Honor Wrestling'});
+ for(const show of [collision,roh,original])assert.equal(show.parent_id,dynamite.parent_id);
+ const ppv=await wrestlingGroup(db,{kind:'movie',title:'ROH Final Battle',wrestling_promotion:'Others'},{title:'ROH Final Battle'});
+ assert.notEqual(ppv.parent_id,dynamite.parent_id);
+});
+test('fast import reserves two queue slots for authorized AEW and ROH series',async()=>{
+ const {db,data}=mock({...candidate('tv',226687),id:'collision',title:'All Elite Wrestling: Collision'});
+ data.DiscoveryControl[0].import_speed='fast';
+ data.DiscoveryCandidate.push({...candidate('tv',221681),id:'roh',title:'ROH on HonorClub'},{...candidate('tv',17543),id:'unlicensed',auto_import_authorized:false});
+ for(let i=0;i<510;i++)data.DiscoveryCandidate.push({...candidate('tv',10000+i),id:'other'+i});
+ const jobs=(await approvalQueue(db)).jobs;
+ assert.ok(jobs.some(j=>j.id==='collision'));
+ assert.ok(jobs.some(j=>j.id==='roh'));
+ assert.ok(!jobs.some(j=>j.id==='unlicensed'));
+ assert.ok(jobs.filter(j=>j.kind==='tv').length<=5);
 });
