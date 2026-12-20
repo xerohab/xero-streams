@@ -18,7 +18,7 @@ export function wrestlingAirDates(franchises,series,videos,now=Date.now()){
  const record=(id,n)=>{if(id&&n>(dates.get(id)||0))dates.set(id,n);};
  const ancestors=(id,n)=>{const seen=new Set();while(id&&!seen.has(id)){seen.add(id);record(id,n);id=parent.get(id);}};
  for(const s of series){const n=stamp(s);record(s.id,n);ancestors(s.franchise_id,n);}
- for(const v of videos){if(v.is_adult)continue;const n=stamp(v);if(v.series_id){record(v.series_id,n);ancestors(seriesParent.get(v.series_id),n);}else ancestors(v.franchise_id,n);}
+ for(const v of videos){if(v.is_adult)continue;const n=stamp(v);record(v.id,n);if(v.series_id){record(v.series_id,n);ancestors(seriesParent.get(v.series_id),n);}else ancestors(v.franchise_id,n);}
  return dates;
 }
 export function wrestlingCollectionComparator(dates,parentTitle=''){
