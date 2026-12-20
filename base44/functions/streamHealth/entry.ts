@@ -17,7 +17,11 @@ try{
  if(!Number.isSafeInteger(offset)||offset<0||offset>500000)return Response.json({error:'Invalid offset'},{status:400});
  if(['catalogImportQueue','catalogImportIngest','catalogImportFailure'].includes(b.action)){
   if(!worker)return Response.json({error:'Forbidden'},{status:403});
-  return Response.json(await (b.action==='catalogImportQueue'?approvalQueue(db):b.action==='catalogImportIngest'?ingestApproved(db,b):markImportFailure(db,b.id)));
+  if(b.action==='catalogImportQueue'){
+   let automaticPublishing=null;try{automaticPublishing=await publishImportedDue(db);}catch{/* Independent of imports; next worker cycle retries. */}
+   return Response.json({...await approvalQueue(db),automaticPublishing});
+  }
+  return Response.json(await (b.action==='catalogImportIngest'?ingestApproved(db,b):markImportFailure(db,b.id)));
  }
  if(b.action==='catalogWweIngest'){
   if(!worker)return Response.json({error:'Forbidden'},{status:403});
@@ -60,8 +64,7 @@ try{
   const old=(await db.ConversionSnapshot.filter({key:'media-server'},'id',1))[0];
   if(old)await db.ConversionSnapshot.update(old.id,data);else await db.ConversionSnapshot.create(data);
   let publishing=null;try{publishing=await publishDue(db);}catch{/* Independent of health reporting; next report retries. */}
-  let automaticPublishing=null;try{automaticPublishing=await publishImportedDue(db);}catch{/* Next report retries. */}
-  return Response.json({ok:true,publishing,automaticPublishing});
+  return Response.json({ok:true,publishing});
  }
  if(b.action==='conversionStatus'){
   if(u?.role!=='admin')return Response.json({error:'Forbidden'},{status:403});
