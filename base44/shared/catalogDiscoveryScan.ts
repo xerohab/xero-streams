@@ -1,6 +1,7 @@
 import {nextSearchState} from './discoverySearch.ts';
 import {isWweTitle,wrestlingPromotion,WRESTLING_SEARCH_GROUPS} from './wrestling.ts';
 const source='tmdb';
+export const DISCOVERY_PAGE_LIMIT=50;
 export const normalizeTitle=(x:unknown)=>String(x||'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 const yearOf=(v:unknown)=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)?Number(v.slice(0,4)):0;
 export function isExisting(candidate:any,rows:any[]){
@@ -39,7 +40,7 @@ export async function discoveryScan(db:any,key:string|undefined,manual=false,now
  if(!key)return {status:'missing_key'};
  const elapsed=now.getTime()-Date.parse(config.last_attempt||'');
  if(Number.isFinite(elapsed)&&elapsed<(manual||config.last_error?300000:20*3600000))return {status:'recently_scanned'};
- const page=Math.max(1,Math.min(10,Number(config.next_page)||1));const stamp=now.toISOString();
+ const page=Math.max(1,Math.min(DISCOVERY_PAGE_LIMIT,Number(config.next_page)||1));const stamp=now.toISOString();
  await db.DiscoveryControl.update(config.id,{last_attempt:stamp,last_error:''});
  let phase='metadata';
  try{
@@ -48,7 +49,7 @@ export async function discoveryScan(db:any,key:string|undefined,manual=false,now
   const catalog=await getCatalogRows(db);
   phase='candidate records';
   const {added,existing}=await ingestLists(db,catalog,lists,stamp,false,config.auto_all===true);
-  await db.DiscoveryControl.update(config.id,{last_success:stamp,last_error:'',next_page:page===10?1:page+1,added_count:added,existing_count:existing});
+  await db.DiscoveryControl.update(config.id,{last_success:stamp,last_error:'',next_page:page===DISCOVERY_PAGE_LIMIT?1:page+1,added_count:added,existing_count:existing});
   return {status:'ok',added,existing};
  }catch(e){const safe=['Metadata provider connection failed','Invalid metadata response','Incomplete library scan','Library scan limit reached'];const msg=e instanceof Error&&(/^Metadata provider returned HTTP \d{3}$/.test(e.message)||safe.includes(e.message))?e.message:'Scan failed during '+phase+'. Retry later.';await db.DiscoveryControl.update(config.id,{last_error:msg});return {status:'error',error:msg};}
 }
@@ -102,16 +103,16 @@ export function workerScanDue(cfg:any,now=new Date()){
 export async function discoveryWorkerSettings(db:any,now=new Date()){
  const config=await getDiscoveryControl(db);
  const elapsed=now.getTime()-Date.parse(config?.last_success||'');
- return {enabled:!!(config?.enabled&&config.authorized),due:workerScanDue(config,now),page:Math.max(1,Math.min(10,Number(config?.next_page)||1))};
+ return {enabled:!!(config?.enabled&&config.authorized),due:workerScanDue(config,now),page:Math.max(1,Math.min(DISCOVERY_PAGE_LIMIT,Number(config?.next_page)||1))};
 }
 export async function ingestWorkerDiscovery(db:any,lists:any,page:any,now=new Date()){
  const config=await getDiscoveryControl(db);if(!config?.enabled||!config.authorized)return {status:'disabled'};
  const elapsed=now.getTime()-Date.parse(config.last_success||'');if(!workerScanDue(config,now))return {status:'recently_scanned'};
- const expected=Math.max(1,Math.min(10,Number(config.next_page)||1));
+ const expected=Math.max(1,Math.min(DISCOVERY_PAGE_LIMIT,Number(config.next_page)||1));
  if(page!==expected||!Array.isArray(lists)||![4,6].includes(lists.length)||lists.some(list=>!Array.isArray(list)||list.length>20))return {status:'error',error:'Invalid worker metadata batch'};
  const stamp=now.toISOString();await db.DiscoveryControl.update(config.id,{last_attempt:stamp,last_error:''});let phase='library';
  try{const catalog=await getCatalogRows(db);phase='candidate records';const {added,existing}=await ingestLists(db,catalog,lists,stamp,false,config.auto_all===true);
- await db.DiscoveryControl.update(config.id,{last_success:stamp,last_error:'',next_page:page===10?1:page+1,added_count:added,existing_count:existing});return {status:'ok',added,existing};}
+ await db.DiscoveryControl.update(config.id,{last_success:stamp,last_error:'',next_page:page===DISCOVERY_PAGE_LIMIT?1:page+1,added_count:added,existing_count:existing});return {status:'ok',added,existing};}
  catch(e){const safe=['Incomplete library scan','Library scan limit reached','Incomplete candidate scan','Candidate scan limit reached'];const msg=e instanceof Error&&safe.includes(e.message)?e.message:'Worker scan failed during '+phase+'.';await db.DiscoveryControl.update(config.id,{last_error:msg});return {status:'error',error:msg};}
 }
 
