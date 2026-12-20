@@ -3,7 +3,7 @@ export const normalizeTitle=(x:unknown)=>String(x||'').normalize('NFKD').replace
 const yearOf=(v:unknown)=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)?Number(v.slice(0,4)):0;
 export function isExisting(candidate:any,rows:any[]){
  const title=normalizeTitle(candidate.title);
- return Boolean(title&&rows.some(r=>normalizeTitle(r.title)===title&&(!candidate.year||!r.release_year||Number(r.release_year)===candidate.year)));
+ return rows.some(r=>(Number.isSafeInteger(candidate.external_id)&&r.tmdb_id===candidate.external_id)||Boolean(title&&normalizeTitle(r.title)===title&&(!candidate.year||!r.release_year||Number(r.release_year)===candidate.year)));
 }
 export function normalizeCandidate(kind:string,item:any){
  if(!item||item.adult!==false||!Number.isSafeInteger(item.id)||item.id<=0||!['movie','tv'].includes(kind))return null;
@@ -48,7 +48,7 @@ export async function discoveryScan(db:any,key:string|undefined,manual=false,now
    const old=await db.DiscoveryCandidate.filter({source,kind:candidate.kind,external_id:candidate.external_id},'id',2);
    if(old.length>1)continue;
    if(isExisting(candidate,catalog[candidate.kind])){
-    existing++;if(old[0]&&['pending','approved'].includes(old[0].status))await db.DiscoveryCandidate.update(old[0].id,{status:'existing',last_seen:stamp});continue;
+    existing++;if(old[0]&&['pending','approved'].includes(old[0].status))await db.DiscoveryCandidate.update(old[0].id,{status:'existing',last_seen:stamp});else if(!old.length&&candidate.kind==='tv')await db.DiscoveryCandidate.create({...candidate,status:'existing',first_seen:stamp,last_seen:stamp});continue;
    }
    if(old.length){if(old[0].status==='pending')await db.DiscoveryCandidate.update(old[0].id,{...candidate,last_seen:stamp});continue;}
    await db.DiscoveryCandidate.create({...candidate,status:'pending',first_seen:stamp,last_seen:stamp});added++;

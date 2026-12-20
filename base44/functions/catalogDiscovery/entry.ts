@@ -34,7 +34,8 @@ export default async function(req:Request){
    }
    if(row.status!=='approved')continue;
    if(isExisting(row,catalog[row.kind])){await db.DiscoveryCandidate.update(row.id,{status:'existing'});results.push({id:row.id,status:'existing'});continue;}
-   const data={title:row.title,...(row.year?{release_year:row.year}:{}),is_adult:false};
+   const image=typeof row.poster_path==='string'&&/^\/[A-Za-z0-9_-]+\.(jpg|png|webp)$/.test(row.poster_path)?'https://image.tmdb.org/t/p/w500'+row.poster_path:'';
+   const data={title:row.title,description:row.overview||'',tmdb_id:row.external_id,...(image?(row.kind==='movie'?{thumbnail_url:image}:{cover_image:image}):{}),...(row.year?{release_year:row.year}:{}),is_adult:false};
    // Metadata only. Deliberately do not create or populate a protected media source.
    const created=row.kind==='movie'?await db.Video.create({...data,content_type:'movie',coming_soon:true,has_playback:false}):await db.Series.create(data);
    if(!created?.id)throw Error('Created catalogue record ID missing');

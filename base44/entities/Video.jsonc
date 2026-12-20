@@ -202,6 +202,10 @@
       "type": "boolean",
       "default": false,
       "description": "An administrator has approved a licensed external embed for this title; not a download source"
+    },
+    "tmdb_id": {
+      "type": "number",
+      "description": "TMDB movie or parent series ID for verified catalogue metadata"
     }
   },
   "required": [

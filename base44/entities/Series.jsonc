@@ -2,7 +2,23 @@
   "name": "Series",
   "type": "object",
   "properties": {
-    "editorial_badges": {"type":"array","items":{"type":"string","enum":["New Season","Early Access","Xero Exclusive","Quality Upgraded","Complete Series","Trending","Staff Pick"]},"default":[],"description":"Optional administrator-selected content labels"},
+    "editorial_badges": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "New Season",
+          "Early Access",
+          "Xero Exclusive",
+          "Quality Upgraded",
+          "Complete Series",
+          "Trending",
+          "Staff Pick"
+        ]
+      },
+      "default": [],
+      "description": "Optional administrator-selected content labels"
+    },
     "is_requested": {
       "type": "boolean",
       "default": false,
@@ -104,6 +120,10 @@
       "type": "string",
       "format": "date-time",
       "description": "Timestamp of last genuine admin edit, used for 'UPDATED' badging"
+    },
+    "tmdb_id": {
+      "type": "number",
+      "description": "TMDB TV series ID for verified catalogue metadata"
     }
   },
   "required": [

@@ -20,6 +20,7 @@ export default function Footer() {
           </div>
         </div>
 
+        <div className="mt-5 flex items-center gap-3 text-xs text-muted-foreground"><img src="https://www.themoviedb.org/assets/2/v4/logos/v2/blue_square_2-d537fb228cf3ded904ef09b136fe3fec72548ebc1fea3fbbd1ad9e36364db38b.svg" alt="TMDB" className="w-8 h-8 object-contain"/><span>This product uses the TMDB API but is not endorsed or certified by TMDB.</span></div>
         <p className="text-xs text-muted-foreground mt-6">
           © {new Date().getFullYear()} Xero Streams. All rights reserved.
         </p>
