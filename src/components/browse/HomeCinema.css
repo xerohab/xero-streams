@@ -117,4 +117,6 @@
 .home-discovery-tabs button:hover { color: hsl(var(--foreground)); }
 .home-discovery-tabs button[aria-pressed="true"] { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
 .home-discovery-tabs button:focus-visible { outline: 2px solid hsl(var(--primary)); outline-offset: 3px; }
-@media (max-width: 639px) { .home-discovery-tabs { width: 100%; } .home-discovery-tabs button { flex: 1; min-width: 0; padding-inline: 12px; } }
+.home-discovery-tabs button svg { flex-shrink: 0; }
+@media (max-width: 767px) { .home-discovery-tabs { width: 100%; gap: 4px; } .home-discovery-tabs button { flex: 1; min-width: 0; padding-inline: 8px; gap: 6px; } }
+@media (max-width: 480px) { .home-discovery-tabs button { flex-direction: column; padding: 9px 3px; gap: 4px; font-size: 11px; } }
