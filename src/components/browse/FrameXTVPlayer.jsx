@@ -26,9 +26,9 @@ export default function FrameXTVPlayer({mapping,video,profileId,canReport=false}
    if(frameXPlaybackFailure(event,player)){warn();return;}
    const observation=frameXObservation(event,player);
    if(frameXIdentityMismatch(event,player,mapping)){
-    if(!identitySent){identitySent=true;report(observation);}
-    // A ready signal can precede source selection; do not treat it as confirmed playback.
+    // A ready signal can precede source selection; do not treat it as confirmed playback or report it as a wrong title.
     if(event.data?.event==="frameXTV:ready"){return;}
+    if(!identitySent){identitySent=true;report(observation);}
     fail();return;
    }
    if(!durationSent&&observation?.duration_seconds){
