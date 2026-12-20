@@ -1,3 +1,4 @@
+import {expectedPublishLabel} from '@/lib/upcomingRelease';
 import EditorialBadges from "@/components/browse/EditorialBadges";
 import { hasPlaybackSource } from "@/lib/parentalControls";
 import React from "react";
@@ -8,7 +9,7 @@ import StatusBadge from "@/components/browse/StatusBadge";
 import CardGenres from "@/components/browse/CardGenres";
 import { isRecentlyUpdated, toActivityTimestamp } from "@/lib/activityUtils";
 
-export default function VideoCard({ video, isUpdated }) {
+export default function VideoCard({ video, isUpdated, showTitle }) {
   const navigate = useNavigate();
 
   if (!video) return null;
@@ -32,7 +33,7 @@ export default function VideoCard({ video, isUpdated }) {
       title={video.title}
       FallbackIcon={Film}
       HoverIcon={Play}
-      meta={[year, video.duration, <CardGenres key="g" record={video} max={2} />]}
+      meta={video.coming_soon?[showTitle ? `${showTitle}${video.season_number?` · S${video.season_number}`:''}${video.episode_number?` E${video.episode_number}`:''}` : year,expectedPublishLabel(video)]:[year, video.duration, <CardGenres key="g" record={video} max={2} />]}
       badges={
         <>
           {isUpdated && <StatusBadge status={isRecentlyUpdated(toActivityTimestamp(video.created_date)) ? "NEW" : "UPDATED"} />}
