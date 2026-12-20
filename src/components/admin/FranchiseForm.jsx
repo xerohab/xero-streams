@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Upload, Loader2, Sparkles, Wand2, ImageIcon } from "lucide-react";
 
@@ -18,7 +19,7 @@ export default function FranchiseForm({ onSuccess }) {
   const [fetchingAiInfo, setFetchingAiInfo] = useState(false);
   const [fetchingPoster, setFetchingPoster] = useState(false);
   const [aiNaming, setAiNaming] = useState(false);
-  const [form, setForm] = useState({ title: "", description: "", cover_image: "", genres: [], parent_id: "" });
+  const [form, setForm] = useState({ title: "", description: "", cover_image: "", genres: [], parent_id: "", is_requested: false });
 
   const [franchises, setFranchises] = useState([]);
   useEffect(() => {
@@ -98,7 +99,7 @@ export default function FranchiseForm({ onSuccess }) {
       parent_id: form.parent_id || undefined,
     });
     toast.success("Franchise created!");
-    setForm({ title: "", description: "", cover_image: "", genres: [], parent_id: "" });
+    setForm({ title: "", description: "", cover_image: "", genres: [], parent_id: "", is_requested: false });
     onSuccess?.();
   };
 
@@ -189,6 +190,13 @@ export default function FranchiseForm({ onSuccess }) {
         {form.cover_image && (
           <img src={form.cover_image} alt="Cover preview" className="h-20 rounded object-cover border border-border" />
         )}
+      </div>
+      <div className="flex items-center gap-3 rounded-lg border border-border bg-secondary/40 p-3">
+        <Switch aria-label="Item requested" checked={form.is_requested === true} onCheckedChange={(v) => update("is_requested", v)} />
+        <div>
+          <Label className="font-semibold">Item Requested</Label>
+          <p className="text-xs text-muted-foreground">Show a label when this collection was requested by a viewer.</p>
+        </div>
       </div>
       <Button type="submit" className="w-full bg-primary hover:bg-primary/90 font-bold" disabled={!form.title}>
         Create Franchise

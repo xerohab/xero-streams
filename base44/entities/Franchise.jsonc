@@ -2,6 +2,11 @@
   "name": "Franchise",
   "type": "object",
   "properties": {
+    "is_requested": {
+      "type": "boolean",
+      "default": false,
+      "description": "Admin marks this collection as added in response to a viewer request"
+    },
     "title": {
       "type": "string",
       "description": "Franchise name e.g. American Pie, Fast & Furious"

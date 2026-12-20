@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Loader2, Upload, Sparkles, Wand2, ImageIcon } from "lucide-react";
 import toast from "react-hot-toast";
@@ -21,6 +22,7 @@ export default function EditFranchiseModal({ franchise, franchises = [], open, o
     cover_image: franchise?.cover_image || "",
     genres: franchise?.genres || [],
     parent_id: franchise?.parent_id || "",
+    is_requested: franchise?.is_requested === true,
   });
   const [saving, setSaving] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
@@ -37,6 +39,7 @@ export default function EditFranchiseModal({ franchise, franchises = [], open, o
         cover_image: franchise.cover_image || "",
         genres: franchise.genres || [],
         parent_id: franchise.parent_id || "",
+        is_requested: franchise.is_requested === true,
       });
     }
   }, [franchise]);
@@ -197,6 +200,13 @@ export default function EditFranchiseModal({ franchise, franchises = [], open, o
             {form.cover_image && (
               <img src={form.cover_image} alt="Preview" className="h-16 rounded object-cover border border-border mt-1" />
             )}
+          </div>
+          <div className="flex items-center gap-3 rounded-lg border border-border bg-secondary/40 p-3">
+            <Switch aria-label="Item requested" checked={form.is_requested === true} onCheckedChange={(v) => update("is_requested", v)} />
+            <div>
+              <Label className="font-semibold">Item Requested</Label>
+              <p className="text-xs text-muted-foreground">Show a label when this collection was requested by a viewer.</p>
+            </div>
           </div>
           <div className="flex gap-3 pt-2">
             <Button variant="secondary" onClick={onClose} className="flex-1">Cancel</Button>
