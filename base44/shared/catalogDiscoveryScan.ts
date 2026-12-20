@@ -148,10 +148,10 @@ export async function workerSearchResult(db:any,b:any){
  const catalog=await getCatalogRows(db);
  const result=await ingestLists(db,catalog,b.lists,new Date().toISOString(),true,cfg.auto_all===true);
  const matches=b.lists.flatMap((list:any[],i:number)=>list.map(item=>normalizeCandidate(i%2?'tv':'movie',item)).filter(Boolean));
- const fresh=await getDiscoveryControl(db),change=nextSearchState(fresh,b.id,'complete',matches);
+ const fresh=await getDiscoveryControl(db),change=nextSearchState(fresh,b.id,b.partial===true?'queued':'complete',matches);
  if(!change)return {status:'ignored'};
  await db.DiscoveryControl.update(cfg.id,change);
- return {status:'complete',...result,count:change.search_history[0].count};
+ return {status:b.partial===true?'queued':'complete',...result,count:change.search_history[0].count};
 }
 
 export async function workerScanFailure(db:any){

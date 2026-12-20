@@ -58,3 +58,12 @@ test('discovery search matches accent variants, retains results by ID, and advan
  assert.ok(searchFilters(current,'Marvel').some(f=>f.external_id?.$in?.includes(128)));
  assert.equal(searchState(current,'Pokémon').status,'queued');
 });
+test('large discovery searches preserve partial match IDs until the final chunk',async()=>{
+ const {nextSearchState,searchState}=await import('../base44/shared/discoverySearch.ts');
+ let cfg={search_id:'job',search_query:'Marvel',search_status:'queued'};
+ cfg={...cfg,...nextSearchState(cfg,'job','queued',[{kind:'movie',external_id:1}])};
+ assert.equal(searchState(cfg,'Marvel').status,'queued');
+ assert.deepEqual(searchState(cfg,'Marvel').movie,[1]);
+ const done=nextSearchState(cfg,'job','complete',[{kind:'movie',external_id:1},{kind:'tv',external_id:2}]);
+ assert.equal(done.search_history[0].count,2);
+});

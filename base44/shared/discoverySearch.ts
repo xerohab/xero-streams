@@ -11,7 +11,7 @@ export function discoveryRegex(term:string){
 }
 export function searchState(cfg:any,query:string){
  const term=normalizeTitle(query),current=normalizeTitle(cfg?.search_query);
- if(term&&term===current&&cfg?.search_status==='queued')return {status:'queued',count:0};
+ if(term&&term===current&&cfg?.search_status==='queued')return (cfg.search_history||[]).find((j:any)=>j.term===term&&j.status==='queued')||{status:'queued',count:0};
  if((cfg?.search_queue||[]).some((j:any)=>normalizeTitle(j.query)===term))return {status:'queued',count:0};
  const prior=(cfg?.search_history||[]).find((j:any)=>j.term===term);
  if(prior)return prior;
@@ -30,8 +30,9 @@ export function searchFilters(cfg:any,query:string){
 }
 export function nextSearchState(cfg:any,jobId:string,status:string,matches:any[]){
  if(cfg?.search_id!==jobId||cfg.search_status!=='queued')return null;
- const term=normalizeTitle(cfg.search_query),movie=[...new Set(matches.filter(x=>x.kind==='movie').map(x=>x.external_id))],tv=[...new Set(matches.filter(x=>x.kind==='tv').map(x=>x.external_id))];
+ const term=normalizeTitle(cfg.search_query),prior=(cfg.search_history||[]).find((j:any)=>j.term===term&&j.status==='queued'),movie=[...new Set([...(prior?.movie||[]),...matches.filter(x=>x.kind==='movie').map(x=>x.external_id)])],tv=[...new Set([...(prior?.tv||[]),...matches.filter(x=>x.kind==='tv').map(x=>x.external_id)])];
  const history=[{term,status,count:movie.length+tv.length,movie,tv},...(cfg.search_history||[]).filter((x:any)=>x.term!==term)].slice(0,12);
+ if(status==='queued')return {search_history:history,search_count:movie.length+tv.length};
  const [next,...rest]=cfg.search_queue||[];
  return {search_history:history,search_queue:rest,...(next?{search_id:next.id,search_query:next.query,search_status:'queued',search_requested_at:next.requested_at,search_count:0}:{search_status:status,search_count:movie.length+tv.length})};
 }
