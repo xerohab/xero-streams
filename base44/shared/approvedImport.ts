@@ -17,6 +17,8 @@ export function airedSeasonNumbers(detail:any,stamp=now()){
 }
 const isWrestling=(r:any)=>Boolean(r.wrestling_promotion||r.wwe===true);
 const refreshable=(r:any)=>r.library_backfill!==true||(isWrestling(r)&&!(r.legacy_seasons||[]).length);
+// Explicitly requested AEW/ROH main-series backfills, independent of discovery pagination.
+const priorityAewWeekly=[91555,226687,221681,17543];
 const eligible=(r:any)=>r?.status==='approved'&&r.auto_import_authorized===true&&r.source==='tmdb'&&validId(r.external_id)&&['movie','tv'].includes(r.kind);
 export async function approvalQueue(db:any){
  const cfg=await getDiscoveryControl(db);if(!cfg?.authorized)return {jobs:[]};
@@ -57,6 +59,10 @@ export async function approvalQueue(db:any){
   const take=(list:any[],kind:string,max:number,count:number)=>{
    let n=0;for(const r of list){if(n>=count||(kind==='tv'?tvCount():movieCount())>=max)break;if(r.kind===kind&&add(r))n++;}
   };
+  const aewWeekly=await target({kind:'tv',external_id:{$in:priorityAewWeekly}},'import_updated',20);
+  aewWeekly.sort((a,b)=>String(a.import_updated||'').localeCompare(String(b.import_updated||''))||priorityAewWeekly.indexOf(a.external_id)-priorityAewWeekly.indexOf(b.external_id));
+  // Keep two slots available for requested full-series imports, leaving other queues capacity.
+  take(aewWeekly,'tv',5,2);
   const library=await target({kind:'tv',library_backfill:true},'import_updated',150);
   const localFirst=library.filter(r=>(r.legacy_seasons||[]).length||Number(r.library_missing_estimate||0)>0);
   take(localFirst,'tv',5,2);
@@ -64,7 +70,7 @@ export async function approvalQueue(db:any){
   const promotion=WRESTLING_SECTIONS[minute%WRESTLING_SECTIONS.length];
   const wrestlingTV=cfg.auto_all===true?await target({kind:'tv',wrestling_promotion:promotion}):[];
   const wweTV=cfg.auto_all===true?await target({kind:'tv',wrestling_promotion:'WWE'}):[];
-  const weekly=[4656,1549,31991,4638,95275,126997,107566];
+  const weekly=[4656,1549,31991,4638,95275,126997,107566,...priorityAewWeekly];
   const main=[...wweTV,...wrestlingTV].filter(r=>weekly.includes(r.external_id));
   // One rotated promotion and one main-programme slot, when available.
   const wrestlingCap=minute%3===0?4:5;
