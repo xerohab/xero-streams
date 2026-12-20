@@ -1,0 +1,16 @@
+const validId=(n:unknown,max=999999999)=>typeof n==='number'&&Number.isSafeInteger(n)&&n>0&&n<=max;
+export function validateMapping(v:any,tmdbId:unknown){
+ if(!v||v.is_adult||v.is_for_sale||v.content_type==='book'||!validId(tmdbId))return null;
+ if(v.series_id){if(!validId(v.season_number,999)||!validId(v.episode_number,9999))return null;return {tmdb_id:tmdbId,season:v.season_number,episode:v.episode_number};}
+ if(v.content_type==='episode')return null;
+ return {tmdb_id:tmdbId,season:0,episode:0};
+}
+export async function licensedEmbed(db:any,v:any,includeUpcoming=false){
+ if(!v||!v.has_external_playback||v.is_adult||v.is_for_sale||(!includeUpcoming&&v.coming_soon)||!db.LicensedEmbedSource)return null;
+ if(v.series_id){const parents=await db.Series.filter({id:v.series_id},'id',2);if(parents.length!==1||parents[0].is_adult)return null;}
+ const rows=await db.LicensedEmbedSource.filter({video_id:v.id},'id',2);
+ if(rows.length!==1||rows[0].enabled!==true||rows[0].authorized!==true||rows[0].provider!=='framextv')return null;
+ const mapping=validateMapping(v,rows[0].tmdb_id);
+ if(!mapping||mapping.season!==rows[0].season||mapping.episode!==rows[0].episode)return null;
+ return {provider:'framextv',...mapping};
+}

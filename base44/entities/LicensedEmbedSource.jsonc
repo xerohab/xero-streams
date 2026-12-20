@@ -1,0 +1,65 @@
+{
+  "name": "LicensedEmbedSource",
+  "type": "object",
+  "properties": {
+    "video_id": {
+      "type": "string"
+    },
+    "provider": {
+      "type": "string",
+      "enum": [
+        "framextv"
+      ]
+    },
+    "tmdb_id": {
+      "type": "number"
+    },
+    "season": {
+      "type": "number"
+    },
+    "episode": {
+      "type": "number"
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "authorized": {
+      "type": "boolean"
+    },
+    "updated_by": {
+      "type": "string"
+    },
+    "updated_at": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "video_id",
+    "provider",
+    "tmdb_id",
+    "enabled",
+    "authorized"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "service_only"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "service_only"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "service_only"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "service_only"
+      }
+    }
+  }
+}

@@ -203,7 +203,7 @@ export default function MovieDetail() {
           )
         )}
 
-        {!kids && !video.is_for_sale && isPremium && !(video.coming_soon || !hasPlaybackSource(video)) && (
+        {!kids && !video.is_for_sale && isPremium && !video.coming_soon && (video.has_playback || video.video_url) && (
           <Button
             variant="outline"
             className={`${OUTLINE_BTN} border-primary/40 text-primary hover:bg-primary/15`}

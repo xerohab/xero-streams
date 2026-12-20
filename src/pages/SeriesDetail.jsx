@@ -286,7 +286,7 @@ export default function SeriesDetail() {
                 />
               </div>
             )}
-            {!kids && sortedEpisodes.some((ep) => !ep.coming_soon && hasPlaybackSource(ep)) && (
+            {!kids && sortedEpisodes.some((ep) => !ep.coming_soon && (ep.has_playback || ep.video_url)) && (
               <p className="mb-5 flex items-center gap-3 rounded-lg border border-border/60 bg-card/40 p-3 text-sm text-muted-foreground">
                 <DownloadIcon className="h-5 w-5 shrink-0 text-primary" />
                 <span>

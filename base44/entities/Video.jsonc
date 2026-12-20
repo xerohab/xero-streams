@@ -2,7 +2,23 @@
   "name": "Video",
   "type": "object",
   "properties": {
-    "editorial_badges": {"type":"array","items":{"type":"string","enum":["New Season","Early Access","Xero Exclusive","Quality Upgraded","Complete Series","Trending","Staff Pick"]},"default":[],"description":"Optional administrator-selected content labels"},
+    "editorial_badges": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "New Season",
+          "Early Access",
+          "Xero Exclusive",
+          "Quality Upgraded",
+          "Complete Series",
+          "Trending",
+          "Staff Pick"
+        ]
+      },
+      "default": [],
+      "description": "Optional administrator-selected content labels"
+    },
     "is_requested": {
       "type": "boolean",
       "default": false,
@@ -14,7 +30,10 @@
     "description": {
       "type": "string"
     },
-    "has_playback": {"type":"boolean","default":false},
+    "has_playback": {
+      "type": "boolean",
+      "default": false
+    },
     "video_url": {
       "type": "string"
     },
@@ -147,8 +166,12 @@
     "recap_end": {
       "type": "number"
     },
-    "credits_start": {"type":"number"},
-    "credits_end": {"type":"number"},
+    "credits_start": {
+      "type": "number"
+    },
+    "credits_end": {
+      "type": "number"
+    },
     "views": {
       "type": "number",
       "default": 0
@@ -174,6 +197,11 @@
           }
         }
       }
+    },
+    "has_external_playback": {
+      "type": "boolean",
+      "default": false,
+      "description": "An administrator has approved a licensed external embed for this title; not a download source"
     }
   },
   "required": [

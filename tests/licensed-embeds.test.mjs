@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {licensedEmbed,validateMapping} from '../base44/shared/licensedEmbed.ts';
+import {frameXUrl,frameXEvent,FRAME_X_ORIGIN} from '../src/lib/frameXTV.js';
+import handler from '../base44/functions/adminLicensedEmbeds/entry.ts';
+test('external mapping is specific to a movie or exact episode, not paid/adult content',()=>{
+ assert.deepEqual(validateMapping({id:'m'},12),{tmdb_id:12,season:0,episode:0});
+ assert.deepEqual(validateMapping({series_id:'s',season_number:2,episode_number:3},12),{tmdb_id:12,season:2,episode:3});
+ assert.equal(validateMapping({series_id:'s',season_number:0,episode_number:1},12),null);
+ assert.equal(validateMapping({is_for_sale:true},12),null);assert.equal(validateMapping({is_adult:true},12),null);
+});
+test('source must have explicit authorization and be enabled; upcoming sources not exposed',async()=>{
+ const v={id:'m',has_external_playback:true},row={provider:'framextv',tmdb_id:12,season:0,episode:0,authorized:true,enabled:true};
+ const db={LicensedEmbedSource:{filter:async()=>[row]}};
+ assert.deepEqual(await licensedEmbed(db,v),{provider:'framextv',tmdb_id:12,season:0,episode:0});
+ assert.equal(await licensedEmbed(db,{...v,coming_soon:true}),null);
+ row.authorized=false;assert.equal(await licensedEmbed(db,v),null);
+});
+test('iframe is constrained to provider, exact episode, and no global switching',()=>{
+ const url=new URL(frameXUrl({provider:'framextv',tmdb_id:12,season:2,episode:3},120));
+ assert.equal(url.origin,FRAME_X_ORIGIN);assert.equal(url.pathname,'/embed/12/2/3');
+ assert.equal(url.searchParams.get('episodeSelector'),'0');assert.equal(url.searchParams.get('nextEpisode'),'0');
+ assert.equal(frameXUrl({provider:'other',tmdb_id:12,season:0,episode:0}),null);
+});
+test('postMessage rejects other frames/origins/episodes and invalid times',()=>{
+ const source={},mapping={tmdb_id:12,season:2,episode:3};
+ const ev={origin:FRAME_X_ORIGIN,source,data:{event:'frameXTV:progress',id:12,season:2,episode:3,currentTime:100,duration:300}};
+ assert.equal(frameXEvent({...ev,origin:'https://evil.example'},source,mapping),null);
+ assert.equal(frameXEvent({...ev,source:{}},source,mapping),null);
+ assert.equal(frameXEvent({...ev,data:{...ev.data,episode:4}},source,mapping),null);
+ assert.equal(frameXEvent({...ev,data:{...ev.data,currentTime:999}},source,mapping),null);
+ assert.equal(frameXEvent(ev,source,mapping).currentTime,100);
+});
+test('non-admin users cannot approve embeds',async()=>{
+ globalThis.__testClient={auth:{me:async()=>({id:'viewer',role:'user'})},asServiceRole:{entities:{}}};
+ const r=await handler(new Request('https://example.test',{method:'POST',body:JSON.stringify({action:'save',ids:['m'],tmdb_id:12,authorized:true,publish:false})}));assert.equal(r.status,403);
+});

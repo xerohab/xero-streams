@@ -6,7 +6,7 @@ import loadMediaRecords from "@/components/browse/loadMediaRecords";
 function validLink(value){try{const u=new URL(value);return u.protocol==="https:"&&!u.username&&!u.password;}catch{return false;}}
 function issues(v){
  const a=[];
- if(!v.coming_soon&&!v.has_playback&&!v.video_url)a.push("Missing playback link");
+ if(!v.coming_soon&&!v.has_playback&&!v.video_url&&!v.has_external_playback)a.push("Missing playback link");
  else if(v.video_url&&!validLink(v.video_url))a.push("Invalid or insecure playback URL");
  if(!v.thumbnail_url)a.push("Missing poster");
  if(!v.description?.trim())a.push("Missing description");

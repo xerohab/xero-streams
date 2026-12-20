@@ -19,7 +19,7 @@ export default async function(req:Request){
  const publicKey=Deno.env.get('XERO_VAPID_PUBLIC_KEY'),privateKey=Deno.env.get('XERO_VAPID_PRIVATE_KEY'),subject=Deno.env.get('XERO_VAPID_SUBJECT');
  const pushEnabled=!!(publicKey&&privateKey&&subject);
  const deliver=async(row:any,v:any,email:boolean)=>{
-  if(!v||v.coming_soon||!(v.has_playback||v.video_url)||v.is_adult)return;
+  if(!v||v.coming_soon||!(v.has_playback||v.video_url||v.has_external_playback)||v.is_adult)return;
   const key='release:'+v.id;
   let n=(await db.StreamingNotification.filter({user_id:row.user_id,event_key:key}))[0];
   if(!n)n=await db.StreamingNotification.create({user_id:row.user_id,event_key:key,title:'Available now: '+v.title,message:'Your requested release is ready to watch.',link:'/watch?id='+encodeURIComponent(v.id),read:false,email_sent:false});
@@ -37,7 +37,7 @@ export default async function(req:Request){
   }catch{failed++;}
   if(email&&!n.email_sent){
    const u=(await db.User.filter({id:row.user_id}))[0];
-   if(u?.email&&!u.is_banned){await base.asServiceRole.integrations.Core.SendEmail({to:u.email,subject:n.title,body:n.message+' https://xerostreams.com'+n.link,from_name:'Xero Streams'});await db.StreamingNotification.update(n.id,{email_sent:true});sent++;}
+   if(u?.email&&!u.is_banned){await base.asServiceRole.integrations.Core.SendEmail({to:u.email,subject:n.title,body:n.message+' ******'+n.link,from_name:'Xero Streams'});await db.StreamingNotification.update(n.id,{email_sent:true});sent++;}
   }
  };
  for(const r of reminders)try{await deliver(r,(await db.Video.filter({id:r.video_id}))[0],true);}catch{failed++;}

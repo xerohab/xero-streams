@@ -22,6 +22,7 @@ import WatchInfo from "@/components/browse/WatchInfo";
 import loadMediaRecords, { mediaCatalogueQuery } from "@/components/browse/loadMediaRecords";
 import Navbar from "@/components/browse/Navbar";
 import { format } from "date-fns";
+import FrameXTVPlayer from "@/components/browse/FrameXTVPlayer";
 import EpisodeDiscussion from "@/components/browse/EpisodeDiscussion";
 import SubtitleSettings from "@/components/browse/SubtitleSettings";
 import ReviewSection from "@/components/browse/ReviewSection";
@@ -261,11 +262,14 @@ export default function Watch() {
   });
   const playbackSource = profilePending || (video?.is_for_sale && !isPurchased && user?.role !== 'admin') ? null : useProtectedSource ? approvedSource?.source : null;
   const playbackSubtitles = useProtectedSource ? approvedSource?.subtitles : [];
+  const frameEmbed = !kids && useProtectedSource ? approvedSource?.embed : null;
+  const [sourceChoice,setSourceChoice]=useState({id:null,source:'hosted'});
+  const usingFrame=Boolean(frameEmbed&&(!playbackSource||(sourceChoice.id===videoId&&sourceChoice.source==='external')));
 
   // HLS hook — stop local playback when cast overlay is open
   const hlsSrc = (() => {
     const url = playbackSource;
-    if (!url || isMobileCasting || getEmbedUrl(url)) return null;
+    if (!url || usingFrame || isMobileCasting || getEmbedUrl(url)) return null;
     return url;
   })();
   const [playbackAttempt, setPlaybackAttempt] = useState(0);
@@ -541,9 +545,10 @@ export default function Watch() {
     </div>;
   }
   const purchaseRequired = Boolean(video.is_for_sale && !isPurchased && user?.role !== 'admin');
-  const isComingSoon = video.coming_soon || (!playbackSource && !purchaseRequired);
+  const isComingSoon = video.coming_soon || (!playbackSource && !frameEmbed && !purchaseRequired);
   const playerUnavailable = isComingSoon || purchaseRequired;
-  const embedUrl = !playerUnavailable ? getEmbedUrl(playbackSource) : null;
+  const embedUrl = !playerUnavailable&&!usingFrame ? getEmbedUrl(playbackSource) : null;
+  const isEmbedded=Boolean(embedUrl||usingFrame);
 
   return (
     <div className="min-h-screen bg-background">
@@ -572,6 +577,8 @@ export default function Watch() {
                     </p>
                   </div>
                 </div>
+              ) : usingFrame ? (
+                <FrameXTVPlayer key={videoId+':'+playbackProfileId} mapping={frameEmbed} video={video} profileId={playbackProfileId}/>
               ) : embedUrl ? (
                 <iframe
                   src={embedUrl}
@@ -626,7 +633,7 @@ export default function Watch() {
               )}
 
               {/* Skip Buttons */}
-              {showSkipIntro && (
+              {showSkipIntro && !isEmbedded && (
                 <button
                   onClick={() => {
                     if (Number.isFinite(video.intro_end) && video.intro_end > videoRef.current.currentTime && video.intro_end <= videoRef.current.duration) videoRef.current.currentTime = video.intro_end;
@@ -637,7 +644,7 @@ export default function Watch() {
                   <SkipForward className="w-4 h-4" /> Skip Intro
                 </button>
               )}
-              {showSkipRecap && !showSkipIntro && (
+              {showSkipRecap && !showSkipIntro && !isEmbedded && (
                 <button
                   onClick={() => {
                     if (Number.isFinite(video.recap_end) && video.recap_end > videoRef.current.currentTime && video.recap_end <= videoRef.current.duration) videoRef.current.currentTime = video.recap_end;
@@ -649,14 +656,14 @@ export default function Watch() {
                 </button>
               )}
 
-              {showSkipCredits && !showSkipIntro && !showSkipRecap && !embedUrl && (
+              {showSkipCredits && !showSkipIntro && !showSkipRecap && !isEmbedded && (
                 <button className="absolute bottom-20 right-6 bg-black/80 hover:bg-black text-white px-4 py-2 rounded-md font-semibold z-30 flex items-center gap-2" onClick={()=>{const player=videoRef.current;if(player&&Number.isFinite(video.credits_end)&&video.credits_end<=player.duration&&player.currentTime>=video.credits_start&&player.currentTime<video.credits_end)player.currentTime=video.credits_end;}}><SkipForward className="w-4 h-4" /> Skip Credits</button>
               )}
 
               {/* Top-right controls — hidden when coming soon or embedded */}
               <div className="absolute top-3 right-3 z-20 flex gap-2">
-                {!playerUnavailable && !embedUrl && !kids && <button type="button" onClick={handleCast} className="bg-black/60 hover:bg-black/90 text-white rounded-full p-2 transition-all backdrop-blur-sm" title="Cast to TV" aria-label="Cast to TV"><Cast className="w-5 h-5"/></button>}
-                {!playerUnavailable && !embedUrl && (
+                {!playerUnavailable && !isEmbedded && !kids && <button type="button" onClick={handleCast} className="bg-black/60 hover:bg-black/90 text-white rounded-full p-2 transition-all backdrop-blur-sm" title="Cast to TV" aria-label="Cast to TV"><Cast className="w-5 h-5"/></button>}
+                {!playerUnavailable && !isEmbedded && (
                   <button
                     onClick={handlePiP}
                     className="bg-black/60 hover:bg-black/90 text-white rounded-full p-2 transition-all backdrop-blur-sm"
@@ -669,7 +676,7 @@ export default function Watch() {
               </div>
 
               {/* Autoplay countdown overlay */}
-              {autoplayCountdown !== null && nextVideo && (
+              {!usingFrame&&autoplayCountdown !== null && nextVideo && (
                 <div role="status" className="absolute bottom-16 right-3 z-40 flex flex-col items-end gap-2 rounded-xl bg-black/90 p-3 shadow-xl border border-white/20">
                   <p className="text-white text-sm font-semibold">Up Next · {autoplayCountdown}s</p>
                   <p className="text-muted-foreground text-xs max-w-[180px] truncate">{nextVideo.title}</p>
@@ -692,12 +699,13 @@ export default function Watch() {
 
         </div>
         <div className="xero-container">
-          {autoplayBlocked && !playerUnavailable && <button className="xero-action px-3 py-2" onClick={()=>videoRef.current?.play().then(()=>setAutoplayBlocked(false)).catch(()=>{})}>Play video</button>}
-          {castNotice && !kids && <p role="status" className="py-2 text-sm text-muted-foreground">{castNotice}</p>}
-          {user && !playerUnavailable && !embedUrl && !video.is_adult && <WatchPartyControls key={videoId} videoId={videoId} videoRef={videoRef} />}
-          {!playerUnavailable&&!embedUrl&&Boolean(playbackSubtitles?.length)&&<SubtitleSettings key={videoId+":"+playbackProfileId} videoRef={videoRef} tracks={playbackSubtitles} profileId={playbackProfileId}/>}
-          {!playerUnavailable&&!embedUrl&&<div className="flex gap-3 items-center py-2"><button className="xero-action px-3 py-2" onClick={()=>{const v=videoRef.current;if(v){v.currentTime=0;v.play().catch(()=>{});}}}>Restart</button><label className="flex items-center gap-2"><input type="checkbox" checked={bingeMode} onChange={e=>{setBingeMode(e.target.checked);localStorage.setItem("xero_binge_mode",String(e.target.checked));}}/>Binge Mode</label><button className="xero-action px-3 py-2" onClick={()=>{const v=videoRef.current;if(!v)return;if(document.fullscreenElement){document.exitFullscreen().catch(()=>{});setCinemaMode(false);}else{v.requestFullscreen?.().then(()=>setCinemaMode(true)).catch(()=>{});}}}>{cinemaMode&&isFullscreen?"Exit Cinema Mode":"Cinema Mode"}</button></div>}
-          <WatchPrimaryControls video={video} series={series} isComingSoon={isComingSoon} isPremium={isPremium} allowTransactions={!kids} isPurchased={isPurchased} isFavourited={isFavourited} onFavourite={handleToggleFavourite} prevVideo={prevVideo} nextVideo={nextVideo} prevLabel={prevSeriesEpisode || prevEpisode ? "Previous Episode" : "Previous Movie"} nextLabel={nextEpisode ? "Next Episode" : "Next Movie"} onNavigate={navigate} onPurchase={handlePurchase} purchasing={purchasing} />
+          {!playerUnavailable&&frameEmbed&&<div className="flex flex-wrap gap-2 items-center py-2"><span className="text-sm text-muted-foreground">Playback source</span>{playbackSource&&<Button size="sm" variant={!usingFrame?"default":"outline"} onClick={()=>{cancelAutoplay();setSourceChoice({id:videoId,source:"hosted"});}}>Xero Streams Hosted</Button>}<Button size="sm" variant={usingFrame?"default":"outline"} onClick={()=>{cancelAutoplay();setSourceChoice({id:videoId,source:"external"});}}>frameXTV</Button>{usingFrame&&<span className="text-xs text-muted-foreground">External player · quality and audio depend on provider</span>}</div>}
+          {!usingFrame&&autoplayBlocked && !playerUnavailable && <button className="xero-action px-3 py-2" onClick={()=>videoRef.current?.play().then(()=>setAutoplayBlocked(false)).catch(()=>{})}>Play video</button>}
+          {!usingFrame&&castNotice && !kids && <p role="status" className="py-2 text-sm text-muted-foreground">{castNotice}</p>}
+          {user && !playerUnavailable && !isEmbedded && !video.is_adult && <WatchPartyControls key={videoId} videoId={videoId} videoRef={videoRef} />}
+          {!playerUnavailable&&!isEmbedded&&Boolean(playbackSubtitles?.length)&&<SubtitleSettings key={videoId+":"+playbackProfileId} videoRef={videoRef} tracks={playbackSubtitles} profileId={playbackProfileId}/>}
+          {!playerUnavailable&&!isEmbedded&&<div className="flex gap-3 items-center py-2"><button className="xero-action px-3 py-2" onClick={()=>{const v=videoRef.current;if(v){v.currentTime=0;v.play().catch(()=>{});}}}>Restart</button><label className="flex items-center gap-2"><input type="checkbox" checked={bingeMode} onChange={e=>{setBingeMode(e.target.checked);localStorage.setItem("xero_binge_mode",String(e.target.checked));}}/>Binge Mode</label><button className="xero-action px-3 py-2" onClick={()=>{const v=videoRef.current;if(!v)return;if(document.fullscreenElement){document.exitFullscreen().catch(()=>{});setCinemaMode(false);}else{v.requestFullscreen?.().then(()=>setCinemaMode(true)).catch(()=>{});}}}>{cinemaMode&&isFullscreen?"Exit Cinema Mode":"Cinema Mode"}</button></div>}
+          <WatchPrimaryControls allowDownload={Boolean(playbackSource)&&!usingFrame} video={video} series={series} isComingSoon={isComingSoon} isPremium={isPremium} allowTransactions={!kids} isPurchased={isPurchased} isFavourited={isFavourited} onFavourite={handleToggleFavourite} prevVideo={prevVideo} nextVideo={nextVideo} prevLabel={prevSeriesEpisode || prevEpisode ? "Previous Episode" : "Previous Movie"} nextLabel={nextEpisode ? "Next Episode" : "Next Movie"} onNavigate={navigate} onPurchase={handlePurchase} purchasing={purchasing} />
           <WatchInfo video={video} series={series} />
           {user&&<PlaybackReport key={videoId} videoId={videoId}/>}
         </div>

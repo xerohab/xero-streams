@@ -1,5 +1,5 @@
 export function buildDiscoveryRows(catalog, now = Date.now()) {
-  const playable = v => !v.coming_soon && Boolean(v.has_playback || v.video_url);
+  const playable = v => !v.coming_soon && Boolean(v.has_playback || v.video_url || v.has_external_playback);
   const day = new Date(now).toISOString().slice(0,10);
   const week = new Date(now + 7*86400000).toISOString().slice(0,10);
   const item = data => ({type:"video",data,latestActivityAt:Date.parse(data.created_date)||0});

@@ -1,3 +1,4 @@
+import {licensedEmbed} from '../../shared/licensedEmbed.ts';
 import {verifyProfileAccess} from '../../shared/profileAccess.ts';
 import {createClientFromRequest} from 'npm:@base44/sdk@0.8.52';
 const catalogueFields=[
@@ -79,7 +80,8 @@ if(b.action==='source'){
   ? media.subtitles.filter(track=>typeof track?.url==='string'&&track.url)
       .map(({url,language,label})=>({url,language,label}))
   : [];
- return Response.json({source,subtitles},{headers:{'Cache-Control':'no-store'}});
+ const embed=profile.is_kids?null:await licensedEmbed(db,v);
+ return Response.json({source,subtitles,...(embed?{embed}:{})},{headers:{'Cache-Control':'no-store'}});
 }
 if(b.action==='list'){
 const rows=await db.ProfilePlayback.filter(scope,'-changed_at',200);

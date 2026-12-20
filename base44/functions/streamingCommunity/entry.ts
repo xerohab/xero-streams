@@ -15,7 +15,7 @@ export default async function(req: Request) {
    const ids = [...scores.keys()];
    const videos = ids.length ? await db.Video.filter({id:{$in:ids}},'-created_date',5000):[];
    const totals = new Map<string,number>();
-   for(const v of videos) if(!v.is_adult && !v.coming_soon && (v.has_playback||v.video_url) && v.content_type!=='book'){
+   for(const v of videos) if(!v.is_adult && !v.coming_soon && (v.has_playback||v.video_url||v.has_external_playback) && v.content_type!=='book'){
     const key = v.series_id?'series:'+v.series_id:'video:'+v.id;
     totals.set(key,(totals.get(key)||0)+(scores.get(v.id)||0));
    }
@@ -33,7 +33,7 @@ export default async function(req: Request) {
     const type=body.link.type, id=body.link.id, entity=({video:'Video',series:'Series',franchise:'Franchise'})[type];
     if(!['video','series','franchise'].includes(type)||!entity||typeof id!=='string')return Response.json({error:'Invalid catalogue item'},{status:400});
     const item=(await db[entity].filter({id},'id',1))[0];
-    if(!item||item.is_adult||item.coming_soon||item.content_type==='book'||(type==='video'&&!item.has_playback&&!item.video_url))return Response.json({error:'Catalogue item is not available'},{status:400});
+    if(!item||item.is_adult||item.coming_soon||item.content_type==='book'||(type==='video'&&!item.has_playback&&!item.video_url&&!item.has_external_playback))return Response.json({error:'Catalogue item is not available'},{status:400});
     await db[entity].update(id,{is_requested:true});
     Object.assign(update,{fulfilled_content_type:type,fulfilled_content_id:id});
    }
@@ -41,7 +41,7 @@ export default async function(req: Request) {
    let notified=false;
    if(status==='fulfilled'){
     try{const recipient=(await db.User.filter({id:record.user_id},'id',1))[0];
-      if(recipient?.email){const route=update.fulfilled_content_type==='series'?'/series':update.fulfilled_content_type==='franchise'?'/franchise':'/watch';const url=update.fulfilled_content_id?'https://xerostreams.com'+route+'?id='+encodeURIComponent(update.fulfilled_content_id):'https://xerostreams.com';await base.asServiceRole.integrations.Core.SendEmail({to:recipient.email,subject:'Your XeroStreams request is available',body:'Your requested title "'+record.title+'" is now available. View it here: '+url});notified=true;}
+      if(recipient?.email){const route=update.fulfilled_content_type==='series'?'/series':update.fulfilled_content_type==='franchise'?'/franchise':'/watch';const url=update.fulfilled_content_id?'******'+route+'?id='+encodeURIComponent(update.fulfilled_content_id):'******';await base.asServiceRole.integrations.Core.SendEmail({to:recipient.email,subject:'Your XeroStreams request is available',body:'Your requested title "'+record.title+'" is now available. View it here: '+url});notified=true;}
     }catch{ /* status and link are saved even if the notification fails */ }
    }
    return Response.json({ok:true,notified});

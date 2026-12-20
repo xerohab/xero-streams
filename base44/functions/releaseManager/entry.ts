@@ -1,3 +1,4 @@
+import {licensedEmbed} from '../../shared/licensedEmbed.ts';
 import {createClientFromRequest} from 'npm:@base44/sdk@0.8.52';
 import {publishDue} from '../../shared/scheduledPublishing.ts';
 const json=(b:any,status=200)=>Response.json(b,{status,headers:{'Cache-Control':'no-store'}});
@@ -24,7 +25,7 @@ export default async function(req:Request){
   const at=Date.parse(b.publish_at);if(typeof b.video_id!=='string'||!Number.isFinite(at)||at<=Date.now())return json({error:'Select a future publication time'},400);
   const rows=await db.Video.filter({id:b.video_id},'id',2),v=rows.length===1?rows[0]:null;
   const src=await db.ProtectedMediaSource.filter({video_id:b.video_id},'id',2);
-  if(!v||!v.coming_soon||v.is_adult||src.length!==1||!/^https:\/\//.test(src[0].video_url||''))return json({error:'Title must be Coming Soon with a saved playable source'},400);
+  if(!v||!v.coming_soon||v.is_adult||src.length>1||(!(src.length===1&&/^https:\/\//.test(src[0].video_url||''))&&!(await licensedEmbed(db,v,true))))return json({error:'Title must be Coming Soon with a saved playable source'},400);
   const old=await db.ScheduledRelease.filter({video_id:v.id,status:'scheduled'},'id',2);
   if(old.length)return json({error:'Cancel the existing schedule first'},409);
   await db.ScheduledRelease.create({video_id:v.id,title:v.title,publish_at:new Date(at).toISOString(),status:'scheduled'});return json({ok:true});

@@ -6,5 +6,5 @@ export function allowsKidsContent(record){
 
 
 export function hasPlaybackSource(record) {
-  return Boolean(record?.has_playback || record?.video_url);
+  return Boolean(record?.has_playback || record?.video_url || record?.has_external_playback);
 }
