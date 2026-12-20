@@ -1,3 +1,4 @@
+import {RELEASE_DISCLAIMER} from '@/lib/upcomingRelease';
 import React, { useEffect } from "react";
 import Navbar from "@/components/browse/Navbar";
 import Footer from "@/components/browse/Footer";
@@ -24,6 +25,11 @@ export default function BrowseCatalog({ type, title, subtitle }) {
       <Navbar />
       <main className="xero-container flex-1 pb-10 pt-24">
         <header className="xero-page-header"><p className="xero-kicker">Xero Cinema / The Library</p><SectionHeader level={1} title={catalog.genre !== "all" ? genreLabel : title} subtitle={subtitle} className="mb-0" /></header>
+        {catalog.canShowUpcoming && <div className="mb-5 flex flex-wrap gap-2" role="group" aria-label="Catalogue availability">
+          <button type="button" aria-pressed={!catalog.upcomingView} className={`rounded-lg border px-4 py-2 text-sm font-semibold ${!catalog.upcomingView?"bg-primary text-primary-foreground border-primary":"border-border"}`} onClick={()=>catalog.setUpcomingView(false)}>Available {noun}</button>
+          <button type="button" aria-pressed={catalog.upcomingView} className={`rounded-lg border px-4 py-2 text-sm font-semibold ${catalog.upcomingView?"bg-primary text-primary-foreground border-primary":"border-border"}`} onClick={()=>catalog.setUpcomingView(true)}>Coming Soon {type==="series"?"Episodes":"Movies"}</button>
+        </div>}
+        {catalog.upcomingView&&<p className="mb-4 text-sm text-muted-foreground">{RELEASE_DISCLAIMER}</p>}
         <BrowseControls catalog={catalog} />
         {catalog.isLoading ? <BrowseSkeleton /> : <>
           {catalog.genreRows.map((row) => <GenreRow key={row.genre} genre={row.genre} noun={noun} items={row.items} onViewAll={viewAll} />)}
