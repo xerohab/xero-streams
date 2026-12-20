@@ -22,3 +22,12 @@ test('anime metadata ingest filters non-Japanese animation and never approves pl
  const result=await ingestWorkerAnime(db,[[a,b],[]]);
  assert.equal(result.added,1);assert.equal(records[0].anime,true);assert.equal(records[0].status,'pending');assert.equal(records[0].auto_import_authorized,undefined);
 });
+
+test('search job returns catalogue metadata only and preserves an already approved candidate',async()=>{
+ const {workerSearchResult}=await import('../base44/shared/catalogDiscoveryScan.ts');
+ const cfg={id:'control',authorized:true,search_status:'queued',search_id:'job'},records=[{id:'one',source:'tmdb',kind:'tv',external_id:1434,status:'approved',auto_import_authorized:true}];
+ const db={DiscoveryControl:{filter:async()=>[cfg],update:async(id,data)=>Object.assign(cfg,data)},Video:{list:async()=>[]},Series:{list:async()=>[{id:'series',title:'Family Guy',tmdb_id:1434}]},DiscoveryCandidate:{list:async()=>records,bulkCreate:async rows=>records.push(...rows)}};
+ assert.deepEqual(await workerSearchResult(db,{id:'wrong',lists:[[],[]]}),{status:'ignored'});
+ const result=await workerSearchResult(db,{id:'job',lists:[[{id:123,title:'Family Film',adult:false}],[{id:1434,name:'Family Guy',adult:false}]]});
+ assert.equal(result.status,'complete');assert.equal(cfg.search_count,2);assert.equal(records[0].status,'approved');assert.equal(records[1].status,'pending');assert.equal(records[1].auto_import_authorized,undefined);
+});
