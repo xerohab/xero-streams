@@ -1,3 +1,4 @@
+import {expectedPublishLabel} from '@/lib/upcomingRelease';
 import EditorialBadges from "@/components/browse/EditorialBadges";
 import { hasPlaybackSource } from "@/lib/parentalControls";
 import React from "react";
@@ -27,6 +28,7 @@ export default function HomeMediaCard({ item }) {
       FallbackIcon={collection ? Layers : series ? Tv : Film}
       HoverIcon={collection ? Layers : series ? Tv : Play}
       meta={metadata}
+      releaseLabel={!collection&&!series&&data.coming_soon?expectedPublishLabel(data):undefined}
       className="home-media-card"
       badges={<>{updated && <StatusBadge status={fresh ? "NEW" : "UPDATED"} />}{collection && <StatusBadge status="COLLECTION" />}{data.is_requested === true && <StatusBadge status="Viewer Requested" />}<EditorialBadges record={data} />{!collection && !series && (data.coming_soon || !hasPlaybackSource(data)) && <StatusBadge status="Coming Soon" />}</>}
       popover={{ item: data, type, isUpdated: updated, cinema: true, itemCount: item.items }}
