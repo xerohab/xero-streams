@@ -75,6 +75,7 @@
     "auto_all_since": {
       "type": "string"
     },
+    "wrestling_first": {"type":"boolean","default":false,"description":"Process approved wrestling events and series before general catalogue jobs."},
     "import_speed": {
       "type": "string",
       "enum": [

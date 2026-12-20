@@ -181,3 +181,34 @@ test('fast import reserves two queue slots for authorized AEW and ROH series',as
  assert.ok(!jobs.some(j=>j.id==='unlicensed'));
  assert.ok(jobs.filter(j=>j.kind==='tv').length<=5);
 });
+test('wrestling-first queue excludes general candidates, includes all promotions and resumes general imports after drain',async()=>{
+ const {db,data}=mock({...candidate('tv',4656),title:'Raw',wrestling_promotion:'WWE',import_season:9,import_episode:17});
+ Object.assign(data.DiscoveryControl[0],{wrestling_first:true,auto_all:true,import_speed:'fast'});
+ data.DiscoveryCandidate.push(
+  {...candidate('tv',7),id:'regular-tv'},
+  {...candidate('movie',8),id:'regular-movie'},
+  {...candidate('movie',9),id:'aew',wrestling_promotion:'AEW'},
+  {...candidate('movie',10),id:'njpw',wrestling_promotion:'NJPW'},
+  {...candidate('tv',11),id:'doc',wrestling_promotion:'Documentaries'},
+  {...candidate('movie',12),id:'unlicensed',wrestling_promotion:'WWE',auto_import_authorized:false}
+ );
+ const q=await approvalQueue(db);
+ assert.equal(q.priority,'wrestling');assert.deepEqual(new Set(q.jobs.map(j=>j.id)),new Set(['c','aew','njpw','doc']));
+ assert.equal(q.jobs.find(j=>j.id==='c').episode,17);
+ for(const r of data.DiscoveryCandidate)if(r.wrestling_promotion)r.status='added';
+ const next=await approvalQueue(db);assert.ok(next.jobs.some(j=>j.id==='regular-movie'));assert.notEqual(next.priority,'wrestling');
+});
+test('external mapping publication groups released and future episodes into two bulk updates',async()=>{
+ const {db,data}=mock(candidate('tv',2));
+ data.DiscoveryControl[0].import_speed='fast';
+ let updates=0;
+ db.Video.updateMany=async(q,op)=>{
+  updates++;
+  for(const r of data.Video)if(q.id.$in.includes(r.id)&&r.has_playback!==true&&r.has_external_playback!==true)Object.assign(r,op.$set);
+ };
+ const detail={id:2,adult:false,name:'Example',first_air_date:'2020-01-01',seasons:[{season_number:1}]};
+ const season={season_number:1,episodes:Array.from({length:40},(_,i)=>({id:i+10,season_number:1,episode_number:i+1,name:'Ep '+(i+1),air_date:i<30?'2020-01-01':'2099-01-01'}))};
+ assert.equal((await ingestApproved(db,{id:'c',detail,season})).created,40);
+ assert.equal(updates,2);assert.equal(data.Video.filter(v=>v.has_external_playback).length,40);
+ assert.equal(data.Video.filter(v=>v.coming_soon).length,10);
+});

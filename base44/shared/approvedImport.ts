@@ -23,6 +23,36 @@ const eligible=(r:any)=>r?.status==='approved'&&r.auto_import_authorized===true&
 export async function approvalQueue(db:any){
  const cfg=await getDiscoveryControl(db);if(!cfg?.authorized)return {jobs:[]};
  if(cfg.search_status==='queued'&&cfg.search_id&&cfg.search_query)return {jobs:[],search:{id:cfg.search_id,query:cfg.search_query,terms:searchTerms(cfg.search_query)}};
+ // A targeted priority phase requires only two queue reads, rather than
+ // the many independent general/refresh/category lookups. Keep discovery
+ // moving at a reduced cadence while the known wrestling backlog drains.
+ if(cfg.wrestling_first===true&&cfg.auto_all===true){
+  const wrestling=async(kind:string)=>{
+   const filter={status:'approved',auto_import_authorized:true,source:'tmdb',kind};
+   const classified=rowsOf(await db.DiscoveryCandidate.filter({...filter,wrestling_promotion:{$in:[...WRESTLING_SECTIONS]}},'import_updated',200));
+   if(!Array.isArray(classified))throw Error('Wrestling queue unavailable');
+   const legacy=classified.length<12?rowsOf(await db.DiscoveryCandidate.filter({...filter,wwe:true},'import_updated',100)):[];
+   if(!Array.isArray(legacy))throw Error('Legacy wrestling queue unavailable');
+   const distinct=new Map<string,any>();
+   for(const r of [...classified,...legacy].filter(eligible).filter(isWrestling))if(!distinct.has(r.kind+':'+r.external_id))distinct.set(r.kind+':'+r.external_id,r);
+   return [...distinct.values()].sort((a,b)=>String(a.import_updated||'').localeCompare(String(b.import_updated||'')));
+  };
+  const [tv,movies]=await Promise.all([wrestling('tv'),wrestling('movie')]);
+  if(tv.length||movies.length){
+   // A periodic wrestling discovery pass continues finding more events, without
+   // consuming every other importer cycle. An explicit scan still gets serviced.
+   const last=Date.parse(cfg.wwe_scan_last||'');
+   const scanDue=cfg.wwe_auto===true&&(!cfg.wwe_scan_after||Date.parse(cfg.wwe_scan_after)<=Date.now())&&(!Number.isFinite(last)||Date.now()-last>=15*60000);
+   if(scanDue)return {jobs:[],wweScan:{page:Math.max(1,Math.min(500,Number(cfg.wwe_scan_page)||1)),terms:WRESTLING_SEARCH_GROUPS[Math.max(0,Math.min(WRESTLING_SEARCH_GROUPS.length-1,Number(cfg.wrestling_scan_group)||0))]}};
+   const weekly=[4656,1549,31991,4638,95275,126997,107566,...priorityAewWeekly];
+   // Give a main programme one slot, then rotate oldest-worked TV and movie jobs.
+   const main=tv.find(r=>weekly.includes(r.external_id));
+   const tvOrdered=main?[main,...tv.filter(r=>r.id!==main.id)]:tv;
+   const tvLimit=movies.length?3:5,movieLimit=tv.length?3:6;
+   const picked=[...tvOrdered.slice(0,tvLimit),...movies.slice(0,movieLimit)];
+   return {priority:'wrestling',jobs:picked.map(r=>({id:r.id,kind:r.kind,tmdb_id:r.external_id,season:r.wwe_refresh===true?(r.wwe_refresh_season||999):(r.import_season||1),episode:r.wwe_refresh===true?(r.wwe_refresh_episode||0):(r.import_episode||0)}))};
+  }
+ }
  if(cfg.enabled&&(workerScanRequested(cfg)||cfg.auto_all===true&&workerScanDue(cfg)))return {jobs:[],scan:{page:Math.max(1,Math.min(10,Number(cfg.next_page)||1))}};
  if(cfg.wwe_auto===true&&(!cfg.wwe_scan_after||Date.parse(cfg.wwe_scan_after)<=Date.now()))return {jobs:[],wweScan:{page:Math.max(1,Math.min(500,Number(cfg.wwe_scan_page)||1)),terms:WRESTLING_SEARCH_GROUPS[Math.max(0,Math.min(WRESTLING_SEARCH_GROUPS.length-1,Number(cfg.wrestling_scan_group)||0))]}};
  const rows=rowsOf(await db.DiscoveryCandidate.filter({status:'approved'},'import_updated',500));
@@ -149,7 +179,19 @@ async function mappings(db:any,videos:any[],tmdbId:number,actor:string){
   if(matches.length===1&&r.enabled===false)continue;
   if(matches.length!==1||!mapping||r.provider!=='framextv'||r.authorized!==true||r.enabled!==true||r.tmdb_id!==tmdbId||r.season!==mapping.season||r.episode!==mapping.episode)throw Error('Mapping not verified');
  }
- for(let i=0;i<videos.length;i+=5)await Promise.all(videos.slice(i,i+5).filter(v=>!v.has_external_playback&&rows.some(r=>r.video_id===v.id&&r.enabled===true&&r.authorized===true)).map(v=>db.Video.update(v.id,{has_external_playback:true,coming_soon:!releaseDelayElapsed(v.release_date),content_updated_at:now()})));
+ const ready=videos.filter(v=>!v.has_external_playback&&rows.some(r=>r.video_id===v.id&&r.enabled===true&&r.authorized===true));
+ // Both released and upcoming groups receive identical fields, so updateMany
+ // replaces up to 40 individual API writes with at most two bounded writes.
+ // The existing source and identity checks above still apply to every record.
+ if(typeof db.Video.updateMany==='function'){
+  for(const coming_soon of [false,true]){
+   const ids=ready.filter(v=>!releaseDelayElapsed(v.release_date)===coming_soon).map(v=>v.id);
+   if(!ids.length)continue;
+   await db.Video.updateMany({id:{$in:ids},has_playback:{$ne:true},has_external_playback:{$ne:true}},{$set:{has_external_playback:true,coming_soon,content_updated_at:now()}});
+  }
+ }else{
+  for(let i=0;i<ready.length;i+=5)await Promise.all(ready.slice(i,i+5).map(v=>db.Video.update(v.id,{has_external_playback:true,coming_soon:!releaseDelayElapsed(v.release_date),content_updated_at:now()})));
+ }
 }
 export async function markImportFailure(db:any,id:any){
  if(typeof id!=='string'||id.length>256)return {status:'invalid'};
