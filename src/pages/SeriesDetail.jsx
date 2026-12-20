@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import Navbar from "@/components/browse/Navbar";
 import DetailHero from "@/components/browse/DetailHero";
 import SeasonSelect from "@/components/browse/SeasonSelect";
+import {compareUpcoming,RELEASE_DISCLAIMER} from '@/lib/upcomingRelease';
 import EpisodeCard from "@/components/browse/EpisodeCard";
 import EpisodeGrid from "@/components/browse/EpisodeGrid";
 import SeriesCard from "@/components/browse/SeriesCard";
@@ -192,6 +193,8 @@ export default function SeriesDetail() {
     );
   })();
 
+  const availableEpisodes=filteredEpisodes.filter(ep=>!ep.coming_soon);
+  const upcomingEpisodes=filteredEpisodes.filter(ep=>ep.coming_soon).sort(compareUpcoming);
   return (
     <div className="min-h-screen bg-background flex flex-col">
       <Navbar />
@@ -249,8 +252,8 @@ export default function SeriesDetail() {
         {sortedEpisodes.length > 0 ? (
           <section>
             <SectionHeader
-              title="Episodes"
-              subtitle={`${sortedEpisodes.length} episode${sortedEpisodes.length !== 1 ? "s" : ""}`}
+              title="Available Episodes"
+              subtitle={`${sortedEpisodes.filter(ep=>!ep.coming_soon).length} available`}
             />
             {/* Quick episode actions */}
             {sortedEpisodes.some((ep) => !ep.coming_soon && hasPlaybackSource(ep)) && (
@@ -303,15 +306,15 @@ export default function SeriesDetail() {
                 </span>
               </p>
             )}
-            {filteredEpisodes.length > 0 ? (
+            {availableEpisodes.length > 0 ? (
               <EpisodeGrid>
-                {filteredEpisodes.map((ep) => (
+                {availableEpisodes.map((ep) => (
                   <EpisodeCard key={ep.id} video={ep} isPremium={isPremium} />
                 ))}
               </EpisodeGrid>
             ) : (
               <div className="rounded-lg border border-border bg-card py-8 text-center text-sm text-muted-foreground">
-                No episodes match "{epSearch}"
+                {epSearch?`No available episodes match "${epSearch}"`:"No available episodes yet."}
               </div>
             )}
           </section>
@@ -323,6 +326,7 @@ export default function SeriesDetail() {
           </div>
         )}
 
+        {upcomingEpisodes.length>0&&<section><SectionHeader title="Coming Soon Episodes" subtitle={RELEASE_DISCLAIMER}/><EpisodeGrid>{upcomingEpisodes.map(ep=><EpisodeCard key={ep.id} video={ep} isPremium={isPremium}/>)}</EpisodeGrid></section>}
         <CastCredits
           mainCast={series.main_cast?.length ? series.main_cast : (series.cast ? series.cast.split(",").map(c => c.trim()).filter(Boolean) : [])}
           guestStars={series.guest_stars || []}
