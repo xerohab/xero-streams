@@ -55,3 +55,20 @@ test('Server 4 URL only accepts exact verified movie or TV coordinates',async()=
  assert.equal(nontongoUrl({...m,nontongo_verified:true,tmdb_id:'360920'}),null);
  assert.equal(nontongoUrl({...m,nontongo_verified:true,season:0,episode:2}),null);
 });
+test('Server 4 approval is tied to identity and cannot override hosted media',async()=>{
+ const v={id:'m',has_external_playback:true};
+ const row={provider:'framextv',tmdb_id:12,season:0,episode:0,authorized:true,enabled:true,nontongo_enabled:true,nontongo_verified_key:'12:0:0',nontongo_verified_at:'2025-01-01T00:00:00Z',nontongo_verified_by:'admin'};
+ const db={LicensedEmbedSource:{filter:async()=>[row]},ProtectedMediaSource:{filter:async()=>[]}};
+ assert.equal((await licensedEmbed(db,v)).nontongo_verified,true);
+ row.tmdb_id=13;
+ assert.equal((await licensedEmbed(db,v)).nontongo_verified,undefined);
+ row.tmdb_id=12;
+ assert.equal(await licensedEmbed(db,{...v,coming_soon:true}),null);
+ assert.equal(await licensedEmbed(db,{...v,has_playback:true}),null);
+});
+test('Server 4 admin endpoint rejects non-admin users',async()=>{
+ const {default:admin}=await import('../base44/functions/server4Admin/entry.ts');
+ globalThis.__testClient={auth:{me:async()=>({id:'viewer',role:'user'})}};
+ const response=await admin(new Request('https://example.test',{method:'POST',body:JSON.stringify({action:'enable',video_id:'m',confirmed:true,mapping_key:'12:0:0'})}));
+ assert.equal(response.status,403);
+});
