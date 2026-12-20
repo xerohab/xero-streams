@@ -43,3 +43,9 @@ test('series imports episodes in bounded batches and preserves existing hosted e
  assert.equal((await ingestApproved(db,{id:'c',detail,season})).status,'added');
  assert.equal(data.Video.length,17);assert.equal(data.LicensedEmbedSource.length,16);assert.equal(data.Video[0].video_url,'https://example.test/owned.mp4');
 });
+
+test('queue returns a single bounded job per worker tick',async()=>{
+ const {db,data}=mock(candidate('movie',1));
+ data.DiscoveryCandidate.push({...candidate('movie',2),id:'second'});
+ assert.equal((await approvalQueue(db)).jobs.length,1);
+});

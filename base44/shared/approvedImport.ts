@@ -9,7 +9,8 @@ export async function approvalQueue(db:any){
  const rows=rowsOf(await db.DiscoveryCandidate.filter({status:'approved'},'id',500));
  if(!Array.isArray(rows))throw Error('Queue unavailable');
  const jobs=rows.filter(eligible).sort((a,b)=>a.kind===b.kind?String(a.import_updated||'').localeCompare(String(b.import_updated||'')):a.kind==='movie'?-1:1);
- return {jobs:jobs.slice(0,20).map(r=>({id:r.id,kind:r.kind,tmdb_id:r.external_id,season:r.import_season||1,episode:r.import_episode||0}))};
+ // One bounded import per worker tick; avoid bursting the backend during large catalog scans.
+ return {jobs:jobs.slice(0,1).map(r=>({id:r.id,kind:r.kind,tmdb_id:r.external_id,season:r.import_season||1,episode:r.import_episode||0}))};
 }
 async function mappings(db:any,videos:any[],tmdbId:number,actor:string){
  if(!videos.length)return;
