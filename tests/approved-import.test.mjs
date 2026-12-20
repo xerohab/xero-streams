@@ -55,3 +55,14 @@ test('completed authorized series is requeued daily, not on every tick',async()=
  const result=await approvalQueue(db);
  assert.equal(result.jobs[0].season,3);assert.equal(data.DiscoveryCandidate[0].status,'approved');
 });
+test('WWE recent season uses an independent cursor without resetting backfill',async()=>{
+ const {db,data}=mock({...candidate('tv',4656),title:'Raw',wwe:true,import_season:2,import_episode:5});
+ data.DiscoveryControl[0].wwe_auto=true;data.DiscoveryControl[0].wwe_scan_after='2099-01-01';
+ const job=(await approvalQueue(db)).jobs[0];assert.equal(job.season,999);
+ const detail={id:4656,adult:false,name:'Raw',seasons:[{season_number:1},{season_number:34}]};
+ await ingestApproved(db,{id:'c',detail});assert.equal(data.DiscoveryCandidate[0].wwe_refresh_season,34);
+ assert.equal((await approvalQueue(db)).jobs[0].season,34);
+ await ingestApproved(db,{id:'c',detail,season:{season_number:34,episodes:[{id:1,season_number:34,episode_number:1,name:'Raw',air_date:'2026-01-01'}]}});
+ assert.equal(data.DiscoveryCandidate[0].import_season,2);assert.equal(data.DiscoveryCandidate[0].import_episode,5);assert.equal(data.DiscoveryCandidate[0].wwe_refresh,false);
+ assert.equal(data.Franchise.find(f=>f.title==='WWE Monday Night Raw').parent_id,data.Franchise.find(f=>f.title==='Wrestling').id);
+});

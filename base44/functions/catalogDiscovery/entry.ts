@@ -28,6 +28,12 @@ export default async function(req:Request){
   await db.DiscoveryControl.update(cfg.id,{search_id:crypto.randomUUID(),search_query:query,search_status:'queued',search_requested_at:new Date().toISOString(),search_count:0});
   return json({status:'queued',query});
  }
+ if(b.action==='configureWwe'){
+  const cfg=await getDiscoveryControl(db);
+  if(!cfg?.authorized||typeof b.enabled!=='boolean'||b.enabled&&b.authorized!==true)return json({error:'Confirm WWE distribution rights before enabling automation.'},400);
+  await db.DiscoveryControl.update(cfg.id,{wwe_auto:b.enabled,...(b.enabled?{wwe_scan_page:cfg.wwe_scan_page||1,wwe_scan_after:new Date().toISOString()}:{} )});
+  return json({ok:true});
+ }
  if(b.action==='configure'){
   if(typeof b.enabled!=='boolean'||(b.enabled&&b.authorized!==true))return json({error:'Confirm metadata usage permission first'},400);
   if(b.enabled&&!key)return json({error:'TMDB_API_KEY is not configured in Base44'},400);
