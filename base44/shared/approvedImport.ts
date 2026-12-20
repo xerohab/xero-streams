@@ -1,7 +1,7 @@
 import {isWweTitle,wweGroup} from './wrestling.ts';
 import {ensureSeriesFranchise,movieCollection} from './importFranchise.ts';
 import {getDiscoveryControl,getCatalogRows,isExisting,workerScanRequested,workerScanDue} from './catalogDiscoveryScan.ts';
-import {validId,mediaMetadata,normalizeEpisode,aired,readAll} from './discoveryImport.ts';
+import {validId,mediaMetadata,normalizeEpisode,releaseDelayElapsed,readAll} from './discoveryImport.ts';
 import {validateMapping} from './licensedEmbed.ts';
 const now=()=>new Date().toISOString();
 const rowsOf=(r:any)=>Array.isArray(r)?r:r?.items;
@@ -89,7 +89,7 @@ async function mappings(db:any,videos:any[],tmdbId:number,actor:string){
   if(matches.length===1&&r.enabled===false)continue;
   if(matches.length!==1||!mapping||r.provider!=='framextv'||r.authorized!==true||r.enabled!==true||r.tmdb_id!==tmdbId||r.season!==mapping.season||r.episode!==mapping.episode)throw Error('Mapping not verified');
  }
- for(let i=0;i<videos.length;i+=5)await Promise.all(videos.slice(i,i+5).filter(v=>!v.has_external_playback&&rows.some(r=>r.video_id===v.id&&r.enabled===true&&r.authorized===true)).map(v=>db.Video.update(v.id,{has_external_playback:true,coming_soon:!aired(v.release_date),content_updated_at:now()})));
+ for(let i=0;i<videos.length;i+=5)await Promise.all(videos.slice(i,i+5).filter(v=>!v.has_external_playback&&rows.some(r=>r.video_id===v.id&&r.enabled===true&&r.authorized===true)).map(v=>db.Video.update(v.id,{has_external_playback:true,coming_soon:!releaseDelayElapsed(v.release_date),content_updated_at:now()})));
 }
 export async function markImportFailure(db:any,id:any){
  if(typeof id!=='string'||id.length>256)return {status:'invalid'};

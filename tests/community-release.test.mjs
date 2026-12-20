@@ -27,8 +27,8 @@ test('import requires explicit distribution rights and rejects external URLs bef
 test('automatic imported releases require a due date, approved candidate and exact enabled mapping; manual schedules take precedence',async()=>{
  const {publishImportedDue}=await import('../base44/shared/scheduledPublishing.ts');
  const now=new Date('2026-12-20T12:00:00Z'),changes=[];
- const common={coming_soon:true,has_external_playback:true,discovery_import_id:'c',tmdb_id:10,release_date:'2026-12-20'};
- const rows=[{...common,id:'due'},{...common,id:'future',release_date:'2026-12-21'},{...common,id:'unknown',release_date:''},{...common,id:'manual'},{...common,id:'disabled'},{...common,id:'mismatch'},{...common,id:'unapproved',discovery_import_id:'other'},{...common,id:'tv',series_id:'s',season_number:1,episode_number:2,discovery_import_id:'tv-c'}];
+ const common={coming_soon:true,has_external_playback:true,discovery_import_id:'c',tmdb_id:10,release_date:'2026-12-19'};
+ const rows=[{...common,id:'due'},{...common,id:'future',release_date:'2026-12-20'},{...common,id:'unknown',release_date:''},{...common,id:'manual'},{...common,id:'disabled'},{...common,id:'mismatch'},{...common,id:'unapproved',discovery_import_id:'other'},{...common,id:'tv',series_id:'s',season_number:1,episode_number:2,discovery_import_id:'tv-c'}];
  const db={
   Video:{filter:async()=>rows,update:async(id,data)=>changes.push([id,data])},
   DiscoveryCandidate:{filter:async({id})=>[{id,status:'added',source:'tmdb',external_id:10,auto_import_authorized:id!=='other',kind:id==='tv-c'?'tv':'movie'}]},

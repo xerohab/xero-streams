@@ -7,6 +7,7 @@ export function imageUrl(path:unknown,size='w500'){
 export const clean=(v:unknown,n=1000)=>typeof v==='string'?v.trim().slice(0,n):'';
 export const dateOf=(v:unknown)=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))?v:'';
 export const aired=(v:unknown,now=new Date())=>Boolean(dateOf(v)&&dateOf(v)<=now.toISOString().slice(0,10));
+export const releaseDelayElapsed=(v:unknown,now=new Date())=>Boolean(dateOf(v)&&Date.parse(dateOf(v))+86400000<=now.getTime());
 export function mediaMetadata(kind:string,d:any){
  const title=clean(kind==='movie'?d.title:d.name,200),date=dateOf(kind==='movie'?d.release_date:d.first_air_date);
  if(!title||d.adult!==false||!validId(d.id))return null;

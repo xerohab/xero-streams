@@ -1,5 +1,5 @@
 import {licensedEmbed} from './licensedEmbed.ts';
-import {aired} from './discoveryImport.ts';
+import {releaseDelayElapsed} from './discoveryImport.ts';
 export async function publishDue(db:any,now=new Date()){
  const jobs=await db.ScheduledRelease.filter({status:'scheduled',publish_at:{$lte:now.toISOString()}},'publish_at',20);
  let published=0,blocked=0;
@@ -22,7 +22,7 @@ export async function publishDue(db:any,now=new Date()){
 // Date-based activation is distinct from playback availability: the provider exposes
 // an embed mapping, not a stream-availability API. Manual release schedules take priority.
 export async function publishImportedDue(db:any,now=new Date()){
- const day=now.toISOString().slice(0,10);
+ const day=new Date(now.getTime()-86400000).toISOString().slice(0,10);
  const query={coming_soon:true,has_external_playback:true,discovery_import_id:{$exists:true},release_date:{$gt:'',$lte:day},is_adult:{$ne:true},is_for_sale:{$ne:true}};
  let published=0,review=0;
  // Scan a bounded snapshot before writing, so pagination cannot skip updated rows.
@@ -35,7 +35,7 @@ export async function publishImportedDue(db:any,now=new Date()){
  }
  for(const v of rows.slice(0,500)){
   if(published>=25)break;
-  if(!v.discovery_import_id||!v.coming_soon||!aired(v.release_date,now)||v.is_adult||v.is_for_sale)continue;
+  if(!v.discovery_import_id||!v.coming_soon||!releaseDelayElapsed(v.release_date,now)||v.is_adult||v.is_for_sale)continue;
   try{
    const candidates=await db.DiscoveryCandidate.filter({id:v.discovery_import_id},'id',2);
    const c=candidates.length===1?candidates[0]:null;

@@ -2,7 +2,7 @@ import {wweGroup} from '../../shared/wrestling.ts';
 import {ensureSeriesFranchise,movieCollection} from '../../shared/importFranchise.ts';
 import {createClientFromRequest} from 'npm:@base44/sdk@0.8.52';
 import {getDiscoveryControl,getCatalogRows,isExisting,normalizeCandidate} from '../../shared/catalogDiscoveryScan.ts';
-import {validId,clean,mediaMetadata,normalizeEpisode,aired,readAll,matchingSeries,attachNewEmbed} from '../../shared/discoveryImport.ts';
+import {validId,clean,mediaMetadata,normalizeEpisode,aired,releaseDelayElapsed,readAll,matchingSeries,attachNewEmbed} from '../../shared/discoveryImport.ts';
 const json=(b:any,status=200)=>Response.json(b,{status,headers:{'Cache-Control':'no-store'}});
 async function tmdb(path:string,key:string,params:Record<string,string>={}){
  const u=new URL('https://api.themoviedb.org/3/'+path);u.searchParams.set('api_key',key);u.searchParams.set('language','en-GB');
@@ -50,7 +50,7 @@ export default async function(req:Request){
     if(!video.id)throw Error('No new title ID');
     catalog.movie.push(video);
     await db.DiscoveryCandidate.update(row.id,{status:'added',catalog_id:video.id});
-    const status=await attachNewEmbed(db,video,row.external_id,u.id,b.publish&&aired(meta.release_date));results.push({title:meta.title,status,video_id:video.id});
+    const status=await attachNewEmbed(db,video,row.external_id,u.id,b.publish&&releaseDelayElapsed(meta.release_date));results.push({title:meta.title,status,video_id:video.id});
    }catch{results.push({title:row.title,status:'review',reason:'Import or metadata verification failed; check Added and Manage before retrying'});}
   }return json({results});
  }
@@ -86,7 +86,7 @@ export default async function(req:Request){
    const old=await db.Video.filter({series_id:parent.id,season_number:b.season,episode_number:x.episode_number},'id',2);
    if(old.length){results.push({title:x.title,status:'existing'});continue;}
    const video=await db.Video.create({title:x.title,description:x.description,thumbnail_url:x.image||meta.cover_image||'',tmdb_id:row.external_id,series_id:parent.id,season_number:b.season,episode_number:x.episode_number,content_type:'episode',is_adult:false,coming_soon:true,has_playback:false,has_external_playback:false,quality:'Unknown',...(x.air_date?{release_date:x.air_date,release_year:Number(x.air_date.slice(0,4))}:{}),...(x.duration?{duration:String(x.duration)+' min'}:{})});
-   const status=await attachNewEmbed(db,video,row.external_id,u.id,b.publish&&aired(x.air_date));results.push({title:x.title,status,video_id:video.id});
+   const status=await attachNewEmbed(db,video,row.external_id,u.id,b.publish&&releaseDelayElapsed(x.air_date));results.push({title:x.title,status,video_id:video.id});
   }catch{results.push({title:x.title,status:'review',reason:'Check Manage before retrying'});}
  }return json({results,series_id:parent.id,skipped:selected.length-pending.length});
  }catch{return json({error:'Discovery import unavailable. Verify metadata access and retry.'},500);}
