@@ -289,3 +289,11 @@ test('unknown large series is classified from provider season metadata without c
  assert.equal(data.Video.length,0);assert.equal(data.Series.length,0);
  assert.equal((await approvalQueue(db,'general')).priority,'general-long');
 });
+test('exceptionally large one-season title also waits for ordinary series',async()=>{
+ const {db,data}=mock({...candidate('tv',80),id:'huge',metadata_season_count:1,metadata_episode_count:800});
+ Object.assign(data.DiscoveryControl[0],{auto_all:true,wrestling_first:true});
+ data.DiscoveryCandidate.push({...candidate('tv',81),id:'short',metadata_season_count:3,metadata_episode_count:100});
+ const first=await approvalQueue(db,'general');assert.deepEqual(first.jobs.map(x=>x.id),['short']);
+ data.DiscoveryCandidate[1].status='added';
+ const second=await approvalQueue(db,'general');assert.equal(second.priority,'general-long');assert.equal(second.jobs[0].id,'huge');
+});

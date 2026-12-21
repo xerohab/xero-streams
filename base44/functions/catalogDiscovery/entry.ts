@@ -1,3 +1,4 @@
+import {deferredLongQuery} from "../../shared/approvedImport.ts";
 import {createClientFromRequest} from 'npm:@base44/sdk@0.8.52';
 import {animeDiscoveryScan,discoveryScan,getDiscoveryControl,getCatalogRows,isExisting,workerScanRequested} from '../../shared/catalogDiscoveryScan.ts';
 import {normalizeTitle} from '../../shared/catalogDiscoveryScan.ts';
@@ -13,11 +14,12 @@ export default async function(req:Request){
   const status=['all','pending','approved','skipped','added','existing'].includes(b.status)?b.status:'pending';
   const page=Number.isSafeInteger(b.page)&&b.page>=0&&b.page<10000?b.page:0;
   const filter:any=status==='all'?{}:{status};
-  if(b.type==='anime'||b.anime===true)filter.anime=true;
+  if(b.type==='long')Object.assign(filter,deferredLongQuery());
+  else if(b.type==='anime'||b.anime===true)filter.anime=true;
   else if(['movie','tv'].includes(b.type)){filter.kind=b.type;filter.anime={$ne:true};}
   const term=typeof b.query==='string'?b.query.trim().slice(0,120):'';
   const config=await getDiscoveryControl(db);
-  if(term)filter.$or=searchFilters(config,term);
+  if(term){const search=searchFilters(config,term);if(filter.$or){const long=filter.$or;delete filter.$or;filter.$and=[{$or:long},{$or:search}];}else filter.$or=search;}
   const rows=await db.DiscoveryCandidate.filter(filter,'-first_seen',100,page*100);
   return json({config,search:term?searchState(config,term):null,configured:!!key,rows,next:rows.length===100?page+1:null});
  }

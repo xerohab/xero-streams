@@ -22,7 +22,8 @@ const priorityAewWeekly=[91555,226687,221681,17543];
 // Reserve one candidate from the current release year within each existing queue read.
 export const prioritiseRecent=(rows:any[],year=new Date().getUTCFullYear())=>{const recent=rows.find(r=>Number(r.year)>=year&&Number(r.year)<=year+1);return recent?[recent,...rows.filter(r=>r.id!==recent.id)]:rows;};
 // Keep long non-wrestling backfills separate without resetting their cursors.
-export const deferredLongSeries=(r:any)=>r?.kind==='tv'&&!isWrestling(r)&&!priorityAewWeekly.includes(r.external_id)&&(Number(r.metadata_season_count||0)>3||Number(r.import_season||0)>3);
+export const deferredLongSeries=(r:any)=>r?.kind==='tv'&&!isWrestling(r)&&!priorityAewWeekly.includes(r.external_id)&&(Number(r.metadata_season_count||0)>3||Number(r.import_season||0)>3||Number(r.metadata_episode_count||0)>200);
+export const deferredLongQuery=()=>({kind:'tv',wrestling_promotion:{$nin:[...WRESTLING_SECTIONS]},wwe:{$ne:true},external_id:{$nin:priorityAewWeekly},$or:[{metadata_season_count:{$gt:3}},{import_season:{$gt:3}},{metadata_episode_count:{$gt:200}}]});
 const eligible=(r:any)=>r?.status==='approved'&&r.auto_import_authorized===true&&r.source==='tmdb'&&validId(r.external_id)&&['movie','tv'].includes(r.kind);
 export async function approvalQueue(db:any,lane:"priority"|"general"="priority"){
  const cfg=await getDiscoveryControl(db);if(!cfg?.authorized)return {jobs:[]};
@@ -235,12 +236,13 @@ export async function ingestApproved(db:any,b:any){
  const seasonParts=row.kind==='tv'&&Array.isArray(b.detail?.seasons)?b.detail.seasons.filter((x:any)=>validId(x.season_number,999)):[];
  const seasonCount=row.kind==='tv'?Math.max(new Set(seasonParts.map((x:any)=>x.season_number)).size,validId(b.detail?.number_of_seasons,999)?b.detail.number_of_seasons:0):0;
  const countParts=seasonParts.filter((x:any)=>Number.isSafeInteger(x.episode_count)&&x.episode_count>=0);
- const countFields=seasonCount?{metadata_season_count:seasonCount,metadata_count_checked_at:stamp,...(countParts.length===seasonParts.length&&seasonParts.length>0?{metadata_episode_count:countParts.reduce((total:number,x:any)=>total+x.episode_count,0)}:{})}:{};
+ const episodeCount=row.kind==='tv'?Math.max(countParts.reduce((total:number,x:any)=>total+x.episode_count,0),validId(b.detail?.number_of_episodes)?b.detail.number_of_episodes:0):0;
+ const countFields=seasonCount?{metadata_season_count:seasonCount,metadata_count_checked_at:stamp,...(episodeCount?{metadata_episode_count:episodeCount}:{})}:{};
  const save=(data:any)=>db.DiscoveryCandidate.update(row.id,{...countFields,...data,import_updated:stamp,import_error:''});
  try{
  // The first metadata lookup can reveal a long show that was not classified
  // previously. Record its season count only; retain its exact import cursor.
- if(cfg.auto_all===true&&row.kind==='tv'&&!isWrestling(row)&&!priorityAewWeekly.includes(row.external_id)&&seasonCount>3&&!deferredLongSeries(row)){
+ if(cfg.auto_all===true&&row.kind==='tv'&&!isWrestling(row)&&!priorityAewWeekly.includes(row.external_id)&&(seasonCount>3||episodeCount>200)&&!deferredLongSeries(row)){
   await save({});return {status:'progress',created:0,deferred:'long-series',seasons:seasonCount};
  }
  if(row.kind==='movie'){
