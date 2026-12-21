@@ -35,7 +35,7 @@ export async function approvalQueue(db:any,lane:"priority"|"general"="priority")
    return [...distinct.values()].sort((a,b)=>String(a.import_updated||'').localeCompare(String(b.import_updated||'')));
   };
   const [tv,movies]=await Promise.all([get('tv'),get('movie')]);
-  const picked=[...tv.slice(0,3),...movies.slice(0,3)];
+  const picked=[...tv.slice(0,4),...movies.slice(0,4)];
   if(picked.length)return {priority:'general',jobs:picked.map(r=>({id:r.id,kind:r.kind,tmdb_id:r.external_id,season:r.wwe_refresh===true?(r.wwe_refresh_season||999):(r.import_season||1),episode:r.wwe_refresh===true?(r.wwe_refresh_episode||0):(r.import_episode||0)}))};
   return {priority:'general',jobs:[]};
  }
