@@ -7,6 +7,11 @@ export function validateMapping(v:any,tmdbId:unknown){
  if(v.content_type==='episode')return null;
  return {tmdb_id:tmdbId,season:0,episode:0};
 }
+// A failure resolving optional external alternatives must not block a verified local source.
+export async function playbackEmbed(db:any,v:any,source:string|null,kids=false){
+ if(kids||(source&&v.alternate_external_playback!==true))return null;
+ try{return await licensedEmbed(db,v);}catch(e){if(!source)throw e;console.warn("Optional external mapping lookup failed; preserving local playback");return null;}
+}
 export const nontongoKey=(m:any)=>[m.tmdb_id,m.season,m.episode].join(':');
 export async function licensedEmbed(db:any,v:any,includeUpcoming=false){
  if(v?.youtube_video_id)return youtubeEmbed(db,v);

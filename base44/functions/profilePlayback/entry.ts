@@ -1,4 +1,4 @@
-import {licensedEmbed} from '../../shared/licensedEmbed.ts';
+import {playbackEmbed} from '../../shared/licensedEmbed.ts';
 import {verifyProfileAccess} from '../../shared/profileAccess.ts';
 import {createClientFromRequest} from 'npm:@base44/sdk@0.8.52';
 const catalogueFields=[
@@ -60,7 +60,8 @@ if(b.action==='catalogue'){
 if(b.action==='source'){
  if(!profile.is_kids&&!(await verifyProfileAccess(db,u.id,b.profile_id,b.access_token)))return Response.json({error:'Profile unlock required'},{status:403});
  if(typeof b.video_id!=='string'||!b.video_id||b.video_id.length>256)return Response.json({error:'Invalid title'},{status:400});
- const v=await findVideo(b.video_id);
+ let v=await findVideo(b.video_id);
+ if(v?.duplicate_of&&!v.is_adult&&!v.is_for_sale){const canonical=await findVideo(v.duplicate_of);if(canonical&&!canonical.duplicate_of)v=canonical;}
  if(!(await allowedVideo(v)))return Response.json({error:'Unavailable title'},{status:404});
  if(!profile.is_kids&&v.is_adult&&u.role!=='admin'&&u.age_verified!==true)return Response.json({error:'Age verification required'},{status:403});
  // Paid titles must not bypass entitlement checks through the Kids endpoint.
@@ -80,7 +81,7 @@ if(b.action==='source'){
   ? media.subtitles.filter(track=>typeof track?.url==='string'&&track.url)
       .map(({url,language,label})=>({url,language,label}))
   : [];
- const embed=profile.is_kids||(source&&v.alternate_external_playback!==true)?null:await licensedEmbed(db,v);
+ const embed=await playbackEmbed(db,v,source,profile.is_kids);
  return Response.json({source,subtitles,...(embed?{embed}:{})},{headers:{'Cache-Control':'no-store'}});
 }
 if(b.action==='list'){

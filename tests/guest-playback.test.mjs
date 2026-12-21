@@ -27,3 +27,9 @@ test('explicit movie alternatives coexist with hosted playback without changing 
  const response=await handler(new Request('https://example.test',{method:'POST',body:JSON.stringify({video_id:'v'})}));
  const data=await response.json();assert.equal(data.source,local.video_url);assert.equal(data.embed.tmdb_id,10);
 });
+
+test('external lookup failure does not interrupt the hosted movie or its duplicate link',async()=>{
+ const local={video_url:'https://example.test/owned.mp4'},v={id:'canonical',content_type:'movie',has_playback:true,has_external_playback:true,alternate_external_playback:true};
+ globalThis.__testClient={auth:{me:async()=>null},asServiceRole:{entities:{Video:{filter:async({id})=>[id==='old'?{id:'old',duplicate_of:'canonical'}:v]},ProtectedMediaSource:{filter:async()=>[local]},LicensedEmbedSource:{filter:async()=>{throw Error('rate limit')}}}}};
+ for(const id of ['canonical','old']){const res=await handler(new Request('https://example.test',{method:'POST',body:JSON.stringify({video_id:id})}));assert.equal(res.status,200);assert.equal((await res.json()).source,local.video_url);}
+});

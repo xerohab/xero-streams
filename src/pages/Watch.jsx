@@ -253,10 +253,11 @@ export default function Watch() {
   const profileAccess=profileContext?.profileAccess;
   const guestSource=Boolean(!user && !profileContext?.user && !profilePending && video && !video.coming_soon && !video.is_for_sale && !video.is_adult);
   const useProtectedSource=Boolean(video && !video.coming_soon && (guestSource || kids || (playbackProfileId && profileAccess?.token)) && (!video.is_for_sale || isPurchased || user?.role === "admin"));
-  const { data: approvedSource, isPending: isCheckingSource, isError: sourceError } = useQuery({
+  const { data: approvedSource, isPending: isCheckingSource, isError: sourceError, refetch: retryPlaybackSource } = useQuery({
     queryKey: ["profile-watch-source", user?.id, playbackProfileId, videoId, profileAccess?.expiresAt],
     enabled: Boolean(useProtectedSource && video && (guestSource || playbackProfileId) && !profilePending),
-    retry: false,
+    retry: (count,error)=>count<2&&[429,500,502,503,504].includes(error?.response?.status),
+    retryDelay: attempt => Math.min(1500 * 2 ** attempt, 5000),
     staleTime: 0,
     gcTime: 0,
     queryFn: async () => {
@@ -555,8 +556,8 @@ export default function Watch() {
   }
 
   if (useProtectedSource && (isCheckingSource || sourceError)) {
-    return <div className="min-h-screen flex items-center justify-center p-6 text-center">
-      {sourceError ? "Playback is unavailable on this profile." : "Checking playback availability…"}
+    return <div className="min-h-screen flex flex-col gap-3 items-center justify-center p-6 text-center">
+      {sourceError ? <><p>Playback is temporarily unavailable.</p><Button onClick={()=>retryPlaybackSource()}>Retry playback</Button></> : "Checking playback availability…"}
     </div>;
   }
   const purchaseRequired = Boolean(video.is_for_sale && !isPurchased && user?.role !== 'admin');
