@@ -232,3 +232,13 @@ test('secondary lane selects only approved non-wrestling movies and series durin
  data.DiscoveryControl[0].auto_all=false;
  assert.equal((await approvalQueue(db,'general')).jobs.length,0);
 });
+test('general lane supplies four eligible jobs of either media type without mixing in wrestling',async()=>{
+ for(const kind of ['movie','tv']){
+  const {db,data}=mock({...candidate(kind,81),id:'regular0'});
+  Object.assign(data.DiscoveryControl[0],{auto_all:true,wrestling_first:true});
+  for(let i=1;i<6;i++)data.DiscoveryCandidate.push({...candidate(kind,81+i),id:'regular'+i});
+  data.DiscoveryCandidate.push({...candidate(kind,200),id:'wrestling',wrestling_promotion:'WWE'});
+  const q=await approvalQueue(db,'general');
+  assert.equal(q.jobs.length,4);assert.ok(q.jobs.every(j=>j.kind===kind&&j.id!=='wrestling'));
+ }
+});
