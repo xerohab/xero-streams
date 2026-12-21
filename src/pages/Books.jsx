@@ -12,6 +12,7 @@ import AuthorBrowser from "@/components/browse/AuthorBrowser";
 import { isExclusiveAuthor } from "@/lib/bookUtils";
 import toast from "react-hot-toast";
 import OpenBookLibrary from "@/components/books/OpenBookLibrary";
+import PublicationLibrary from "@/components/books/PublicationLibrary";
 
 export default function Books() {
   const [user, setUser] = useState(null);
@@ -101,6 +102,7 @@ export default function Books() {
 
       <main className="xero-container flex-1 pb-16 pt-6">
         <OpenBookLibrary />
+        <PublicationLibrary />
         <div className="border-t border-border pt-8" id="book-shop"><h2 className="text-2xl font-bold mb-2">XeroBooks shop</h2><p className="text-sm text-muted-foreground mb-6">Exclusive and independent author releases</p></div>
         {isLoading || loadingAuthors ? (
           <div className="flex justify-center py-20"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>

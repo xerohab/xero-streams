@@ -1,10 +1,11 @@
 import React, { useState } from "react";
 import { BookOpen, Headphones, Bookmark } from "lucide-react";
-import { archiveUrl, bookCover, doabUrl, libraryPath } from "@/lib/xeroBooks";
+import { archiveUrl, bookCover, doabUrl, libraryPath, publicationKinds, publicationCover } from "@/lib/xeroBooks";
 export default function LibraryCard({ book, audio, saved, onSave }) {
   const [failed,setFailed]=useState(false);
   const modern=book.kind==="modern";
-  const image=modern?doabUrl(book.cover,"cover"):audio?archiveUrl(book.cover):bookCover(book.id);
+  const publication=publicationKinds.includes(book.kind);
+  const image=publication?publicationCover(book):modern?doabUrl(book.cover,"cover"):audio?archiveUrl(book.cover):bookCover(book.id);
   const href=libraryPath(book);
   return <article className="group min-w-0">
     <div className="relative">
@@ -17,6 +18,6 @@ export default function LibraryCard({ book, audio, saved, onSave }) {
     </div>
     <a href={href} target="_blank" rel="noopener noreferrer" className="mt-2 block w-full text-left hover:text-primary"><h3 className="line-clamp-2 text-sm font-semibold">{book.title}</h3></a>
     <p className="mt-1 truncate text-xs text-muted-foreground">{book.author}{modern&&book.issued?" · "+book.issued:""}</p>
-    <a href={href} target="_blank" rel="noopener noreferrer" className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-md bg-card border border-border px-2 py-2 text-xs font-medium hover:border-primary hover:text-primary">{audio?<Headphones className="h-3.5 w-3.5"/>:<BookOpen className="h-3.5 w-3.5"/>}{audio?"Listen":modern?"Open edition":"Read book"}</a>
+    <a href={href} target="_blank" rel="noopener noreferrer" className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-md bg-card border border-border px-2 py-2 text-xs font-medium hover:border-primary hover:text-primary">{audio?<Headphones className="h-3.5 w-3.5"/>:<BookOpen className="h-3.5 w-3.5"/>}{audio?"Listen":modern||publication?"Open edition":"Read book"}</a>
   </article>;
 }
