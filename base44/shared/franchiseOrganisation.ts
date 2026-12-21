@@ -37,7 +37,15 @@ const otherGroups:Array<[string,RegExp]>=[
  ['Demon Slayer',/^demon slayer kimetsu no yaiba( the movie)? (mugen train|infinity castle)$/],
  ['Chainsaw Man',/^chainsaw man the movie reze arc$/],
  ['Pokémon',/^pokemon night out$/],
- ['Mad Max',/^mad max (fury road|beyond thunderdome|2)$/]
+ ['Mad Max',/^mad max (fury road|beyond thunderdome|2)$/],
+ ['Batman',/^(the batman|batman begins|the dark knight|the dark knight rises|batman returns|batman forever|batman and robin|the lego batman movie)$/],
+ ['Blade Runner',/^blade runner( 2049)?$/],
+ ['Resident Evil',/^resident evil( apocalypse| extinction| afterlife| retribution| the final chapter| welcome to raccoon city)?$/],
+ ['Avatar: The Last Airbender',/^aang the last airbender$/],
+ ['Tom and Jerry',/^tom and jerry (forbidden compass|the movie)$/],
+ ['Harry Potter',/^harry potter and the (philosopher s stone|sorcerer s stone|chamber of secrets|prisoner of azkaban|goblet of fire|order of the phoenix|half blood prince|deathly hallows part [12])$/],
+ ['Pirates of the Caribbean',/^pirates of the caribbean (the curse of the black pearl|dead man s chest|at world s end|on stranger tides|dead men tell no tales|salazar s revenge)$/],
+ ['Jurassic Park',/^(jurassic park|the lost world jurassic park|jurassic park iii|jurassic world|jurassic world fallen kingdom|jurassic world dominion|jurassic world rebirth)$/]
 ];
 export function curatedGroup(record:any,kind:'movie'|'series'|'franchise'):Group|null{
  if(!record||record.is_adult||record.duplicate_of||record.youtube_video_id||record.series_id)return null;
@@ -48,6 +56,8 @@ export function curatedGroup(record:any,kind:'movie'|'series'|'franchise'):Group
   for(const [root,re] of otherGroups)if(re.test(n))return {root};
   return null;
  }
+ const ambiguousShows:Record<string,number>={echo:2024,loki:2021,hawkeye:2021,wandavision:2021,'what if':2021};
+ if(kind==='series'&&ambiguousShows[n]&&year!==ambiguousShows[n])return null;
  if(shows[n])return {root:MARVEL,branch:shows[n]};
  if(kind==='franchise'){
   const branch=marvelBranches.find(x=>norm(x)===n);
@@ -113,9 +123,8 @@ export async function organiseCatalogue(db:any,limit=12){
  for(const v of movieRows){
   const g=curatedGroup(v,'movie');if(!g)continue;
   if(changed>=limit){remaining++;continue;}
-  // For non-Marvel aliases, create only when a second exact member is known
-  // or a matching existing franchise exists. A lone movie stays standalone.
-  if(g.root!==MARVEL&&!lookupGroup(franchises,g).root&&movieRows.filter(x=>curatedGroup(x,'movie')?.root===g.root).length<2)continue;
+  // These are explicit collection aliases, not loose title-prefix guesses.
+  // A verified sequel may establish the franchise before the other films arrive.
   const f=await resolveGroup(db,franchises,g,v.thumbnail_url,true);if(!f?.id)continue;
   await db.Video.update(v.id,{franchise_id:f.id});changed++;actions.push({kind:'movie',title:v.title,group:f.title});
  }
