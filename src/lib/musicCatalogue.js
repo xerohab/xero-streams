@@ -13,7 +13,9 @@ export async function fetchMusicCatalogue() {
   const response = await fetch(MUSIC_URL, {credentials: "omit", signal: AbortSignal.timeout(12000), cache: "no-cache"});
   if (!response.ok) throw Error("Music catalogue unavailable");
   const data = await response.json();
-  return { tracks: usableMusicRows(data), updated: data.generated_at };
+  let custom=[];
+  try {const extra=await fetch("https://vids2.hab-lounge.com/xero-music-custom/selected-v1.json",{credentials:"omit",signal:AbortSignal.timeout(10000),cache:"no-cache"});if(extra.ok)custom=usableMusicRows(await extra.json());}catch{/* Public artist catalogue remains usable if custom feed is temporarily unavailable. */}
+  return { tracks: usableMusicRows({...data,tracks:[...data.tracks,...custom]}), updated: data.generated_at };
 }
 export function filterMusic(rows, query, artist) {
   const words = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
