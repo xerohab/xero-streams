@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Loader2, Plus, Pencil, Trash, Link as LinkIcon, BookOpen, Users, Wand2 } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
+import {SubmissionAdmin} from "@/components/books/AuthorSubmission";
 
 export default function BooksManager() {
   const queryClient = useQueryClient();
@@ -115,6 +116,7 @@ export default function BooksManager() {
 
   return (
     <div className="space-y-6">
+      <SubmissionAdmin/>
       <div className="flex justify-between items-center">
         <h3 className="text-lg font-semibold">Books Store</h3>
         <div className="flex gap-2">

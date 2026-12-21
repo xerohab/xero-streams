@@ -13,8 +13,13 @@ import { isExclusiveAuthor } from "@/lib/bookUtils";
 import toast from "react-hot-toast";
 import OpenBookLibrary from "@/components/books/OpenBookLibrary";
 import PublicationLibrary from "@/components/books/PublicationLibrary";
+import LocalFileReader from "@/components/books/LocalFileReader";
+import AuthorSubmission from "@/components/books/AuthorSubmission";
+import BookCharts from "@/components/books/BookCharts";
+import {BookAccountContext,useBookAccountInternal} from "@/lib/useBookAccount";
 
 export default function Books() {
+  const account=useBookAccountInternal();
   const [user, setUser] = useState(null);
   const [purchasing, setPurchasing] = useState(null);
   const [selectedAuthor, setSelectedAuthor] = useState("all");
@@ -101,8 +106,8 @@ export default function Books() {
       <BooksHero books={books} authors={authors} />
 
       <main className="xero-container flex-1 pb-16 pt-6">
-        <OpenBookLibrary />
-        <PublicationLibrary />
+        <BookAccountContext.Provider value={account}><OpenBookLibrary />
+        <PublicationLibrary /><LocalFileReader/><BookCharts/><AuthorSubmission/></BookAccountContext.Provider>
         <div className="border-t border-border pt-8" id="book-shop"><h2 className="text-2xl font-bold mb-2">XeroBooks shop</h2><p className="text-sm text-muted-foreground mb-6">Exclusive and independent author releases</p></div>
         {isLoading || loadingAuthors ? (
           <div className="flex justify-center py-20"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>

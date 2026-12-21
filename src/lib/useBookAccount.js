@@ -1,11 +1,11 @@
-import {useCallback,useEffect,useRef,useState} from "react";
+import {createContext,useContext,useCallback,useEffect,useRef,useState} from "react";
 import {base44} from "@/api/base44Client";
 import {localRead,localWrite} from "@/lib/xeroBooks";
 const maxEntries=250;
 const empty=()=>({entries:{},goal:12,goalAt:0});
 function parse(raw){try {const s=typeof raw==="string"?JSON.parse(raw):raw;return s&&typeof s.entries==="object"?s:empty();} catch{return empty();}}
 function merge(a,b){const entries={...a.entries};for(const [k,v] of Object.entries(b.entries||{})){if(!entries[k]||Number(v.at)>Number(entries[k].at))entries[k]=v;}return {entries:Object.fromEntries(Object.entries(entries).sort((a,b)=>b[1].at-a[1].at).slice(0,maxEntries)),goal:Number(b.goalAt)>Number(a.goalAt)?b.goal:a.goal,goalAt:Math.max(a.goalAt||0,b.goalAt||0)};}
-export function useBookAccount(){
+export function useBookAccountInternal(){
  const [state,setState]=useState(empty),[status,setStatus]=useState("Loading"),[user,setUser]=useState(null);
  const ref=useRef(empty()),record=useRef(null),dirty=useRef(false),busy=useRef(false),uid=useRef(""),last=useRef(0);
  const apply=useCallback(s=>{ref.current=s;setState(s);if(uid.current)localWrite("account:"+uid.current,s)},[]);
@@ -16,3 +16,6 @@ export function useBookAccount(){
  const setGoal=useCallback(n=>{const next={...ref.current,goal:Math.min(365,Math.max(1,Number(n)||12)),goalAt:Date.now()};apply(next);if(uid.current)dirty.current=true;else localWrite("guest-state",next);},[apply]);
  return {state,change,setGoal,sync,status,user};
 }
+
+export const BookAccountContext=createContext(null);
+export function useBookAccount(){const account=useContext(BookAccountContext);if(!account)throw Error("Book account provider missing");return account;}

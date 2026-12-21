@@ -9,7 +9,7 @@ import {fetchBooks,fetchAudioChapters,localRead,localWrite,validId,modernId} fro
 import toast from "react-hot-toast";
 import PublicationDetail from "@/components/books/PublicationDetail";
 import BookReviews from "@/components/books/BookReviews";
-import {useBookAccount} from "@/lib/useBookAccount";
+import {useBookAccountInternal} from "@/lib/useBookAccount";
 import {publicationKinds,publicationId,fetchPublications} from "@/lib/xeroBooks";
 export default function BookReading(){
   const {kind,id}=useParams(),navigate=useNavigate();
@@ -19,7 +19,7 @@ export default function BookReading(){
   const book=valid&&data?.find(b=>String(b.id)===id);
   const chapterQuery=useQuery({queryKey:["xero-audio-chapters",id],queryFn:()=>fetchAudioChapters(id),enabled:kind==="audio"&&!!book,staleTime:900000,retry:1});
   const key=kind+":"+id;
-  const account=useBookAccount();
+  const account=useBookAccountInternal();
   const [saved,setSaved]=useState(()=>localRead("shelf",[]).includes(key));
   useEffect(()=>{document.title=book?book.title+" | XeroBooks":"XeroBooks reader";return()=>{document.title="Xero Streams"};},[book]);
   useEffect(()=>{setSaved(localRead("shelf",[]).includes(key));},[key]);
