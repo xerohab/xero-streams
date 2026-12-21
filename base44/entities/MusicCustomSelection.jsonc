@@ -1,1 +1,55 @@
-{"name":"MusicCustomSelection","type":"object","properties":{"key":{"type":"string"},"selected_ids":{"type":"array","items":{"type":"string"}}},"required":["key","selected_ids"],"rls":{"read":{"user_condition":{"role":"service_only"}},"create":{"user_condition":{"role":"service_only"}},"update":{"user_condition":{"role":"service_only"}},"delete":{"user_condition":{"role":"service_only"}}}}
+{
+  "name": "MusicCustomSelection",
+  "type": "object",
+  "properties": {
+    "key": {
+      "type": "string"
+    },
+    "selected_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "candidate_tracks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true
+      }
+    },
+    "channel": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "candidate_digest": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "key",
+    "selected_ids"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "service_only"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "service_only"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "service_only"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "service_only"
+      }
+    }
+  }
+}

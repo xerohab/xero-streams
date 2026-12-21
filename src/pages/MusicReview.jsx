@@ -11,7 +11,7 @@ export default function MusicReview(){
  const [data,setData]=useState(null),[selected,setSelected]=useState(new Set()),[query,setQuery]=useState(""),[page,setPage]=useState(0),[saving,setSaving]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState("");
  const admin=user?.role==="admin"&&!user?.is_banned;
  function apply(d){setData(d);setSelected(new Set(d.selected||[]));}
- async function load(){setError("");try{const [r,feed]=await Promise.all([base44.functions.invoke("musicReview",{action:"list"}),fetch("https://vids2.hab-lounge.com/xero-music-custom/review-v1.json",{credentials:"omit",cache:"no-cache",signal:AbortSignal.timeout(12000)})]);if(!feed.ok)throw Error("Feed unavailable");const d=await feed.json();if(!Array.isArray(d.tracks)||!Array.isArray(r.data.selected))throw Error("Invalid review data");apply({...d,selected:r.data.selected})}catch{setError("Could not load the review queue. Please try again.");}}
+ async function load(){setError("");try{const r=await base44.functions.invoke("musicReview",{action:"list"});if(!Array.isArray(r.data.tracks)||!Array.isArray(r.data.selected))throw Error("Invalid review data");apply(r.data)}catch{setError("Could not load the review queue. Please try again.");}}
  useEffect(()=>{if(admin)load();},[admin]);
  const filtered=useMemo(()=>(data?.tracks||[]).filter(t=>t.title.toLowerCase().includes(query.toLowerCase().trim())),[data,query]);
  const prior=new Set(data?.selected||[]),add=[...selected].filter(id=>!prior.has(id)),remove=[...prior].filter(id=>!selected.has(id));

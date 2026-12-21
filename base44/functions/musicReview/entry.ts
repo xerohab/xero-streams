@@ -16,14 +16,20 @@ export default async function(req:Request):Promise<Response>{
   const rows=await db.filter({key:'manysongs4you'},'id',2);
   if(rows.length>1)return json({error:'Duplicate selection records'},503);
   const row=rows[0]; const selected=new Set<string>(row?.selected_ids||[]);
+  if(b.action==='workerSelection'&&b.digest&&b.digest!==row?.candidate_digest){
+   if(typeof b.digest!=='string'||!Array.isArray(b.tracks)||b.tracks.length>5000||!b.channel||b.channel.id!=='UCE_-_lqqTBDk-X7RCUEGgnQ'||b.tracks.some((t:any)=>t.channel!==b.channel.id||typeof t.title!=='string'||!/^[A-Za-z0-9_-]{11}$/.test(t.id)))return json({error:'Invalid candidates'},400);
+   const patch={candidate_digest:b.digest,candidate_tracks:b.tracks,channel:b.channel};
+   if(row)await db.update(row.id,patch);else await db.create({key:'manysongs4you',selected_ids:[],...patch});
+  }
   if(b.action==='save'){
    for(const name of ['add','remove'])if(!Array.isArray(b[name])||b[name].length>500||b[name].some((x:unknown)=>typeof x!=='string'||!/^[A-Za-z0-9_-]{11}$/.test(x)))return json({error:'Invalid selection'},400);
-   for(const id of b.add)selected.add(id);
+   const known=new Set((row?.candidate_tracks||[]).map((t:any)=>t.id));
+   for(const id of b.add)if(known.has(id))selected.add(id);else return json({error:'Unknown candidate'},400);
    for(const id of b.remove)selected.delete(id);
    if(selected.size>5000)return json({error:'Too many tracks'},400);
    if(row)await db.update(row.id,{selected_ids:[...selected]});
    else await db.create({key:'manysongs4you',selected_ids:[...selected]});
   }
-  return json({selected:[...selected]});
+  return json({selected:[...selected],...(b.action==='workerSelection'?{}:{tracks:row?.candidate_tracks||[],channel:row?.channel||null})});
  }catch(e:any){return json({error:'Music review temporarily unavailable'},Number(e?.response?.status)===429?429:503);}
 }
