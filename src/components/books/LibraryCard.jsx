@@ -18,7 +18,7 @@ export default function LibraryCard({ book, audio, saved, onSave }) {
     </div>
     <a href={href} target="_blank" rel="noopener noreferrer" className="mt-2 block w-full text-left hover:text-primary"><h3 className="line-clamp-2 text-sm font-semibold">{book.title}</h3></a>
     <p className="mt-1 truncate text-xs text-muted-foreground">{book.author}{modern&&book.issued?" · "+book.issued:""}</p>
-    {book.kind==="google"&&<p className="mt-1 text-xs text-muted-foreground">{book.access==="full"?"Full view at provider":book.access==="preview"?"Provider preview":"Listing only"}</p>}
-    <a href={href} target="_blank" rel="noopener noreferrer" className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-md bg-card border border-border px-2 py-2 text-xs font-medium hover:border-primary hover:text-primary">{audio?<Headphones className="h-3.5 w-3.5"/>:<BookOpen className="h-3.5 w-3.5"/>}{audio?"Listen":modern||publication?"Open edition":"Read book"}</a>
+    {book.kind==="google"&&<p className="mt-1 text-xs text-muted-foreground">{book.access==="full"?"Read full book here":book.access==="preview"?"Provider preview":"Listing only"}</p>}
+    <a href={href} target="_blank" rel="noopener noreferrer" className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-md bg-card border border-border px-2 py-2 text-xs font-medium hover:border-primary hover:text-primary">{audio?<Headphones className="h-3.5 w-3.5"/>:<BookOpen className="h-3.5 w-3.5"/>}{audio?"Listen":book.kind==="google"?"Read book":modern||publication?"Open edition":"Read book"}</a>
   </article>;
 }

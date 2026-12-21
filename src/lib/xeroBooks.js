@@ -58,7 +58,7 @@ export async function fetchPublications(kind){
  if(kind==="google"&&r.status===404)return [];
  if(!r.ok)throw Error("Publication catalogue unavailable");
  const d=await r.json();if(d.version!==1||!Array.isArray(d.books))throw Error("Invalid publication index");
- return d.books.map(b=>({...b,kind})).filter(b=>publicationId(b.id)&&typeof b.title==="string"&&typeof b.author==="string"&&publicationSource(b));
+ return d.books.map(b=>({...b,kind})).filter(b=>publicationId(b.id)&&typeof b.title==="string"&&typeof b.author==="string"&&publicationSource(b)&&(b.kind!=="google"||(b.access==="full"&&b.embeddable===true)));
 }
 export function seriesName(b){
  if(b.series)return b.series;
@@ -70,7 +70,7 @@ export async function fetchGoogleSearch(params){
  const r=await fetch(BOOKS_BASE+"/google-search.php?"+new URLSearchParams(params),{credentials:"omit",signal:AbortSignal.timeout(18000)});
  const d=await r.json();if(!r.ok)throw Error(typeof d.error==="string"?d.error:"Google Books temporarily unavailable");
  if(d.version!==1||!Array.isArray(d.books))throw Error("Invalid search response");
- return d.books.map(b=>({...b,kind:"google"})).filter(b=>publicationId(b.id)&&typeof b.title==="string"&&typeof b.author==="string"&&publicationSource(b));
+ return d.books.map(b=>({...b,kind:"google"})).filter(b=>publicationId(b.id)&&typeof b.title==="string"&&typeof b.author==="string"&&publicationSource(b)&&(b.kind!=="google"||(b.access==="full"&&b.embeddable===true)));
 }
 export async function fetchGoogleVolume(id){
  if(!/^[A-Za-z0-9_-]{1,120}$/.test(id))return [];
