@@ -94,12 +94,13 @@ export async function resolveGroup(db:any,franchises:any[],g:Group,art:any,creat
  if(f?.id)franchises.push(f);return f;
 }
 // A bounded housekeeping pass. Only exact, curated or provider-backed matches;
-// never overwrite an assigned movie or delete any records. Existing show collections
+// never overwrite a manually assigned non-Marvel movie or delete any records. Existing show collections
 // are retained as nested franchises, rather than flattening their seasons.
 export async function organiseCatalogue(db:any,limit=12){
  const [franchises,catalog]=await Promise.all([allFranchises(db),getCatalogRows(db,{pageSize:1000})]);
  let changed=0,remaining=0;const actions:any[]=[];
- const movieRows=catalog.movie.filter(v=>!v.is_adult&&!v.franchise_id);
+ const marvelRoot=lookupGroup(franchises,{root:MARVEL}).root;
+ const movieRows=catalog.movie.filter(v=>!v.is_adult&&(!v.franchise_id||(marvelRoot&&v.franchise_id===marvelRoot.id&&curatedGroup(v,'movie')?.root===MARVEL&&curatedGroup(v,'movie')?.branch)));
  for(const f of franchises.slice()){
   if(f.parent_id||f.is_adult)continue;
   const g=curatedGroup(f,'franchise');if(!g)continue;

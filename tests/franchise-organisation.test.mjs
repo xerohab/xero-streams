@@ -6,7 +6,8 @@ test('exact Marvel titles match, misleading names and historic Avengers/Iron Man
  assert.equal(curatedGroup({title:'Iron Man',release_year:1951},'movie'),null);
  assert.equal(curatedGroup({title:'The Avengers',release_year:1998},'movie'),null);
  assert.equal(curatedGroup({title:'Thor: God of Thunder',release_year:2022},'movie'),null);
- for(const title of ['Masked Avengers','Blade Runner 2049','Iron Man Tiger Seven','Hulk Hogan','Doomsday Avengers'])assert.equal(curatedGroup({title},'movie'),null);
+ for(const title of ['Masked Avengers','Iron Man Tiger Seven','Hulk Hogan','Doomsday Avengers'])assert.equal(curatedGroup({title},'movie'),null);
+ assert.deepEqual(curatedGroup({title:'Blade Runner 2049'},'movie'),{root:'Blade Runner'});
  assert.equal(curatedGroup({title:'Iron Man 3',is_adult:true},'movie'),null);
  assert.equal(curatedGroup({title:'Iron Man 3',series_id:'s'},'movie'),null);
  assert.deepEqual(curatedGroup({title:'Spider-Man Unlimited'},'series'),{root:'Marvel',branch:'Spider-Man'});
