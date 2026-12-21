@@ -88,6 +88,7 @@ export default function SeriesDetail() {
 
   const series = pending ? null : kids ? kidsSeries.find(item => item.id === seriesId) : directSeries;
   const loadingSeries = kids ? kidsSeriesLoading : directSeriesLoading;
+  useEffect(()=>{if(series?.duplicate_of && series.duplicate_of!==seriesId){const params=new URLSearchParams(searchParams);params.set("id",series.duplicate_of);setSearchParams(params,{replace:true});}},[series?.duplicate_of,seriesId,searchParams,setSearchParams]);
 
   useEffect(() => {
     if (series && (!kids||allowsKidsContent(series))) document.title = `${series.title} | Xero Streams`;

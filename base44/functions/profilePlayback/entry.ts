@@ -39,7 +39,7 @@ if(b.action==='catalogue'){
  const rows=await entity.list('id',500,b.offset);
  if(!Array.isArray(rows)||rows.length>500||rows.some(row=>!row?.id)||new Set(rows.map(row=>row.id)).size!==rows.length)return Response.json({error:'Conflicting catalogue records'},{status:409});
  const visible=[];
- if(b.kind==='series')visible.push(...rows.filter(allowed));
+ if(b.kind==='series')visible.push(...rows.filter(row=>!row.duplicate_of&&allowed(row)));
  else {
   const rated=rows.filter(row=>!row.duplicate_of&&allowed(row));
   const parentIds=[...new Set(rated.map(video=>video.series_id).filter(Boolean))];

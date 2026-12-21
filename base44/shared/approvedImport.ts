@@ -258,7 +258,7 @@ export async function ingestApproved(db:any,b:any){
   const resolved=await legacySeasonParent(db,row,meta,season,b);parent=resolved.parent;
  }else{
  const allSeries=await readAll(db.Series);
- const hits=allSeries.filter(s=>s.discovery_import_id===row.id||s.id===row.catalog_id||isExisting(row,[s]));
+ const hits=allSeries.filter(s=>!s.duplicate_of&&(s.discovery_import_id===row.id||s.id===row.catalog_id||isExisting(row,[s])));
  if(hits.length>1)throw Error('Conflicting series');
  parent=hits[0];if(parent&&(parent.is_adult||parent.tmdb_id&&parent.tmdb_id!==row.external_id))throw Error('Conflicting series ID');
  if(!parent){parent=await db.Series.create({...meta,discovery_import_id:row.id});if(!parent?.id)throw Error('Missing series ID');}
@@ -277,7 +277,7 @@ export async function ingestApproved(db:any,b:any){
  if(new Set(episodes.map((e:any)=>e.episode_number)).size!==episodes.length)throw Error('Duplicate provider episodes');
  const after=season===cursor?(row.wwe_refresh===true?row.wwe_refresh_episode||0:row.import_episode||0):0;
  const remaining=episodes.filter((e:any)=>e.episode_number>after),batch=remaining.slice(0,cfg.import_speed==='fast'?40:15);
- const query=legacy?{series_id:parent.id}:{series_id:parent.id,season_number:season},current=await readAll(db.Video,query);
+ const query=legacy?{series_id:parent.id}:{series_id:parent.id,season_number:season},current=(await readAll(db.Video,query)).filter(v=>!v.duplicate_of);
  const known=legacy?legacyEpisodeIndex(current,episodes):null;
  if(known&&known.uncertain.length&&episodes.some(e=>!known.numbers.has(e.episode_number))){
   const review=[...new Set([...(row.legacy_review_seasons||[]),season])];
@@ -288,7 +288,7 @@ export async function ingestApproved(db:any,b:any){
 
  const creates=batch.filter((e:any)=>!(known?known.numbers.has(e.episode_number):current.some(v=>Number(v.episode_number)===e.episode_number))).map((e:any)=>({title:e.title,description:e.description,thumbnail_url:e.image||meta.cover_image||'',tmdb_id:row.external_id,series_id:parent.id,season_number:season,episode_number:e.episode_number,content_type:'episode',discovery_import_id:row.id,is_adult:false,coming_soon:true,has_playback:false,has_external_playback:false,quality:'Unknown',...(e.air_date?{release_date:e.air_date,release_year:Number(e.air_date.slice(0,4))}:{}),...(e.duration?{duration:e.duration+' min'}:{})}));
  if(creates.length)await db.Video.bulkCreate(creates);
- const verified=creates.length?await readAll(db.Video,query):current;
+ const verified=creates.length?(await readAll(db.Video,query)).filter(v=>!v.duplicate_of):current;
  const own=[];
  const localHints=Array.isArray(b.local_sources)?b.local_sources.slice(0,10000):[];
  for(const ep of batch){

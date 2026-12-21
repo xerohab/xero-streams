@@ -2,6 +2,7 @@
   "name": "Series",
   "type": "object",
   "properties": {
+    "duplicate_of": {"type":"string","description":"Canonical series record for a confirmed duplicate"},
     "editorial_badges": {
       "type": "array",
       "items": {

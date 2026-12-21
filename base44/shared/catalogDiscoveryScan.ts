@@ -25,7 +25,7 @@ export async function getCatalogRows(db:any){
   throw Error('Library scan limit reached');
  };
  const [video,series]=await Promise.all([read(db.Video,{content_type:{$nin:["episode","book"]}}),read(db.Series)]);
- return {movie:video.filter(v=>!v.duplicate_of&&!v.youtube_video_id&&!String(v.series_id||"").trim()&&v.content_type!=='episode'&&v.content_type!=='book'),tv:series};
+ return {movie:video.filter(v=>!v.duplicate_of&&!v.youtube_video_id&&!String(v.series_id||"").trim()&&v.content_type!=='episode'&&v.content_type!=='book'),tv:series.filter(s=>!s.duplicate_of)};
 }
 async function tmdbList(path:string,key:string,page:number,params:Record<string,string>={}){
  const url=new URL('https://api.themoviedb.org/3/'+path);url.searchParams.set('api_key',key);url.searchParams.set('language','en-GB');url.searchParams.set('page',String(page));

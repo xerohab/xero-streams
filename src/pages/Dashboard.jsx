@@ -165,7 +165,7 @@ export default function Dashboard() {
 
   const { data: allSeries = [] } = useQuery({
     queryKey: ["cinema_catalog", "series"],
-    queryFn: () => loadMediaRecords(base44.entities.Series, "-created_date", 1000)
+    queryFn: async () => (await loadMediaRecords(base44.entities.Series, "-created_date", 1000)).filter(s=>!s.duplicate_of)
   });
 
   const { data: allFranchises = [] } = useQuery({
