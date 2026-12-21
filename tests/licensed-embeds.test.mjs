@@ -97,3 +97,15 @@ test('unsandboxed Server 2 diagnostics are admin-only and never inherited by ano
  assert.equal(allowUnsandboxedDiagnostic('admin',{server:2}),false);
  assert.equal(Boolean(allowUnsandboxedDiagnostic(null,null)),false);
 });
+
+test('compatibility sandbox remains admin-only and never grants popup or top navigation permission',async()=>{
+ const {allowCompatibilityDiagnostic,frameXSandbox}=await import('../src/lib/playbackServers.js');
+ assert.equal(allowCompatibilityDiagnostic('admin',{server:2,compatibilityTest:true}),true);
+ assert.equal(allowCompatibilityDiagnostic('user',{server:2,compatibilityTest:true}),false);
+ assert.equal(allowCompatibilityDiagnostic('admin',{server:3,compatibilityTest:true}),false);
+ const flags=frameXSandbox(false,true).split(' ');
+ for(const flag of ['allow-forms','allow-pointer-lock','allow-orientation-lock'])assert.ok(flags.includes(flag));
+ assert.ok(!flags.some(flag=>flag.startsWith('allow-popups')||flag.startsWith('allow-top-navigation')||flag==='allow-downloads'));
+ assert.notEqual(frameXSandbox(false,false),frameXSandbox(false,true));
+ assert.equal(frameXSandbox(true,false),undefined);
+});
