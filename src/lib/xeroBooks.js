@@ -14,11 +14,18 @@ export function libraryPath(book) {
   return (kind==="modern"?modernId(book.id):validId(book.id))?"/books/read/"+kind+"/"+book.id:"/books";
 }
 export async function fetchBooks(kind) {
-  const response = await fetch(BOOKS_BASE + "/" + (kind === "audio" ? "audiobooks" : kind === "modern" ? "modern" : "ebooks") + "-v1.json", {credentials:"omit", signal:AbortSignal.timeout(15000)});
+  const response = await fetch(BOOKS_BASE + "/" + (kind === "audio" ? "audiobooks-v2" : kind === "modern" ? "modern-v1" : "ebooks-v1") + ".json", {credentials:"omit", signal:AbortSignal.timeout(15000)});
   if (!response.ok) throw Error("Catalogue unavailable");
   const data = await response.json();
-  if (data.version !== 1 || !Array.isArray(data.books)) throw Error("Invalid catalogue");
-  return data.books.filter(b => (kind === "modern" ? modernId(b.id) && doabUrl(b.source) : validId(b.id)) && typeof b.title === "string" && typeof b.author === "string" && (kind !== "audio" || Array.isArray(b.chapters) && b.chapters.some(c => archiveUrl(c.url))));
+  if (data.version !== (kind === "audio" ? 2 : 1) || !Array.isArray(data.books)) throw Error("Invalid catalogue");
+  return data.books.filter(b => (kind === "modern" ? modernId(b.id) && doabUrl(b.source) : validId(b.id)) && typeof b.title === "string" && typeof b.author === "string" && (kind !== "audio" || Number.isInteger(b.chapter_count) && b.chapter_count>0));
+}
+export async function fetchAudioChapters(id) {
+  if(!validId(id)) throw Error("Invalid audiobook");
+  const r=await fetch(BOOKS_BASE+"/chapters/"+id+".json",{credentials:"omit",signal:AbortSignal.timeout(15000)});
+  if(!r.ok)throw Error("Chapters unavailable");
+  const d=await r.json();if(d.version!==1||String(d.id)!==String(id)||!Array.isArray(d.chapters))throw Error("Invalid chapters");
+  const chapters=d.chapters.filter(c=>typeof c.title==="string"&&archiveUrl(c.url));if(!chapters.length)throw Error("No playable chapters");return chapters;
 }
 export function localRead(key, fallback) {
   try { return JSON.parse(localStorage.getItem("xerobooks:" + key)) ?? fallback; } catch { return fallback; }
