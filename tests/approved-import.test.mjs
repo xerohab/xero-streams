@@ -255,3 +255,37 @@ test('movie import scans only movies, in larger bounded pages, and still detects
  const result=await ingestApproved(db,{id:'c',detail:{id:42,adult:false,title:'Example',release_date:'2020-01-01'}});
  assert.equal(result.status,'existing');assert.deepEqual(pages,[0,1000]);assert.equal(data.Video.length,0);
 });
+
+test('general lane defers shows over three seasons until movies and shorter shows finish, preserving cursors',async()=>{
+ const {db,data}=mock({...candidate('tv',80),id:'long',metadata_season_count:4,import_season:2,import_episode:17});
+ Object.assign(data.DiscoveryControl[0],{auto_all:true,wrestling_first:true,import_speed:'fast'});
+ data.DiscoveryCandidate.push(
+  {...candidate('tv',81),id:'three',metadata_season_count:3},
+  {...candidate('tv',82),id:'unknown'},
+  {...candidate('tv',83),id:'legacy-long',import_season:5,import_episode:12},
+  {...candidate('movie',84),id:'film'},
+  {...candidate('tv',85),id:'wrestling',metadata_season_count:30,wrestling_promotion:'WWE'}
+ );
+ const first=await approvalQueue(db,'general');
+ assert.equal(first.priority,'general');
+ assert.deepEqual(new Set(first.jobs.map(j=>j.id)),new Set(['three','unknown','film']));
+ for(const r of data.DiscoveryCandidate)if(['three','unknown','film'].includes(r.id))r.status='added';
+ const second=await approvalQueue(db,'general');
+ assert.equal(second.priority,'general-long');
+ assert.deepEqual(new Set(second.jobs.map(j=>j.id)),new Set(['long','legacy-long']));
+ assert.equal(second.jobs.find(j=>j.id==='long').episode,17);
+ assert.equal(second.jobs.find(j=>j.id==='legacy-long').season,5);
+});
+test('unknown large series is classified from provider season metadata without creating episodes or losing its position',async()=>{
+ const {db,data}=mock({...candidate('tv',99),import_season:2,import_episode:8});
+ Object.assign(data.DiscoveryControl[0],{auto_all:true,import_speed:'fast'});
+ const detail={id:99,adult:false,name:'Example',first_air_date:'2020-01-01',number_of_seasons:4,seasons:[0,1,2,3,4].map(season_number=>({season_number,episode_count:10}))};
+ const first=await ingestApproved(db,{id:'c',detail});
+ assert.equal(first.deferred,'long-series');assert.equal(first.created,0);
+ assert.equal(data.DiscoveryCandidate[0].metadata_season_count,4);
+ assert.equal(data.DiscoveryCandidate[0].metadata_episode_count,40);
+ assert.equal(data.DiscoveryCandidate[0].import_season,2);
+ assert.equal(data.DiscoveryCandidate[0].import_episode,8);
+ assert.equal(data.Video.length,0);assert.equal(data.Series.length,0);
+ assert.equal((await approvalQueue(db,'general')).priority,'general-long');
+});

@@ -21,6 +21,8 @@ const refreshable=(r:any)=>r.library_backfill!==true||(isWrestling(r)&&!(r.legac
 const priorityAewWeekly=[91555,226687,221681,17543];
 // Reserve one candidate from the current release year within each existing queue read.
 export const prioritiseRecent=(rows:any[],year=new Date().getUTCFullYear())=>{const recent=rows.find(r=>Number(r.year)>=year&&Number(r.year)<=year+1);return recent?[recent,...rows.filter(r=>r.id!==recent.id)]:rows;};
+// Keep long non-wrestling backfills separate without resetting their cursors.
+export const deferredLongSeries=(r:any)=>r?.kind==='tv'&&!isWrestling(r)&&!priorityAewWeekly.includes(r.external_id)&&(Number(r.metadata_season_count||0)>3||Number(r.import_season||0)>3);
 const eligible=(r:any)=>r?.status==='approved'&&r.auto_import_authorized===true&&r.source==='tmdb'&&validId(r.external_id)&&['movie','tv'].includes(r.kind);
 export async function approvalQueue(db:any,lane:"priority"|"general"="priority"){
  const cfg=await getDiscoveryControl(db);if(!cfg?.authorized)return {jobs:[]};
@@ -30,16 +32,19 @@ export async function approvalQueue(db:any,lane:"priority"|"general"="priority")
   if(cfg.auto_all!==true)return {priority:'general',jobs:[]};
   const get=async(kind:string)=>{
    const q={status:'approved',auto_import_authorized:true,source:'tmdb',kind,wrestling_promotion:{$nin:[...WRESTLING_SECTIONS]},wwe:{$ne:true}};
-   const rows=rowsOf(await db.DiscoveryCandidate.filter(q,'import_updated',200));
+   const rows=await readAll(db.DiscoveryCandidate,q);
    if(!Array.isArray(rows))throw Error('General queue unavailable');
    const distinct=new Map<string,any>();
    for(const r of rows.filter(eligible).filter(r=>!isWrestling(r)&&!(r.kind==='tv'&&priorityAewWeekly.includes(r.external_id))))if(!distinct.has(r.kind+':'+r.external_id))distinct.set(r.kind+':'+r.external_id,r);
    return [...distinct.values()].sort((a,b)=>String(a.import_updated||'').localeCompare(String(b.import_updated||'')));
   };
   const [tv,movies]=await Promise.all([get('tv'),get('movie')]);
-  const picked=[...prioritiseRecent(tv).slice(0,4),...prioritiseRecent(movies).slice(0,4)];
-  if(picked.length)return {priority:'general',jobs:picked.map(r=>({id:r.id,kind:r.kind,tmdb_id:r.external_id,season:r.wwe_refresh===true?(r.wwe_refresh_season||999):(r.import_season||1),episode:r.wwe_refresh===true?(r.wwe_refresh_episode||0):(r.import_episode||0)}))};
-  return {priority:'general',jobs:[]};
+  const ordinary=tv.filter(r=>!deferredLongSeries(r)),long=tv.filter(deferredLongSeries);
+  const primary=ordinary.length>0||movies.length>0;
+  // Never spend a historical long-series slot while ordinary television or films remain.
+  // Keep the existing maximum of four TV and four movie jobs per batch.
+  const picked=primary?[...prioritiseRecent(ordinary).slice(0,4),...prioritiseRecent(movies).slice(0,4)]:long.slice(0,4);
+  return {priority:primary||!long.length?'general':'general-long',jobs:picked.map(r=>({id:r.id,kind:r.kind,tmdb_id:r.external_id,season:r.wwe_refresh===true?(r.wwe_refresh_season||999):(r.import_season||1),episode:r.wwe_refresh===true?(r.wwe_refresh_episode||0):(r.import_episode||0)}))};
  }
  if(cfg.search_status==='queued'&&cfg.search_id&&cfg.search_query)return {jobs:[],search:{id:cfg.search_id,query:cfg.search_query,terms:searchTerms(cfg.search_query)}};
  // A targeted priority phase requires only two queue reads, rather than
@@ -76,7 +81,7 @@ export async function approvalQueue(db:any,lane:"priority"|"general"="priority")
  if(cfg.wwe_auto===true&&(!cfg.wwe_scan_after||Date.parse(cfg.wwe_scan_after)<=Date.now()))return {jobs:[],wweScan:{page:Math.max(1,Math.min(500,Number(cfg.wwe_scan_page)||1)),terms:WRESTLING_SEARCH_GROUPS[Math.max(0,Math.min(WRESTLING_SEARCH_GROUPS.length-1,Number(cfg.wrestling_scan_group)||0))]}};
  const rows=rowsOf(await db.DiscoveryCandidate.filter({status:'approved'},'import_updated',500));
  if(!Array.isArray(rows))throw Error('Queue unavailable');
- const jobs=rows.filter(eligible).filter(r=>r.wwe_refresh!==true).sort((a,b)=>String(a.import_updated||'').localeCompare(String(b.import_updated||''))||(a.kind===b.kind?0:a.kind==='tv'?-1:1));
+ const jobs=rows.filter(eligible).filter(r=>r.wwe_refresh!==true&&!(cfg.auto_all===true&&deferredLongSeries(r))).sort((a,b)=>String(a.import_updated||'').localeCompare(String(b.import_updated||''))||(a.kind===b.kind?0:a.kind==='tv'?-1:1));
  if(cfg.import_speed==='fast'){
   const picked:any[]=[],seen=new Set<string>();
   const add=(r:any,refresh=false)=>{
@@ -89,11 +94,11 @@ export async function approvalQueue(db:any,lane:"priority"|"general"="priority")
   // Reserve slots for existing-library repair, wrestling and new releases.
   // Read targeted queues so the first 500 general candidates cannot hide priority titles.
   const minute=Math.floor(Date.now()/60000);
-  const target=async(q:any,sort='import_updated',limit=100)=>(rowsOf(await db.DiscoveryCandidate.filter({status:'approved',...q},sort,limit))||[]).filter(eligible).filter((r:any)=>r.wwe_refresh!==true);
+  const target=async(q:any,sort='import_updated',limit=100)=>(rowsOf(await db.DiscoveryCandidate.filter({status:'approved',...q},sort,limit))||[]).filter(eligible).filter((r:any)=>r.wwe_refresh!==true&&!(cfg.auto_all===true&&deferredLongSeries(r)));
   const active=rowsOf(await db.DiscoveryCandidate.filter({kind:'tv',auto_import_authorized:true,wwe_refresh:true},'wwe_latest_checked',100))||[];
   const pending=rowsOf(await db.DiscoveryCandidate.filter({kind:'tv',auto_import_authorized:true},'wwe_latest_checked',250))||[];
   const refreshRows=[...new Map([...active,...pending].map(r=>[r.id,r])).values()];
-  const valid=refreshRows.filter(r=>refreshable(r)&&['approved','added'].includes(r.status)&&r.source==='tmdb'&&validId(r.external_id));
+  const valid=refreshRows.filter(r=>refreshable(r)&&!(cfg.auto_all===true&&deferredLongSeries(r))&&['approved','added'].includes(r.status)&&r.source==='tmdb'&&validId(r.external_id));
   const order=(r:any)=>[4656,1549,31991].includes(r.external_id)&&!r.wwe_latest_checked?-1:0;
   valid.sort((a,b)=>order(a)-order(b)||String(a.wwe_latest_checked||'').localeCompare(String(b.wwe_latest_checked||'')));
   const refresh=valid.find(r=>r.wwe_refresh===true&&r.status==='approved')||valid.find(r=>!r.wwe_latest_checked||Date.now()-Date.parse(r.wwe_latest_checked)>=86400000);
@@ -147,7 +152,7 @@ export async function approvalQueue(db:any,lane:"priority"|"general"="priority")
   const active=rowsOf(await db.DiscoveryCandidate.filter({...filter,wwe_refresh:true},'wwe_latest_checked',100))||[];
   const pending=rowsOf(await db.DiscoveryCandidate.filter(filter,'wwe_latest_checked',250))||[];
   const all=[...new Map([...active,...pending].map(r=>[r.id,r])).values()];
-  const valid=all.filter(r=>refreshable(r)&&['approved','added'].includes(r.status)&&r.source==='tmdb'&&validId(r.external_id));
+  const valid=all.filter(r=>refreshable(r)&&!(cfg.auto_all===true&&deferredLongSeries(r))&&['approved','added'].includes(r.status)&&r.source==='tmdb'&&validId(r.external_id));
   const order=(r:any)=>[4656,1549,31991].includes(r.external_id)&&!r.wwe_latest_checked?-1:0;
   valid.sort((a,b)=>order(a)-order(b)||String(a.wwe_latest_checked||'').localeCompare(String(b.wwe_latest_checked||'')));
   const refresh=valid.find(r=>r.wwe_refresh===true&&r.status==='approved')||valid.find(r=>!r.wwe_latest_checked||Date.now()-Date.parse(r.wwe_latest_checked)>=86400000);
@@ -227,10 +232,17 @@ export async function ingestApproved(db:any,b:any){
  const meta=mediaMetadata(row.kind,b.detail||{});if(!meta||meta.tmdb_id!==row.external_id)return markImportFailure(db,row.id);
  if(row.anime===true)meta.genres=[...new Set(['Anime',...(meta.genres||[])])];
  const stamp=now(),actor=row.auto_import_by||'approved-catalogue-import';
- const countParts=row.kind==='tv'&&Array.isArray(b.detail?.seasons)?b.detail.seasons.filter((x:any)=>validId(x.season_number,999)&&Number.isSafeInteger(x.episode_count)&&x.episode_count>=0):[];
- const countFields=countParts.length?{metadata_episode_count:countParts.reduce((total:number,x:any)=>total+x.episode_count,0),metadata_season_count:countParts.length,metadata_count_checked_at:stamp}:{};
+ const seasonParts=row.kind==='tv'&&Array.isArray(b.detail?.seasons)?b.detail.seasons.filter((x:any)=>validId(x.season_number,999)):[];
+ const seasonCount=row.kind==='tv'?Math.max(new Set(seasonParts.map((x:any)=>x.season_number)).size,validId(b.detail?.number_of_seasons,999)?b.detail.number_of_seasons:0):0;
+ const countParts=seasonParts.filter((x:any)=>Number.isSafeInteger(x.episode_count)&&x.episode_count>=0);
+ const countFields=seasonCount?{metadata_season_count:seasonCount,metadata_count_checked_at:stamp,...(countParts.length===seasonParts.length&&seasonParts.length>0?{metadata_episode_count:countParts.reduce((total:number,x:any)=>total+x.episode_count,0)}:{})}:{};
  const save=(data:any)=>db.DiscoveryCandidate.update(row.id,{...countFields,...data,import_updated:stamp,import_error:''});
  try{
+ // The first metadata lookup can reveal a long show that was not classified
+ // previously. Record its season count only; retain its exact import cursor.
+ if(cfg.auto_all===true&&row.kind==='tv'&&!isWrestling(row)&&!priorityAewWeekly.includes(row.external_id)&&seasonCount>3&&!deferredLongSeries(row)){
+  await save({});return {status:'progress',created:0,deferred:'long-series',seasons:seasonCount};
+ }
  if(row.kind==='movie'){
   const catalog=await getCatalogRows(db,{movieOnly:true,pageSize:1000});
   const own=catalog.movie.filter(v=>v.discovery_import_id===row.id);
