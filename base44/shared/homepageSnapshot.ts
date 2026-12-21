@@ -1,7 +1,7 @@
 // Strict allowlist: this export is intended for a public catalogue-only cache.
 const fields = ['id','title','description','thumbnail_url','cover_image','backdrop_url','series_id','franchise_id','parent_id','category','genres','episode_number','season_number','duration','quality','is_featured','content_type','sort_order','coming_soon','release_date','release_datetime','release_year','age_rating','views','content_updated_at','created_date','editorial_badges','is_requested','is_for_sale','price'];
 export function publicCatalogueRecord(v:any,kind:string) {
- if(!v?.id || v.is_adult===true || v.duplicate_of || v.content_type==='book') return {id:v?.id,removed:true};
+ if(!v?.id || v.is_adult===true || v.duplicate_of) return {id:v?.id,removed:true};
  const out:any={};
  for(const k of fields) if(v[k]!==undefined) out[k]=v[k];
  if(kind==='videos'){

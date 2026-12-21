@@ -15,8 +15,8 @@ export default function useHomeCatalog() {
   const pending = Boolean(context?.loading || (context?.user && !profile));
   const kids = Boolean(profile?.is_kids);
   const snapshot = useQuery({...homeSnapshotQuery,enabled:!pending&&!kids});
-  const shared = !kids&&!pending?snapshot.data:null;
-  const fallback = !pending&&(kids||(!shared&&snapshot.isError));
+  const shared = !kids&&!pending&&Date.now()-Date.parse(snapshot.data?.generated_at)<3600000?snapshot.data:null;
+  const fallback = !pending&&(kids||(!shared&&(snapshot.isError||snapshot.isSuccess)));
   const { data: liveVideos = [], isLoading: loadingVideos } = useQuery({ ...mediaCatalogueQuery(base44, "videos", kids ? profile.id : null, pending), enabled: fallback, staleTime:120000 });
   const { data: liveSeries = [], isLoading: loadingSeries } = useQuery({ ...mediaCatalogueQuery(base44, "series", kids ? profile.id : null, pending), enabled: fallback, staleTime:120000 });
   const { data: liveFranchises = [], isLoading: loadingFranchises } = useQuery({ queryKey: ["cinema_catalog", "franchises"], enabled: fallback && !kids, staleTime:900000, queryFn: () => loadMediaRecords(base44.entities.Franchise, "-created_date", 1000) });

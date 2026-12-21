@@ -1,3 +1,4 @@
+import HomepageCacheStatus from "@/components/admin/HomepageCacheStatus";
 import CommunityModeration from "@/components/admin/CommunityModeration";
 import ScheduledPublishing from "@/components/admin/ScheduledPublishing";
 import LicensedEmbeds from "@/components/admin/LicensedEmbeds";
@@ -377,7 +378,7 @@ export default function Admin() {
           <TabsContent value="conversion-status"><ConversionDashboard /></TabsContent>
           <TabsContent value="bulk-labels"><BulkCatalogLabels /></TabsContent>
           <TabsContent value="curated"><CuratedCollections /></TabsContent>
-          <TabsContent value="catalog-analytics"><CatalogAnalytics /></TabsContent>
+          <TabsContent value="catalog-analytics"><HomepageCacheStatus /><CatalogAnalytics /></TabsContent>
           <TabsContent value="catalog-health"><CatalogHealth /></TabsContent>
           <TabsContent value="playback-reports"><PlaybackReports /></TabsContent>
           <TabsContent value="media-intelligence"><MediaIntelligence /></TabsContent>
