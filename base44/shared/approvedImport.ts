@@ -48,7 +48,7 @@ export async function approvalQueue(db:any,lane:"priority"|"general"="priority")
   // Strict category priority; within a category, finish shorter jobs first.
   // Movies retain their independent slots. No daily archive can displace a higher category.
   const tvReady=prioritiseRecent(ordinary.length?ordinary:long), movieReady=prioritiseRecent(movies);
-  const picked=[...tvReady.slice(0,4),...movieReady.slice(0,4),...tvReady.slice(4),...movieReady.slice(4)].slice(0,8);
+  const picked=[...tvReady.slice(0,5),...movieReady.slice(0,5),...tvReady.slice(5),...movieReady.slice(5)].slice(0,10);
   return {priority:ordinary.length||movies.length||!long.length?'general':'general-long',jobs:picked.map(r=>({id:r.id,kind:r.kind,tmdb_id:r.external_id,season:r.wwe_refresh===true?(r.wwe_refresh_season||999):(r.import_season||1),episode:r.wwe_refresh===true?(r.wwe_refresh_episode||0):(r.import_episode||0)}))};
  }
  if(cfg.search_status==='queued'&&cfg.search_id&&cfg.search_query)return {jobs:[],search:{id:cfg.search_id,query:cfg.search_query,terms:searchTerms(cfg.search_query)}};
@@ -78,7 +78,7 @@ export async function approvalQueue(db:any,lane:"priority"|"general"="priority")
    const main=tv.find(r=>weekly.includes(r.external_id));
    const tvOrdered=main?[main,...tv.filter(r=>r.id!==main.id)]:tv;
    const movieOrdered=prioritiseRecent(movies);
-   const picked=[...tvOrdered.slice(0,4),...movieOrdered.slice(0,4),...tvOrdered.slice(4),...movieOrdered.slice(4)].slice(0,8);
+   const picked=[...tvOrdered.slice(0,5),...movieOrdered.slice(0,5),...tvOrdered.slice(5),...movieOrdered.slice(5)].slice(0,10);
    return {priority:'wrestling',jobs:picked.map(r=>({id:r.id,kind:r.kind,tmdb_id:r.external_id,season:r.wwe_refresh===true?(r.wwe_refresh_season||999):(r.import_season||1),episode:r.wwe_refresh===true?(r.wwe_refresh_episode||0):(r.import_episode||0)}))};
   }
  }

@@ -232,14 +232,14 @@ test('secondary lane selects only approved non-wrestling movies and series durin
  data.DiscoveryControl[0].auto_all=false;
  assert.equal((await approvalQueue(db,'general')).jobs.length,0);
 });
-test('general lane supplies up to eight jobs of either media type without mixing in wrestling',async()=>{
+test('general lane supplies up to ten jobs of either media type without mixing in wrestling',async()=>{
  for(const kind of ['movie','tv']){
   const {db,data}=mock({...candidate(kind,81),id:'regular0'});
   Object.assign(data.DiscoveryControl[0],{auto_all:true,wrestling_first:true});
   for(let i=1;i<10;i++)data.DiscoveryCandidate.push({...candidate(kind,81+i),id:'regular'+i});
   data.DiscoveryCandidate.push({...candidate(kind,200),id:'wrestling',wrestling_promotion:'WWE'});
   const q=await approvalQueue(db,'general');
-  assert.equal(q.jobs.length,8);assert.ok(q.jobs.every(j=>j.kind===kind&&j.id!=='wrestling'));
+  assert.equal(q.jobs.length,10);assert.ok(q.jobs.every(j=>j.kind===kind&&j.id!=='wrestling'));
  }
 });
 
@@ -325,7 +325,7 @@ test('newly identified talk show is classified before importing episodes',async(
  assert.deepEqual(data.DiscoveryCandidate[0].metadata_genre_ids,[10767]);assert.equal(data.Video.length,0);
 });
 
-test('wrestling-first supplies eight jobs with balanced media types',async()=>{
+test('wrestling-first supplies ten jobs with balanced media types',async()=>{
  const {db,data}=mock({...candidate('tv',4656),title:'Raw',wrestling_promotion:'WWE'});
  Object.assign(data.DiscoveryControl[0],{wrestling_first:true,auto_all:true});
  for(let i=0;i<5;i++){
@@ -333,6 +333,6 @@ test('wrestling-first supplies eight jobs with balanced media types',async()=>{
   data.DiscoveryCandidate.push({...candidate('movie',200+i),id:'movie'+i,wrestling_promotion:'NJPW'});
  }
  const q=await approvalQueue(db);
- assert.equal(q.jobs.length,8);assert.equal(q.jobs.filter(x=>x.kind==='tv').length,4);
- assert.equal(q.jobs.filter(x=>x.kind==='movie').length,4);assert.ok(q.jobs.some(x=>x.tmdb_id===4656));
+ assert.equal(q.jobs.length,10);assert.equal(q.jobs.filter(x=>x.kind==='tv').length,5);
+ assert.equal(q.jobs.filter(x=>x.kind==='movie').length,5);assert.ok(q.jobs.some(x=>x.tmdb_id===4656));
 });
