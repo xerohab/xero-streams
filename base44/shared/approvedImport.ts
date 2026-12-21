@@ -47,7 +47,8 @@ export async function approvalQueue(db:any,lane:"priority"|"general"="priority")
   const ordinary=band.filter(r=>!deferredLongSeries(r)),long=band.filter(deferredLongSeries);
   // Strict category priority; within a category, finish shorter jobs first.
   // Movies retain their independent slots. No daily archive can displace a higher category.
-  const picked=[...prioritiseRecent(ordinary.length?ordinary:long).slice(0,4),...prioritiseRecent(movies).slice(0,4)];
+  const tvReady=prioritiseRecent(ordinary.length?ordinary:long), movieReady=prioritiseRecent(movies);
+  const picked=[...tvReady.slice(0,4),...movieReady.slice(0,4),...tvReady.slice(4),...movieReady.slice(4)].slice(0,8);
   return {priority:ordinary.length||movies.length||!long.length?'general':'general-long',jobs:picked.map(r=>({id:r.id,kind:r.kind,tmdb_id:r.external_id,season:r.wwe_refresh===true?(r.wwe_refresh_season||999):(r.import_season||1),episode:r.wwe_refresh===true?(r.wwe_refresh_episode||0):(r.import_episode||0)}))};
  }
  if(cfg.search_status==='queued'&&cfg.search_id&&cfg.search_query)return {jobs:[],search:{id:cfg.search_id,query:cfg.search_query,terms:searchTerms(cfg.search_query)}};
@@ -76,8 +77,8 @@ export async function approvalQueue(db:any,lane:"priority"|"general"="priority")
    // Give a main programme one slot, then rotate oldest-worked TV and movie jobs.
    const main=tv.find(r=>weekly.includes(r.external_id));
    const tvOrdered=main?[main,...tv.filter(r=>r.id!==main.id)]:tv;
-   const tvLimit=movies.length?3:5,movieLimit=tv.length?3:6;
-   const picked=[...tvOrdered.slice(0,tvLimit),...prioritiseRecent(movies).slice(0,movieLimit)];
+   const movieOrdered=prioritiseRecent(movies);
+   const picked=[...tvOrdered.slice(0,4),...movieOrdered.slice(0,4),...tvOrdered.slice(4),...movieOrdered.slice(4)].slice(0,8);
    return {priority:'wrestling',jobs:picked.map(r=>({id:r.id,kind:r.kind,tmdb_id:r.external_id,season:r.wwe_refresh===true?(r.wwe_refresh_season||999):(r.import_season||1),episode:r.wwe_refresh===true?(r.wwe_refresh_episode||0):(r.import_episode||0)}))};
   }
  }
