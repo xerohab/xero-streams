@@ -4,7 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Loader2, Plus, Pencil, Trash, Link as LinkIcon, BookOpen, Users, Wand2 } from "lucide-react";
+import { Loader2, Plus, Pencil, Trash, BookOpen, Users, Wand2 } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import {SubmissionAdmin} from "@/components/books/AuthorSubmission";
 
