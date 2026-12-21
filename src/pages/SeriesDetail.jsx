@@ -1,3 +1,4 @@
+import {seasonOf,sameSeasonCollection,namedSeason} from "@/lib/seasonIdentity";
 import EditorialBadges from "@/components/browse/EditorialBadges";
 import { mediaCatalogueQuery } from "@/components/browse/loadMediaRecords";
 import {useProfile} from "@/lib/ProfileContext";
@@ -138,15 +139,15 @@ export default function SeriesDetail() {
   const isPremium = user?.role === "admin" || premiumSubs.length > 0;
 
   const visibleEpisodes = episodes.filter(ep=>!kids||allowsKidsContent(ep));
-  const seasonNumbers = [...new Set(visibleEpisodes.map(ep=>Number(ep.season_number)||0))].sort((a,b)=>a-b);
+  const seasonNumbers = [...new Set(visibleEpisodes.map(ep=>seasonOf(ep,series)))].sort((a,b)=>a-b);
   const selectedSeason = seasonNumbers.includes(Number(searchParams.get("season"))) && searchParams.has("season") ? Number(searchParams.get("season")) : seasonNumbers[0];
-  const sortedEpisodes = visibleEpisodes.filter(ep=>seasonNumbers.length<=1||(Number(ep.season_number)||0)===selectedSeason).sort((a, b) => {
+  const sortedEpisodes = visibleEpisodes.filter(ep=>seasonNumbers.length<=1||seasonOf(ep,series)===selectedSeason).sort((a, b) => {
     if (a.episode_number && b.episode_number) return a.episode_number - b.episode_number;
     return a.title.localeCompare(b.title);
   });
 
-  const seasons = siblings.filter(s=>!kids||allowsKidsContent(s)).sort(
-    (a, b) => (a.sort_order || 0) - (b.sort_order || 0) || a.title.localeCompare(b.title, undefined, { numeric: true })
+  const seasons = siblings.filter(s=>(!kids||allowsKidsContent(s))&&sameSeasonCollection(series,s)).sort(
+    (a, b) => (namedSeason(a.title)?.number || a.sort_order || 0) - (namedSeason(b.title)?.number || b.sort_order || 0) || a.title.localeCompare(b.title, undefined, { numeric: true })
   );
 
   const recommendations = recentSeries

@@ -38,7 +38,7 @@ export async function legacySeasonParent(db:any,row:any,meta:any,season:number,b
  const hits=await db.Series.filter({title,franchise_id:franchiseId},'id',2);
  if(hits.length>1||hits.some((v:any)=>v.is_adult||v.tmdb_id&&v.tmdb_id!==row.external_id))throw Error('Conflicting season');
  const {tmdb_id,...safeMeta}=meta;
- const parent=hits[0]||await db.Series.create({...safeMeta,title,franchise_id:franchiseId,cover_image:imageUrl(b.season?.poster_path)||meta.cover_image||anchor.cover_image||''});
+ const parent=hits[0]||await db.Series.create({...safeMeta,title,franchise_id:franchiseId,sort_order:season,cover_image:imageUrl(b.season?.poster_path)||meta.cover_image||anchor.cover_image||''});
  if(!parent?.id||map.some((x:any)=>x.series_id===parent.id))throw Error('Invalid new season');
  const next=[...map,{season,series_id:parent.id}];
  await db.DiscoveryCandidate.update(row.id,{legacy_seasons:next,legacy_franchise_id:franchiseId});

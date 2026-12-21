@@ -1,3 +1,4 @@
+import {namedSeason,seasonOf} from "@/lib/seasonIdentity";
 import {compareUpcoming,RELEASE_DISCLAIMER} from '@/lib/upcomingRelease';
 import {wrestlingFranchiseIds,wrestlingAirDates,wrestlingCollectionComparator} from '@/lib/wrestlingCatalogue';
 import { getWatched } from "@/hooks/useContinueWatching";
@@ -71,7 +72,7 @@ export default function FranchiseDetail() {
   const wrestlingIds = React.useMemo(() => wrestlingFranchiseIds(allFranchises), [allFranchises]);
   const wrestling = wrestlingIds.has(franchiseId) && franchise?.title !== 'Wrestling';
   const airDates = React.useMemo(() => wrestling ? wrestlingAirDates(allFranchises,allSeries,allVideos) : new Map(), [wrestling,allFranchises,allSeries,allVideos]);
-  const defaultSort = (a,b) => (a.sort_order || 0) - (b.sort_order || 0) || a.title.localeCompare(b.title);
+  const defaultSort = (a,b) => (namedSeason(a.title)?.number || a.sort_order || 0) - (namedSeason(b.title)?.number || b.sort_order || 0) || a.title.localeCompare(b.title,undefined,{numeric:true});
   const recentSort = (a,b) => (airDates.get(b.id)||0)-(airDates.get(a.id)||0)||a.title.localeCompare(b.title);
 
   const subFranchises = allFranchises
@@ -143,7 +144,7 @@ export default function FranchiseDetail() {
       key: "series",
       label: "TV Series",
       items: franchiseSeries.map((s) => (
-        <div key={s.id} className="space-y-2"><SeriesCard series={s} isUpdated={isRecentlyUpdated(activityOf(s))} />{(() => {const numbers=[...new Set(allVideos.filter(v=>v.series_id===s.id&&!v.is_adult&&Number(v.season_number)>0).map(v=>Number(v.season_number)))].sort((a,b)=>a-b);return numbers.length>0&&<div className="flex flex-wrap gap-1">{numbers.map(n=><Link className="rounded border px-2 py-1 text-xs hover:text-primary" key={n} to={"/series?id="+s.id+"&season="+n}>Season {n}</Link>)}</div>;})()}</div>
+        <div key={s.id} className="space-y-2"><SeriesCard series={s} isUpdated={isRecentlyUpdated(activityOf(s))} />{(() => {const numbers=[...new Set(allVideos.filter(v=>v.series_id===s.id&&!v.is_adult&&seasonOf(v,s)>0).map(v=>seasonOf(v,s)))].sort((a,b)=>a-b);return numbers.length>0&&<div className="flex flex-wrap gap-1">{numbers.map(n=><Link className="rounded border px-2 py-1 text-xs hover:text-primary" key={n} to={"/series?id="+s.id+"&season="+n}>Season {n}</Link>)}</div>;})()}</div>
       )),
     },
     {

@@ -15,7 +15,7 @@ export async function ensureSeriesFranchise(db:any,series:any){
 }
 export async function movieCollection(db:any,detail:any){
  const group=curatedGroup({title:detail?.title,release_date:detail?.release_date},'movie');
- if(group?.root==='Marvel'){const art=typeof detail.poster_path==='string'&&/^\/[A-Za-z0-9_-]+\.(jpg|png|webp)$/.test(detail.poster_path)?'https://image.tmdb.org/t/p/w500'+detail.poster_path:'';const f=await resolveGroup(db,await allFranchises(db),group,art);if(f?.id)return {franchise_id:f.id};}
+ if(group){const art=typeof detail.poster_path==='string'&&/^\/[A-Za-z0-9_-]+\.(jpg|png|webp)$/.test(detail.poster_path)?'https://image.tmdb.org/t/p/w500'+detail.poster_path:'';const f=await resolveGroup(db,await allFranchises(db),group,art);if(f?.id)return {franchise_id:f.id};}
  const c=detail?.belongs_to_collection;
  if(!c||!Number.isSafeInteger(c.id)||c.id<=0||typeof c.name!=='string'||!c.name.trim())return {};
  const title=c.name.trim().slice(0,200);
