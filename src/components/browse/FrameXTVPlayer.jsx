@@ -4,11 +4,11 @@ import {base44} from "@/api/base44Client";
 import {frameXUrl,frameXEvent,frameXIdentityMismatch,frameXObservation,frameXPlaybackFailure} from "@/lib/frameXTV";
 import {frameXSandbox} from "@/lib/playbackServers";
 
-export default function FrameXTVPlayer({mapping,video,profileId,canReport=false,unsandboxedTest=false,compatibilityTest=false}){
+export default function FrameXTVPlayer({mapping,video,profileId,canReport=false,unsandboxedTest=false,compatibilityTest=false,provider="auto"}){
  const frame=useRef(null),lastSave=useRef(0),[failure,setFailure]=useState(false),[notice,setNotice]=useState("");
  const failRef=useRef(null);
  const [initial]=useState(()=>getProgress(video.id)?.currentTime||0);
- const url=frameXUrl(mapping,initial);
+ const url=frameXUrl(mapping,initial,provider);
  useEffect(()=>{
   setFailure(false);setNotice("");lastSave.current=0;
   let failed=false,identitySent=false,durationSent=false;

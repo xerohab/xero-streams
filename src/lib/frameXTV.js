@@ -1,11 +1,15 @@
 export const FRAME_X_ORIGIN="https://framextv.app";
 const pos=(n,max)=>Number.isSafeInteger(n)&&n>0&&n<=max;
-export function frameXUrl(mapping,start=0){
+export const FRAME_X_PROVIDERS=Object.freeze(["auto","vega","nebula","sirius","solis"]);
+export const frameXProvider=(value)=>FRAME_X_PROVIDERS.includes(value)?value:"auto";
+export function frameXUrl(mapping,start=0,provider="auto"){
  if(mapping?.provider!=="framextv"||!pos(mapping.tmdb_id,999999999))return null;
  const tv=mapping.season!==0||mapping.episode!==0;
  if(tv&&(!pos(mapping.season,999)||!pos(mapping.episode,9999)))return null;
  const url=new URL("/embed/"+mapping.tmdb_id+(tv?"/"+mapping.season+"/"+mapping.episode:""),FRAME_X_ORIGIN);
- // Omit the server override so the provider uses its documented default.
+ // Auto uses the provider default. A viewer can explicitly preselect a documented extractor.
+ const preferred=frameXProvider(provider);
+ if(preferred!=="auto")url.searchParams.set("server",preferred);
  const config={autoplay:"0",muted:"0",controls:"1",color:"eab308",progress:"0",resume:"0",skipIntro:"1",episodeSelector:"0",nextEpisode:"0",defaultSub:"en",t:String(Math.max(0,Math.min(604800,Math.floor(Number(start)||0))))};
  for(const [key,value] of Object.entries(config))url.searchParams.set(key,value);
  return url.href;

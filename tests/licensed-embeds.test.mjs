@@ -109,3 +109,17 @@ test('compatibility sandbox remains admin-only and never grants popup or top nav
  assert.notEqual(frameXSandbox(false,false),frameXSandbox(false,true));
  assert.equal(frameXSandbox(true,false),undefined);
 });
+
+test('documented FrameXTV providers can be selected without a global sandbox opt-out',async()=>{
+ const {frameXUrl,FRAME_X_PROVIDERS}=await import('../src/lib/frameXTV.js');
+ const {allowUnprotectedBackup,frameXSandbox}=await import('../src/lib/playbackServers.js');
+ const m={provider:'framextv',tmdb_id:12,season:0,episode:0};
+ for(const source of FRAME_X_PROVIDERS.slice(1))assert.equal(new URL(frameXUrl(m,0,source)).searchParams.get('server'),source);
+ assert.equal(new URL(frameXUrl(m,0,'invalid')).searchParams.has('server'),false);
+ assert.equal(new URL(frameXUrl(m,0,'auto')).searchParams.has('server'),false);
+ assert.equal(Boolean(allowUnprotectedBackup({server:2})),false);
+ assert.equal(allowUnprotectedBackup({server:2,backupMode:true}),true);
+ assert.equal(allowUnprotectedBackup({server:2,backupMode:true},true),false);
+ assert.equal(allowUnprotectedBackup({server:3,backupMode:true}),false);
+ assert.ok(frameXSandbox(false,false));
+});
