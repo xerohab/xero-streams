@@ -73,7 +73,7 @@ export async function approvalQueue(db:any,lane:"priority"|"general"="priority")
   if(!tv.length&&!movies.length){
    // Include unclassified priority series and any eligible records hidden by the bounded priority reads.
    const seen=new Set<string>();
-   for(const r of remaining.filter(eligible)){
+   for(const r of remaining.filter(eligible).filter(r=>isWrestling(r)||r.kind==='tv'&&priorityAewWeekly.includes(r.external_id))){
     const k=r.kind+':'+r.external_id;if(seen.has(k))continue;seen.add(k);
     (r.kind==='tv'?tv:movies).push(r);
    }

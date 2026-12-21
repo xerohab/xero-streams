@@ -193,10 +193,10 @@ test('wrestling-first queue excludes general candidates, includes all promotions
   {...candidate('movie',12),id:'unlicensed',wrestling_promotion:'WWE',auto_import_authorized:false}
  );
  const q=await approvalQueue(db);
- assert.equal(q.priority,'wrestling');assert.deepEqual(new Set(q.jobs.map(j=>j.id)),new Set(['c','aew','njpw','doc']));
+ assert.equal(q.priority,'wrestling');assert.deepEqual(new Set(q.jobs.map(j=>j.id)),new Set(['c','aew','njpw','doc']));assert.notEqual(q.wrestlingDrained,true);
  assert.equal(q.jobs.find(j=>j.id==='c').episode,17);
  for(const r of data.DiscoveryCandidate)if(r.wrestling_promotion)r.status='added';
- const next=await approvalQueue(db);assert.ok(next.jobs.some(j=>j.id==='regular-movie'));assert.notEqual(next.priority,'wrestling');
+ const next=await approvalQueue(db);assert.ok(next.jobs.some(j=>j.id==='regular-movie'));assert.notEqual(next.priority,'wrestling');assert.equal(next.wrestlingDrained,true);
 });
 test('external mapping publication groups released and future episodes into two bulk updates',async()=>{
  const {db,data}=mock(candidate('tv',2));
