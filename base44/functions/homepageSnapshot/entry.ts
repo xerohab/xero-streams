@@ -1,3 +1,4 @@
+import {publishDue,publishImportedDue} from "../../shared/scheduledPublishing.ts";
 import {createClientFromRequest} from 'npm:@base44/sdk@0.8.52';
 import {publicCatalogueRecord,catalogueRankings} from '../../shared/homepageSnapshot.ts';
 export default async function(req:Request):Promise<Response>{
@@ -7,11 +8,12 @@ export default async function(req:Request):Promise<Response>{
   if(!trusted)return Response.json({error:'Forbidden'},{status:403});
   const body=await req.json().catch(()=>({}));
   const kinds:any={videos:'Video',series:'Series',franchises:'Franchise',curated:'CuratedCollection'};
-  if(body.kind!=='rankings'&&!Object.hasOwn(kinds,body.kind))return Response.json({error:'Invalid kind'},{status:400});
+  if(!['rankings','releases'].includes(body.kind)&&!Object.hasOwn(kinds,body.kind))return Response.json({error:'Invalid kind'},{status:400});
   const offset=body.offset??0;
   if(!Number.isSafeInteger(offset)||offset<0||offset>500000)return Response.json({error:'Invalid offset'},{status:400});
   if(body.since&&(!Number.isFinite(Date.parse(body.since))||Date.parse(body.since)>Date.now()))return Response.json({error:'Invalid date'},{status:400});
   const db=createClientFromRequest(req).asServiceRole.entities;
+  if(body.kind==='releases'){const now=new Date();return Response.json({manual:await publishDue(db,now,5),imported:await publishImportedDue(db,now,5)});}
   if(body.kind==='rankings')return Response.json({rankings:await catalogueRankings(db)});
   const entity=db[kinds[body.kind]], limit=1000;
   const rows=body.since?await entity.filter({updated_date:{$gte:body.since}},'id',limit,offset):await entity.list('id',limit,offset);

@@ -1,7 +1,7 @@
 import {licensedEmbed} from './licensedEmbed.ts';
 import {releaseDelayElapsed} from './discoveryImport.ts';
-export async function publishDue(db:any,now=new Date()){
- const jobs=await db.ScheduledRelease.filter({status:'scheduled',publish_at:{$lte:now.toISOString()}},'publish_at',20);
+export async function publishDue(db:any,now=new Date(),limit=20){
+ const jobs=await db.ScheduledRelease.filter({status:'scheduled',publish_at:{$lte:now.toISOString()}},'publish_at',limit);
  let published=0,blocked=0;
  for(const j of jobs){
   if(!Number.isFinite(Date.parse(j.publish_at))||Date.parse(j.publish_at)>now.getTime())continue;
@@ -21,7 +21,7 @@ export async function publishDue(db:any,now=new Date()){
 
 // Date-based activation is distinct from playback availability: the provider exposes
 // an embed mapping, not a stream-availability API. Manual release schedules take priority.
-export async function publishImportedDue(db:any,now=new Date()){
+export async function publishImportedDue(db:any,now=new Date(),limit=25){
  const day=new Date(now.getTime()-86400000).toISOString().slice(0,10);
  const query={coming_soon:true,has_external_playback:true,discovery_import_id:{$exists:true},release_date:{$gt:'',$lte:day},is_adult:{$ne:true},is_for_sale:{$ne:true}};
  let published=0,review=0;
@@ -34,7 +34,7 @@ export async function publishImportedDue(db:any,now=new Date()){
   if(batch.length<50)break;
  }
  for(const v of rows.slice(0,500)){
-  if(published>=25)break;
+  if(published>=limit)break;
   if(!v.discovery_import_id||!v.coming_soon||!releaseDelayElapsed(v.release_date,now)||v.is_adult||v.is_for_sale)continue;
   try{
    const candidates=await db.DiscoveryCandidate.filter({id:v.discovery_import_id},'id',2);

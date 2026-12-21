@@ -19,6 +19,8 @@ const isWrestling=(r:any)=>Boolean(r.wrestling_promotion||r.wwe===true);
 const refreshable=(r:any)=>r.library_backfill!==true||(isWrestling(r)&&!(r.legacy_seasons||[]).length);
 // Explicitly requested AEW/ROH main-series backfills, independent of discovery pagination.
 const priorityAewWeekly=[91555,226687,221681,17543];
+// Reserve one candidate from the current release year within each existing queue read.
+export const prioritiseRecent=(rows:any[],year=new Date().getUTCFullYear())=>{const recent=rows.find(r=>Number(r.year)>=year&&Number(r.year)<=year+1);return recent?[recent,...rows.filter(r=>r.id!==recent.id)]:rows;};
 const eligible=(r:any)=>r?.status==='approved'&&r.auto_import_authorized===true&&r.source==='tmdb'&&validId(r.external_id)&&['movie','tv'].includes(r.kind);
 export async function approvalQueue(db:any,lane:"priority"|"general"="priority"){
  const cfg=await getDiscoveryControl(db);if(!cfg?.authorized)return {jobs:[]};
@@ -35,7 +37,7 @@ export async function approvalQueue(db:any,lane:"priority"|"general"="priority")
    return [...distinct.values()].sort((a,b)=>String(a.import_updated||'').localeCompare(String(b.import_updated||'')));
   };
   const [tv,movies]=await Promise.all([get('tv'),get('movie')]);
-  const picked=[...tv.slice(0,4),...movies.slice(0,4)];
+  const picked=[...prioritiseRecent(tv).slice(0,4),...prioritiseRecent(movies).slice(0,4)];
   if(picked.length)return {priority:'general',jobs:picked.map(r=>({id:r.id,kind:r.kind,tmdb_id:r.external_id,season:r.wwe_refresh===true?(r.wwe_refresh_season||999):(r.import_season||1),episode:r.wwe_refresh===true?(r.wwe_refresh_episode||0):(r.import_episode||0)}))};
   return {priority:'general',jobs:[]};
  }
@@ -66,7 +68,7 @@ export async function approvalQueue(db:any,lane:"priority"|"general"="priority")
    const main=tv.find(r=>weekly.includes(r.external_id));
    const tvOrdered=main?[main,...tv.filter(r=>r.id!==main.id)]:tv;
    const tvLimit=movies.length?3:5,movieLimit=tv.length?3:6;
-   const picked=[...tvOrdered.slice(0,tvLimit),...movies.slice(0,movieLimit)];
+   const picked=[...tvOrdered.slice(0,tvLimit),...prioritiseRecent(movies).slice(0,movieLimit)];
    return {priority:'wrestling',jobs:picked.map(r=>({id:r.id,kind:r.kind,tmdb_id:r.external_id,season:r.wwe_refresh===true?(r.wwe_refresh_season||999):(r.import_season||1),episode:r.wwe_refresh===true?(r.wwe_refresh_episode||0):(r.import_episode||0)}))};
   }
  }
