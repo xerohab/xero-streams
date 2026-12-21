@@ -65,3 +65,16 @@ export function seriesName(b){
  const m=b.title?.match(/^(.{3,100}?)[,:\s]+(?:volume|vol\.|book|part|issue)\s+(?:[0-9]+|[IVXLCDM]+)\b/i);
  return m?m[1].trim():"";
 }
+
+export async function fetchGoogleSearch(params){
+ const r=await fetch(BOOKS_BASE+"/google-search.php?"+new URLSearchParams(params),{credentials:"omit",signal:AbortSignal.timeout(18000)});
+ const d=await r.json();if(!r.ok)throw Error(typeof d.error==="string"?d.error:"Google Books temporarily unavailable");
+ if(d.version!==1||!Array.isArray(d.books))throw Error("Invalid search response");
+ return d.books.map(b=>({...b,kind:"google"})).filter(b=>publicationId(b.id)&&typeof b.title==="string"&&typeof b.author==="string"&&publicationSource(b));
+}
+export async function fetchGoogleVolume(id){
+ if(!/^[A-Za-z0-9_-]{1,120}$/.test(id))return [];
+ try{const rows=await fetchPublications("google");const row=rows.find(b=>b.id===id);if(row)return [row];}catch{/* Fall back to live lookup. */}
+ return fetchGoogleSearch({id});
+}
+

@@ -10,12 +10,12 @@ import toast from "react-hot-toast";
 import PublicationDetail from "@/components/books/PublicationDetail";
 import BookReviews from "@/components/books/BookReviews";
 import {useBookAccountInternal} from "@/lib/useBookAccount";
-import {publicationKinds,publicationId,fetchPublications} from "@/lib/xeroBooks";
+import {publicationKinds,publicationId,fetchPublications,fetchGoogleVolume} from "@/lib/xeroBooks";
 export default function BookReading(){
   const {kind,id}=useParams(),navigate=useNavigate();
   const isPub=publicationKinds.includes(kind);
   const valid=isPub?publicationId(id):["ebook","audio","modern"].includes(kind)&&(kind==="modern"?modernId(id):validId(id));
-  const {data,isLoading,isError,refetch}=useQuery({queryKey:["xero-reader-catalogue",kind],queryFn:()=>isPub?fetchPublications(kind):fetchBooks(kind),enabled:valid,staleTime:900000,retry:1});
+  const {data,isLoading,isError,refetch}=useQuery({queryKey:["xero-reader-catalogue",kind,kind==="google"?id:null],queryFn:()=>kind==="google"?fetchGoogleVolume(id):isPub?fetchPublications(kind):fetchBooks(kind),enabled:valid,staleTime:900000,retry:1});
   const book=valid&&data?.find(b=>String(b.id)===id);
   const chapterQuery=useQuery({queryKey:["xero-audio-chapters",id],queryFn:()=>fetchAudioChapters(id),enabled:kind==="audio"&&!!book,staleTime:900000,retry:1});
   const key=kind+":"+id;
