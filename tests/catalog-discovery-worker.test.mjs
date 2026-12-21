@@ -67,3 +67,10 @@ test('large discovery searches preserve partial match IDs until the final chunk'
  const done=nextSearchState(cfg,'job','complete',[{kind:'movie',external_id:1},{kind:'tv',external_id:2}]);
  assert.equal(done.search_history[0].count,2);
 });
+test('discovery only looks up candidate IDs in the current batch',async()=>{
+ const cfg={id:'control',enabled:true,authorized:true,auto_all:true,next_page:1},records=[{id:'skip',source:'tmdb',kind:'movie',external_id:3,status:'skipped'}];
+ let reads=0;
+ const db={DiscoveryControl:{filter:async()=>[cfg],update:async(id,data)=>Object.assign(cfg,data)},Video:{list:async()=>[]},Series:{list:async()=>[]},DiscoveryCandidate:{list:async()=>{throw Error('Unexpected full candidate scan')},filter:async(q)=>{reads++;assert.deepEqual(q.external_id.$in,[1,3]);return records.filter(x=>q.external_id.$in.includes(x.external_id));},bulkCreate:async rows=>records.push(...rows)}};
+ const movie=(id,title)=>({id,title,adult:false});await ingestWorkerDiscovery(db,[[movie(1,'Film'),movie(3,'Skipped')],[],[],[]],1);
+ assert.equal(reads,1);assert.equal(records[0].status,'skipped');assert.equal(records[1].status,'approved');
+});

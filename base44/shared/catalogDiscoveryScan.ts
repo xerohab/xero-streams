@@ -48,7 +48,7 @@ export async function discoveryScan(db:any,key:string|undefined,manual=false,now
  try{
   const lists=await Promise.all([tmdbList('movie/now_playing',key,1),tmdbList('tv/on_the_air',key,1),tmdbList('movie/popular',key,page),tmdbList('tv/popular',key,page),tmdbList('movie/upcoming',key,page),tmdbList('tv/airing_today',key,page)]);
   phase='library';
-  const catalog=await getCatalogRows(db);
+  const catalog=await getCatalogRows(db,{pageSize:1000});
   phase='candidate records';
   const {added,existing}=await ingestLists(db,catalog,lists,stamp,false,config.auto_all===true);
   await db.DiscoveryControl.update(config.id,{last_success:stamp,last_error:'',next_page:page===DISCOVERY_PAGE_LIMIT?1:page+1,added_count:added,existing_count:existing});
@@ -56,7 +56,21 @@ export async function discoveryScan(db:any,key:string|undefined,manual=false,now
  }catch(e){const safe=['Metadata provider connection failed','Invalid metadata response','Incomplete library scan','Library scan limit reached'];const msg=e instanceof Error&&(/^Metadata provider returned HTTP \d{3}$/.test(e.message)||safe.includes(e.message))?e.message:'Scan failed during '+phase+'. Retry later.';await db.DiscoveryControl.update(config.id,{last_error:msg});return {status:'error',error:msg};}
 }
 
-async function candidateIndex(db:any){
+async function candidateIndex(db:any,candidates?:any[]){
+ if(candidates&&typeof db.DiscoveryCandidate.filter==='function'){
+  const ids=[...new Set(candidates.map(c=>c.external_id))],map=new Map<string,any[]>(),seen=new Set();
+  for(let i=0;i<ids.length;i+=100){
+   const part=ids.slice(i,i+100);
+   for(let page=0;page<20;page++){
+    const raw=await db.DiscoveryCandidate.filter({source,external_id:{$in:part}},'id',500,page*500);
+    const rows=Array.isArray(raw)?raw:raw?.items;
+    if(!Array.isArray(rows)||rows.length>500||rows.some(r=>!r.id||seen.has(r.id)||!part.includes(r.external_id)))throw Error('Incomplete candidate scan');
+    for(const r of rows){seen.add(r.id);const k=r.source+':'+r.kind+':'+r.external_id;map.set(k,[...(map.get(k)||[]),r]);}
+    if(rows.length<500)break;if(page===19)throw Error('Candidate scan limit reached');
+   }
+  }
+  return map;
+ }
  const map=new Map<string,any[]>(),seen=new Set();
  for(let i=0;i<40;i++){const raw=await db.DiscoveryCandidate.list('id',500,i*500);const page=Array.isArray(raw)?raw:raw?.items;
  if(!Array.isArray(page)||page.length>500||page.some(r=>!r.id||seen.has(r.id)))throw Error('Incomplete candidate scan');
@@ -65,9 +79,9 @@ async function candidateIndex(db:any){
  throw Error('Candidate scan limit reached');
 }
 async function ingestLists(db:any,catalog:any,lists:any[],stamp:string,includeExistingMovies=false,autoAll=false){
- const index=await candidateIndex(db);
   const collected=new Map<string,any>();
   lists.forEach((list,i)=>{const kind=i%2?'tv':'movie';for(const item of list){const data=normalizeCandidate(kind,item);if(data)collected.set(kind+':'+data.external_id,data);}});
+  const index=await candidateIndex(db,[...collected.values()]);
   let added=0,existing=0;const creates:any[]=[];
   for(const candidate of collected.values()){
    const old=index.get(source+':'+candidate.kind+':'+candidate.external_id)||[];
@@ -113,7 +127,7 @@ export async function ingestWorkerDiscovery(db:any,lists:any,page:any,now=new Da
  const expected=Math.max(1,Math.min(DISCOVERY_PAGE_LIMIT,Number(config.next_page)||1));
  if(page!==expected||!Array.isArray(lists)||![4,6].includes(lists.length)||lists.some(list=>!Array.isArray(list)||list.length>20))return {status:'error',error:'Invalid worker metadata batch'};
  const stamp=now.toISOString();await db.DiscoveryControl.update(config.id,{last_attempt:stamp,last_error:''});let phase='library';
- try{const catalog=await getCatalogRows(db);phase='candidate records';const {added,existing}=await ingestLists(db,catalog,lists,stamp,false,config.auto_all===true);
+ try{const catalog=await getCatalogRows(db,{pageSize:1000});phase='candidate records';const {added,existing}=await ingestLists(db,catalog,lists,stamp,false,config.auto_all===true);
  await db.DiscoveryControl.update(config.id,{last_success:stamp,last_error:'',next_page:page===DISCOVERY_PAGE_LIMIT?1:page+1,added_count:added,existing_count:existing});return {status:'ok',added,existing};}
  catch(e){const safe=['Incomplete library scan','Library scan limit reached','Incomplete candidate scan','Candidate scan limit reached'];const msg=e instanceof Error&&safe.includes(e.message)?e.message:'Worker scan failed during '+phase+'.';await db.DiscoveryControl.update(config.id,{last_error:msg});return {status:'error',error:msg};}
 }
@@ -129,7 +143,7 @@ export async function animeDiscoveryScan(db:any,key:string|undefined){
   const pair=await Promise.all([tmdbList('discover/movie',key,page,params),tmdbList('discover/tv',key,page,params)]);
   lists.push(...pair.map(list=>list.filter(item=>item.original_language==='ja'&&Array.isArray(item.genre_ids)&&item.genre_ids.includes(16))));
  }
- const catalog=await getCatalogRows(db);
+ const catalog=await getCatalogRows(db,{pageSize:1000});
  return {status:'ok',scanned:lists.reduce((n,list)=>n+list.length,0),...await ingestLists(db,catalog,lists,new Date().toISOString(),false,cfg.auto_all===true)};
 }
 
@@ -138,7 +152,7 @@ export async function ingestWorkerAnime(db:any,lists:any){
  if(!cfg?.authorized)return {status:'disabled'};
  if(!Array.isArray(lists)||lists.length<2||lists.length>8||lists.length%2!==0||lists.some(list=>!Array.isArray(list)||list.length>20))return {status:'error',error:'Invalid anime metadata batch'};
  const validated=lists.map(list=>list.filter(item=>item?.original_language==='ja'&&Array.isArray(item.genre_ids)&&item.genre_ids.includes(16)));
- const catalog=await getCatalogRows(db);
+ const catalog=await getCatalogRows(db,{pageSize:1000});
  return {status:'ok',scanned:validated.reduce((n,list)=>n+list.length,0),...await ingestLists(db,catalog,validated,new Date().toISOString(),false,cfg.auto_all===true)};
 }
 
@@ -148,7 +162,7 @@ export async function workerSearchResult(db:any,b:any){
  if(!cfg?.authorized||cfg.search_status!=='queued'||b.id!==cfg.search_id)return {status:'ignored'};
  if(b.failed===true){await db.DiscoveryControl.update(cfg.id,nextSearchState(cfg,b.id,'failed',[]));return {status:'failed'};}
  if(!Array.isArray(b.lists)||b.lists.length<2||b.lists.length>24||b.lists.length%2!==0||b.lists.some((list:any)=>!Array.isArray(list)||list.length>20))return {status:'invalid'};
- const catalog=await getCatalogRows(db);
+ const catalog=await getCatalogRows(db,{pageSize:1000});
  const result=await ingestLists(db,catalog,b.lists,new Date().toISOString(),true,cfg.auto_all===true);
  const matches=b.lists.flatMap((list:any[],i:number)=>list.map(item=>normalizeCandidate(i%2?'tv':'movie',item)).filter(Boolean));
  const fresh=await getDiscoveryControl(db),change=nextSearchState(fresh,b.id,b.partial===true?'queued':'complete',matches);
@@ -175,7 +189,7 @@ export async function ingestWorkerWwe(db:any,b:any){
  const groupIndex=Math.max(0,Math.min(WRESTLING_SEARCH_GROUPS.length-1,Number(cfg.wrestling_scan_group)||0));
  const candidates=new Map<string,any>();
  b.lists.forEach((list:any[],i:number)=>list.forEach(item=>{const c=normalizeCandidate(i%2?'tv':'movie',item);const promotion=c&&wrestlingPromotion({...c,genre_ids:item.genre_ids});if(c&&promotion)candidates.set(c.kind+':'+c.external_id,{...c,wrestling_promotion:promotion,wwe:isWweTitle(c)});}));
- const catalog=await getCatalogRows(db),index=await candidateIndex(db),creates=[];
+ const catalog=await getCatalogRows(db,{pageSize:1000}),index=await candidateIndex(db,[...candidates.values()]),creates=[];
  let approved=0;
  for(const c of candidates.values()){
   const old=index.get('tmdb:'+c.kind+':'+c.external_id)||[];

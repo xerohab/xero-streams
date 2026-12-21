@@ -10,7 +10,7 @@ export function retryAfter(e:any):number{
 }
 export function rateLimited(e:any){return Number(e?.response?.status||e?.status)===429;}
 export function budgetDb(db:any,requested:any,usage=emptyUsage()){
- const ceiling:Usage={reads:60,gets:100,creates:60,updates:90,bulk:35,deletes:0};
+ const ceiling:Usage={reads:70,gets:100,creates:60,updates:90,bulk:35,deletes:0};
  const cap=Object.fromEntries(keys.map(k=>[k,Math.min(ceiling[k], Math.max(0,Number.isSafeInteger(requested?.[k])?requested[k]:ceiling[k]))])) as Usage;
  const methods:Record<string,keyof Usage>={list:'reads',filter:'reads',count:'reads',get:'gets',create:'creates',update:'updates',bulkCreate:'bulk',updateMany:'bulk',upsert:'bulk',delete:'deletes',deleteMany:'deletes'};
  const franchiseCache=new Map<string,any>();
