@@ -81,8 +81,8 @@ try{
   const data={key:'media-server',reported_at:new Date().toISOString(),...Object.fromEntries(counts.map(k=>[k,b[k]])),active:b.active.map(a=>({name:a.name,progress:a.progress})),pending:b.pending};
   const old=(await db.ConversionSnapshot.filter({key:'media-server'},'id',1))[0];
   if(old)await db.ConversionSnapshot.update(old.id,data);else await db.ConversionSnapshot.create(data);
-  let publishing=null;try{publishing=await publishDue(db);}catch{/* Independent of health reporting; next report retries. */}
-  return Response.json({ok:true,publishing});
+  // Homepage maintenance is the sole scheduled release publisher.
+  return Response.json({ok:true,publishing:null});
  }
  if(b.action==='conversionStatus'){
   if(u?.role!=='admin')return Response.json({error:'Forbidden'},{status:403});

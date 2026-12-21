@@ -15,7 +15,7 @@ export default async function(req:Request):Promise<Response>{
   if(!Number.isSafeInteger(offset)||offset<0||offset>500000)return Response.json({error:'Invalid offset'},{status:400});
   if(body.since&&(!Number.isFinite(Date.parse(body.since))||Date.parse(body.since)>Date.now()))return Response.json({error:'Invalid date'},{status:400});
   const db=createClientFromRequest(req).asServiceRole.entities;
-  if(body.kind==='organise')return Response.json(await organiseCatalogue(db,12));
+  if(body.kind==='organise')return Response.json(await organiseCatalogue(db,12,body.since));
   if(body.kind==='releases'){const now=new Date();return Response.json({manual:await publishDue(db,now,5,true),imported:await publishImportedDue(db,now,5,true)});}
   if(body.kind==='rankings')return Response.json({rankings:await catalogueRankings(db)});
   const entity=db[kinds[body.kind]], limit=1000;
