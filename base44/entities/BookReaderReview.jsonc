@@ -1,0 +1,49 @@
+{
+  "name": "BookReaderReview",
+  "type": "object",
+  "properties": {
+    "book_key": {
+      "type": "string",
+      "maxLength": 180
+    },
+    "title": {
+      "type": "string",
+      "maxLength": 350
+    },
+    "rating": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5
+    },
+    "review": {
+      "type": "string",
+      "maxLength": 1000
+    }
+  },
+  "required": [
+    "book_key",
+    "title",
+    "rating"
+  ],
+  "rls": {
+    "read": {},
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "created_by_id": "{{user.id}}"
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

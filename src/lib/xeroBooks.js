@@ -10,8 +10,8 @@ export function doabUrl(value, type="source") {
   try { const u=new URL(value);return u.protocol==="https:"&&u.hostname==="directory.doabooks.org"&&!u.username&&!u.password&&u.pathname.startsWith(type==="cover"?"/bitstream/":"/handle/")?u.href:""; } catch{return "";}
 }
 export function libraryPath(book) {
-  const kind=book.kind==="modern"?"modern":book.kind==="audio"?"audio":"ebook";
-  return (kind==="modern"?modernId(book.id):validId(book.id))?"/books/read/"+kind+"/"+book.id:"/books";
+  const kind=publicationKinds.includes(book.kind)?book.kind:book.kind==="modern"?"modern":book.kind==="audio"?"audio":"ebook";
+  return (publicationKinds.includes(kind)?publicationId(book.id):kind==="modern"?modernId(book.id):validId(book.id))?"/books/read/"+kind+"/"+book.id:"/books";
 }
 export async function fetchBooks(kind) {
   const response = await fetch(BOOKS_BASE + "/" + (kind === "audio" ? "audiobooks-v2" : kind === "modern" ? "modern-v1" : "ebooks-v1") + ".json", {credentials:"omit", signal:AbortSignal.timeout(15000)});
@@ -45,4 +45,23 @@ export function splitText(text, max=5500) {
   }
   if(page)pages.push(page);
   return pages;
+}
+export const publicationKinds=["comics","manga","magazines","google"];
+export const publicationId=id=>/^[A-Za-z0-9._-]{1,120}$/.test(String(id))&&id!=="."&&id!=="..";
+export function publicationSource(b){
+ try{const u=new URL(b.source);if(u.protocol!=="https:"||u.username||u.password)return "";if(b.kind==="google")return u.hostname==="books.google.com"&&u.pathname==="/books"?u.href:"";return u.hostname==="archive.org"&&u.pathname==="/details/"+b.id?u.href:"";}catch{return "";}
+}
+export function publicationCover(b){try{const u=new URL(b.cover);return u.protocol==="https:"&&["archive.org","books.google.com","books.googleusercontent.com"].includes(u.hostname)&&!u.username&&!u.password?u.href:"";}catch{return "";}}
+export async function fetchPublications(kind){
+ if(!publicationKinds.includes(kind))throw Error("Invalid publication type");
+ const r=await fetch(BOOKS_BASE+"/"+kind+"-v1.json",{credentials:"omit",signal:AbortSignal.timeout(15000)});
+ if(kind==="google"&&r.status===404)return [];
+ if(!r.ok)throw Error("Publication catalogue unavailable");
+ const d=await r.json();if(d.version!==1||!Array.isArray(d.books))throw Error("Invalid publication index");
+ return d.books.map(b=>({...b,kind})).filter(b=>publicationId(b.id)&&typeof b.title==="string"&&typeof b.author==="string"&&publicationSource(b));
+}
+export function seriesName(b){
+ if(b.series)return b.series;
+ const m=b.title?.match(/^(.{3,100}?)[,:\s]+(?:volume|vol\.|book|part|issue)\s+(?:[0-9]+|[IVXLCDM]+)\b/i);
+ return m?m[1].trim():"";
 }
