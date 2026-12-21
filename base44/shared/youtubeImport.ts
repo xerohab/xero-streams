@@ -22,7 +22,7 @@ export const youtubePromotion:Record<string,string[]> = {
  'UCP-4lLGDIhD9fetRqtnUyuA':['NJPW'],
  'UC4_uDa6w1kOyzsikIzReCKQ':['Others','Ring of Honor'],
  'UCSHCTJS2P4Hvu_reLKtiT6g':['NWA'],
- 'UCMA4MOXJ3L5K9jKEDyFX6LQ':['Others','Lucha Libre AAA'],
+ 'UCMA4MOXJ3L5K9jKEDyFX6LQ':['WWE','Lucha Libre AAA'],
  'UC3lOpKjW4_j4PGXWLNTt4iQ':['Others','CMLL'],
 };
 export const validYoutubeId=(id:unknown):id is string=>typeof id==='string'&&/^[A-Za-z0-9_-]{11}$/.test(id);

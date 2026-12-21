@@ -111,6 +111,16 @@ export async function wrestlingGroup(db:any,c:any,meta:any){
  if(!promotion||!WRESTLING_SECTIONS.includes(promotion))return null;
  const art=meta.cover_image||meta.thumbnail_url||'';
  const root=await group(db,'Wrestling',null,art);
+ // AAA is displayed within WWE, while keeping its own event and show collections.
+ const aaaTitle=normalizeTitle(meta.title||c.title);
+ if((promotion==='Others'||promotion==='WWE')&&/^(?:aaa|lucha libre aaa)\b/.test(aaaTitle)){
+  const wwe=await group(db,'WWE',root.id,art||root.cover_image||'');
+  const aaa=await group(db,'Lucha Libre AAA',wwe.id,art||wwe.cover_image||'');
+  const fallback=art||aaa.cover_image||wwe.cover_image||'';
+  if(c.kind==='tv')return group(db,meta.title,aaa.id,fallback);
+  const events=await group(db,'Lucha Libre AAA Events & PPVs',aaa.id,fallback);
+  return group(db,/\blucha libre world cup\b/.test(aaaTitle)?'Lucha Libre World Cup':'Other Lucha Libre AAA Events',events.id,fallback);
+ }
  let section=await group(db,promotion,root.id,art||root.cover_image||'');
  if(promotion==='Others'){
   const t=normalizeTitle(meta.title);

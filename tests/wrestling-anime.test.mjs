@@ -35,3 +35,11 @@ test('wrestling collections keep existing artwork and inherit artwork for blank 
  assert.equal(show.cover_image,'dynamite.jpg');
  assert.equal(rows.find(r=>r.id===show.parent_id).title,'AEW Weekly');
 });
+test('AAA retains its existing event branch under WWE rather than recreating under Others',async()=>{
+ const {wrestlingGroup}=await import('../base44/shared/wrestling.ts');
+ const rows=[{id:'root',title:'Wrestling'},{id:'wwe',title:'WWE',parent_id:'root'},{id:'aaa',title:'Lucha Libre AAA',parent_id:'wwe'},{id:'events',title:'Lucha Libre AAA Events & PPVs',parent_id:'aaa'},{id:'wc',title:'Lucha Libre World Cup',parent_id:'events'}];
+ const db={Franchise:{filter:async q=>rows.filter(r=>Object.entries(q).every(([k,v])=>r[k]===v)),create:async d=>{const r={...d,id:'new'+rows.length};rows.push(r);return r;},update:async(id,d)=>Object.assign(rows.find(r=>r.id===id),d)}};
+ const c={kind:'movie',title:'AAA Lucha Libre World Cup 2015',wrestling_promotion:'Others'};
+ assert.equal((await wrestlingGroup(db,c,{title:c.title})).id,'wc');
+ assert.equal(rows.filter(r=>r.title==='Lucha Libre AAA').length,1);
+});
