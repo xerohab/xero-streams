@@ -22,10 +22,10 @@ films('Marvel',[['Black Widow',2021],['Eternals',2021],['Shang-Chi and the Legen
 const marvelBranches=['Avengers','Spider-Man','Iron Man','Captain America','Thor','Doctor Strange','Guardians of the Galaxy','Ant-Man','Black Panther','Captain Marvel','Marvel Rising','X-Men','Deadpool','Fantastic Four'];
 const shows:Record<string,string>={};
 function show(branch:string,names:string[]){for(const title of names)shows[norm(title)]=branch;}
-show('Spider-Man',['The Spectacular Spider-Man','Spider-Man Unlimited','Spider-Man and His Amazing Friends','Spider-Man: The New Animated Series','Your Friendly Neighborhood Spider-Man',"Marvel's Spider-Man' Origin Short","Marvel's Spider-Man",'Spider-Man Safety Series']);
-show('Iron Man',['Iron Man: Armored Adventures','Iron Man: Extremis','Iron Man and His Awesome Friends','Meet Iron Man and His Awesome Friends','Iron Man y su superequipo']);
+show('Spider-Man',['Spider-Man','The Spectacular Spider-Man','Spider-Man Unlimited','Spider-Man and His Amazing Friends','Spider-Man: The New Animated Series','Your Friendly Neighborhood Spider-Man',"Marvel's Spider-Man' Origin Short","Marvel's Spider-Man",'Spider-Man Safety Series']);
+show('Iron Man',['Iron Man','Iron Man: Armored Adventures','Iron Man: Extremis','Iron Man and His Awesome Friends','Meet Iron Man and His Awesome Friends','Iron Man y su superequipo']);
 show('Thor',['Thor & Loki: Blood Brothers']);
-show('X-Men',['X-Men: Pryde of the X-Men','X-Men: The Animated Series','X-Men ’97','X-Men: Evolution','Wolverine and the X-Men']);
+show('X-Men',['X-Men','X-Men: Pryde of the X-Men','X-Men: The Animated Series','X-Men ’97','X-Men: Evolution','Wolverine and the X-Men']);
 for(const title of ["Marvel's The Defenders","Marvel's The Punisher","Marvel's Agents of S.H.I.E.L.D.","Marvel's Daredevil","Marvel's Jessica Jones","Marvel's Luke Cage","Marvel's Iron Fist",'WandaVision','Loki','Hawkeye','Moon Knight','She-Hulk: Attorney at Law','Ms. Marvel','Secret Invasion','The Falcon and the Winter Soldier','Agatha All Along','What If...?','Echo','Daredevil: Born Again'])show(title,[title]);
 const otherGroups:Array<[string,RegExp]>=[
  ['The Lord of the Rings',/^the lord of the rings (the fellowship of the ring|the two towers|the return of the king|the war of the rohirrim)$/],
@@ -64,7 +64,7 @@ export async function allFranchises(db:any){
  }throw Error('Franchise scan limit');
 }
 export function lookupGroup(franchises:any[],g:Group){
- const roots=franchises.filter(f=>!f.is_adult&&!f.parent_id&&norm(f.title)===norm(g.root));
+ const roots=franchises.filter(f=>!f.is_adult&&(g.root!==MARVEL||!f.parent_id)&&norm(f.title)===norm(g.root));
  if(roots.length!==1)return {root:null,branch:null,ambiguous:roots.length>1};
  const root=roots[0];if(!g.branch||norm(g.branch)===norm(g.root))return {root,branch:root,ambiguous:false};
  const children=franchises.filter(f=>!f.is_adult&&f.parent_id===root.id&&norm(f.title)===norm(g.branch));
@@ -94,6 +94,12 @@ export async function organiseCatalogue(db:any,limit=12){
   if(f.parent_id||f.is_adult)continue;
   const g=curatedGroup(f,'franchise');if(!g)continue;
   const found=lookupGroup(franchises,g);if(!found.root||found.ambiguous||found.root.id===f.id)continue;
+  const seriesMembers=catalog.tv.filter(x=>x.franchise_id===f.id);
+  const filmMembers=catalog.movie.filter(x=>x.franchise_id===f.id);
+  const verified=seriesMembers.some(x=>curatedGroup(x,'series')?.root===MARVEL)||filmMembers.some(x=>curatedGroup(x,'movie')?.root===MARVEL);
+  // Do not move a root merely because its name is similar; require known members
+  // and do not move a mixed-content franchise under Marvel.
+  if(!verified||seriesMembers.some(x=>curatedGroup(x,'series')?.root!==MARVEL)||filmMembers.some(x=>curatedGroup(x,'movie')?.root!==MARVEL))continue;
   if(found.branch&&found.branch.id!==f.id){
    // A same-name established branch already exists. Move only exact show
    // members of the duplicate root; leave unknown members and the old record.
