@@ -24,6 +24,12 @@
     },
     "candidate_digest": {
       "type": "string"
+    },
+    "exclusive_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
     }
   },
   "required": [

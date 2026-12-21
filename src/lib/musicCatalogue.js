@@ -13,9 +13,9 @@ export async function fetchMusicCatalogue() {
   const response = await fetch(MUSIC_URL, {credentials: "omit", signal: AbortSignal.timeout(12000), cache: "no-cache"});
   if (!response.ok) throw Error("Music catalogue unavailable");
   const data = await response.json();
-  let custom=[];
-  try {const extra=await fetch("https://vids2.hab-lounge.com/xero-music-custom/selected-v1.json",{credentials:"omit",signal:AbortSignal.timeout(10000),cache:"no-cache"});if(extra.ok)custom=usableMusicRows(await extra.json());}catch{/* Public artist catalogue remains usable if custom feed is temporarily unavailable. */}
-  return { tracks: usableMusicRows({...data,tracks:[...data.tracks,...custom]}), artists: Array.isArray(data.artists)?data.artists:[], updated: data.generated_at };
+  let custom=[],customArtists=[],exclusiveIds=["UCE_-_lqqTBDk-X7RCUEGgnQ"];
+  try {const extra=await fetch("https://vids2.hab-lounge.com/xero-music-custom/selected-v1.json",{credentials:"omit",signal:AbortSignal.timeout(10000),cache:"no-cache"});if(extra.ok){const d=await extra.json();custom=usableMusicRows(d);customArtists=Array.isArray(d.artists)?d.artists:[];if(Array.isArray(d.exclusive_ids))exclusiveIds=[...new Set([...exclusiveIds,...d.exclusive_ids])];}}catch{/* Public artist catalogue remains usable if custom feed is temporarily unavailable. */}
+  return { tracks: usableMusicRows({...data,tracks:[...data.tracks,...custom]}), artists: [...(Array.isArray(data.artists)?data.artists:[]),...customArtists], exclusiveIds, updated: data.generated_at };
 }
 export function filterMusic(rows, query, artist) {
   const words = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
