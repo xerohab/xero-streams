@@ -19,9 +19,8 @@ test('health upload batches video lookup and skips duplicate, stale, and replaye
     } },
     StreamHealthResult: {
       filter: async ({video_id}) => {
-        if (video_id === 'replayed') return [{ revision: 'r', status: 'reachable', checked_at: checkedAt, http_status: 206 }];
-        if (video_id === 'newer') return [{ checked_at: '2025-02-01T00:00:00.000Z' }];
-        return [];
+        assert.deepEqual(video_id.$in, ['fresh','replayed','newer','changed']);
+        return [{video_id:'replayed', revision:'r', status:'reachable', checked_at:checkedAt, http_status:206}, {video_id:'newer',checked_at:'2025-02-01T00:00:00.000Z'}];
       },
       create: async row => saved.push(row),
     },
