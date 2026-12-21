@@ -1,3 +1,4 @@
+import {homeSnapshotQuery} from "@/lib/homepageSnapshot";
 import {splitCatalogue} from '@/lib/upcomingRelease';
 import {wrestlingFranchiseIds} from '@/lib/wrestlingCatalogue';
 import {partitionAnime} from '@/lib/animeCatalogue';
@@ -13,9 +14,13 @@ export default function useHomeCatalog() {
   const profile = context?.activeProfile;
   const pending = Boolean(context?.loading || (context?.user && !profile));
   const kids = Boolean(profile?.is_kids);
-  const { data: videos = [], isLoading: loadingVideos } = useQuery({ ...mediaCatalogueQuery(base44, "videos", kids ? profile.id : null, pending), enabled: !pending });
-  const { data: series = [], isLoading: loadingSeries } = useQuery({ ...mediaCatalogueQuery(base44, "series", kids ? profile.id : null, pending), enabled: !pending });
-  const { data: franchises = [], isLoading: loadingFranchises } = useQuery({ queryKey: ["cinema_catalog", "franchises"], enabled: !pending && !kids, queryFn: () => loadMediaRecords(base44.entities.Franchise, "-created_date", 1000) });
+  const snapshot = useQuery({...homeSnapshotQuery,enabled:!pending&&!kids});
+  const shared = !kids&&!pending?snapshot.data:null;
+  const fallback = !pending&&(kids||(!shared&&snapshot.isError));
+  const { data: liveVideos = [], isLoading: loadingVideos } = useQuery({ ...mediaCatalogueQuery(base44, "videos", kids ? profile.id : null, pending), enabled: fallback, staleTime:120000 });
+  const { data: liveSeries = [], isLoading: loadingSeries } = useQuery({ ...mediaCatalogueQuery(base44, "series", kids ? profile.id : null, pending), enabled: fallback, staleTime:120000 });
+  const { data: liveFranchises = [], isLoading: loadingFranchises } = useQuery({ queryKey: ["cinema_catalog", "franchises"], enabled: fallback && !kids, staleTime:900000, queryFn: () => loadMediaRecords(base44.entities.Franchise, "-created_date", 1000) });
+  const videos=shared?.videos||liveVideos, series=shared?.series||liveSeries, franchises=shared?.franchises||liveFranchises;
   const { data: user } = useQuery({ queryKey: ["current_user"], queryFn: () => base44.auth.me().catch(() => null), staleTime: 0 });
   const rows = user?.homepage_rows || ["hero", "continue_watching", "latest", "tv", "movies"];
   const safeVideos = videos.filter((v) => !v.is_adult && (!kids||allowsKidsContent(v)));
@@ -44,5 +49,5 @@ export default function useHomeCatalog() {
     })
     .slice(0, 5);
 
-  return { user, rows, isLoading: pending || loadingVideos || loadingSeries || loadingFranchises, heroSlides, videos: safeVideos, series: safeSeries, franchises:kids?[]:franchises, latest, tv, movies, anime, standaloneMovies:movies.filter(i=>!i.data.franchise_id||!franchises.some(f=>f.id===i.data.franchise_id)||kids), standaloneTv:tv.filter(i=>!i.data.franchise_id||!franchises.some(f=>f.id===i.data.franchise_id)||kids), movieFranchises, tvFranchises };
+  return { user, rows, snapshot: shared, snapshotFallback: fallback, isLoading: pending || (!kids&&!shared&&snapshot.isLoading) || loadingVideos || loadingSeries || loadingFranchises, heroSlides, videos: safeVideos, series: safeSeries, franchises:kids?[]:franchises, latest, tv, movies, anime, standaloneMovies:movies.filter(i=>!i.data.franchise_id||!franchises.some(f=>f.id===i.data.franchise_id)||kids), standaloneTv:tv.filter(i=>!i.data.franchise_id||!franchises.some(f=>f.id===i.data.franchise_id)||kids), movieFranchises, tvFranchises };
 }

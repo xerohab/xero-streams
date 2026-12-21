@@ -18,7 +18,8 @@ import "@/components/browse/HomeCinema.css";
 export default function Home() {
   const catalog = useHomeCatalog();
   const discovery = buildDiscoveryRows(catalog);
-  const {data:curated=[]}=useQuery({queryKey:["curated-home"],queryFn:()=>base44.entities.CuratedCollection.filter({enabled:true},"sort_order",50),retry:false});
+  const {data:liveCurated=[]}=useQuery({queryKey:["curated-home"],queryFn:()=>base44.entities.CuratedCollection.filter({enabled:true},"sort_order",50),enabled:catalog.snapshotFallback,staleTime:900000,retry:false});
+  const curated=catalog.snapshot?.curated||liveCurated;
   const lookup=new Map([...catalog.movies,...catalog.tv,...catalog.movieFranchises,...catalog.tvFranchises].map(i=>[i.type+":"+i.data.id,i]));
   const navigate = useNavigate();
   const [selected, setSelected] = useState("movies");
@@ -27,8 +28,8 @@ export default function Home() {
   const tabs=[...(showMovies?["movies"]:[]),...(showTv?["tv"]:[]),"anime"];
   const active=tabs.includes(selected)?selected:tabs[0];
   const surprise = catalog.videos.filter(v => !v.series_id && !v.is_adult && !v.coming_soon && hasPlaybackSource(v) && !["book", "episode"].includes(v.content_type));
-  const [rankings,setRankings]=useState([]);
-  useEffect(()=>{let live=true;base44.functions.invoke("streamingCommunity",{action:"rankings"}).then(r=>{if(live)setRankings(r.data.rankings||[])}).catch(()=>{});return()=>{live=false};},[]);
+  const {data:liveRankings=[]}=useQuery({queryKey:["home-rankings"],queryFn:async()=>(await base44.functions.invoke("streamingCommunity",{action:"rankings"})).data.rankings||[],enabled:catalog.snapshotFallback,staleTime:1800000,retry:false});
+  const rankings=catalog.snapshot?.rankings||liveRankings;
   const rankedItems=rankings.map(({key})=>[...catalog.movies,...catalog.tv].find(i=>key===(i.type==="series"?"series:":"video:")+i.data.id)).filter(Boolean).slice(0,10);
   const [,refreshHistory]=useState(0);
   useEffect(()=>{const refresh=()=>refreshHistory(n=>n+1);for(const event of ["xero-profile-changed","xero-progress-updated","storage"])window.addEventListener(event,refresh);return()=>{for(const event of ["xero-profile-changed","xero-progress-updated","storage"])window.removeEventListener(event,refresh);};},[]);
