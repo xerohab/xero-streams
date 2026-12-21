@@ -24,7 +24,20 @@ export function budgetDb(db:any,requested:any,usage=emptyUsage()){
     if(cached&&franchiseCache.has(cacheKey))return franchiseCache.get(cacheKey);
     if(kind){if(usage[kind]>=cap[kind])throw new ImportBudgetStop();usage[kind]++;}
     const r=await fn.apply(obj,args);
-    if(entity==='Franchise'){if(cached)franchiseCache.set(cacheKey,r);else if(kind&&kind!=='gets')franchiseCache.clear();}
+    if(entity==='Franchise'){
+     if(cached)franchiseCache.set(cacheKey,r);
+     else if(method==='create'&&r?.id){
+      // A new child must invalidate its own title, sibling and full-list query,
+      // but does not invalidate unrelated already-verified parent lookups.
+      for(const key of franchiseCache.keys()){
+       const [op,params]=JSON.parse(key),q=params[0];
+       const compatible=op==='list'||!q||Object.entries(q).every(([k,v]:any)=>v?.$in?Array.isArray(v.$in)&&v.$in.includes(r[k]):r[k]===v);
+       if(compatible)franchiseCache.delete(key);
+      }
+     }else if(method==='update'&&args[1]&&Object.keys(args[1]).every(k=>k==='cover_image')){
+      for(const [key,value] of franchiseCache){if(Array.isArray(value))franchiseCache.set(key,value.map((v:any)=>v.id===args[0]?{...v,...args[1]}:v));else franchiseCache.delete(key);}
+     }else if(kind&&kind!=='gets')franchiseCache.clear();
+    }
     return r;
    };
   }});
