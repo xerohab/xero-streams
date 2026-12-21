@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Menu, X, HomeIcon, Film, Tv, BookOpen, Crown, CalendarDays, Users } from "lucide-react";
+import { Menu, X, HomeIcon, Film, Tv, BookOpen, Crown, CalendarDays, Users, Music2 } from "lucide-react";
+import { useProfile } from "@/lib/ProfileContext";
 import { Button } from "@/components/ui/button";
 
 const LINKS = [
@@ -8,6 +9,7 @@ const LINKS = [
   { to: "/movies", label: "Movies", Icon: Film },
   { to: "/tv-series", label: "TV Series", Icon: Tv },
   { to: "/anime", label: "Anime", Icon: Tv },
+  { to: "/music", label: "Music", Icon: Music2 },
   { to: "/books", label: "Books", Icon: BookOpen },
   { to: "/community", label: "Community", Icon: Users },
   { to: "/releases", label: "Release Calendar", Icon: CalendarDays },
@@ -18,6 +20,7 @@ export default function MobileMenu({ onPremium }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   const { pathname } = useLocation();
+  const { activeProfile } = useProfile() || {};
 
   useEffect(() => setOpen(false), [pathname]);
   useEffect(() => {
@@ -38,7 +41,7 @@ export default function MobileMenu({ onPremium }) {
       </Button>
       {open && (
         <nav aria-label="Main menu" className="absolute right-0 z-50 mt-3 w-52 overflow-hidden rounded-lg border border-border bg-card py-1 shadow-xl animate-in fade-in zoom-in-95">
-          {LINKS.map(({ to, label, Icon }) => (
+          {LINKS.filter(l=>l.to!=="/music"||!activeProfile?.is_kids).map(({ to, label, Icon }) => (
             <Link key={to} to={to} className={`${item} ${pathname === to ? "font-bold text-primary" : "text-foreground"}`}><Icon className="h-4 w-4" />{label}</Link>
           ))}
           <button type="button" onClick={() => { setOpen(false); onPremium(); }} className={`${item} w-full border-t border-border/50 text-left text-foreground sm:hidden`}><Crown className="h-4 w-4 text-primary" />Premium</button>

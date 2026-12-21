@@ -17,6 +17,7 @@ import SeriesDetail from '@/pages/SeriesDetail';
 import MoviesBrowse from '@/pages/MoviesBrowse';
 import SeriesBrowse from '@/pages/SeriesBrowse';
 import AnimeBrowse from '@/pages/AnimeBrowse';
+import Music from '@/pages/Music';
 import Search from '@/pages/Search';
 import FranchiseDetail from '@/pages/FranchiseDetail';
 import MovieDetail from '@/pages/MovieDetail';
@@ -42,7 +43,7 @@ function ProfileRouteGate(){
  const {user}=useAuth(),{activeProfile,loading}=useProfile()||{},location=useLocation();
  if(user&&loading)return <div className="fixed inset-0 bg-background" role="status" aria-label="Loading"><div className="h-0.5 w-full overflow-hidden bg-muted"><div className="h-full w-1/3 animate-pulse bg-primary"/></div></div>;
  if(user&&!activeProfile&&!["/privacy","/terms","/callback"].includes(location.pathname.toLowerCase()))return <Navigate to="/profiles" replace state={{from:location.pathname+location.search}}/>;
- if(activeProfile?.is_kids&&["/community","/admin","/leaks","/leaks/section","/cast","/books","/dashboard","/franchise","/donate"].includes(location.pathname.toLowerCase().replace(/\/+$/,"")))return <Navigate to="/" replace/>;
+ if(activeProfile?.is_kids&&["/music","/community","/admin","/leaks","/leaks/section","/cast","/books","/dashboard","/franchise","/donate"].includes(location.pathname.toLowerCase().replace(/\/+$/,"")))return <Navigate to="/" replace/>;
  if(activeProfile?.is_kids&&location.pathname.toLowerCase().startsWith("/dl/"))return <Navigate to="/" replace/>;
  return <Outlet/>;
 }
@@ -104,6 +105,7 @@ const AuthenticatedApp = () => {
       <Route path="/movies" element={<MoviesBrowse />} />
       <Route path="/tv-series" element={<SeriesBrowse />} />
       <Route path="/anime" element={<AnimeBrowse />} />
+      <Route path="/music" element={<Music />} />
       <Route path="/search" element={<Search />} />
       <Route path="/franchise" element={<FranchiseDetail />} />
       <Route path="/movie" element={<MovieDetail />} />

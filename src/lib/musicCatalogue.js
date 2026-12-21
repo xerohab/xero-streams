@@ -1,0 +1,21 @@
+export const MUSIC_URL = "https://vids2.hab-lounge.com/xero-home-cache/music-v1.json";
+export const validMusicId = id => typeof id === "string" && /^[A-Za-z0-9_-]{11}$/.test(id);
+export function usableMusicRows(data, now = Date.now()) {
+  if (data?.version !== 1 || !Array.isArray(data.tracks) || !Number.isFinite(Date.parse(data.generated_at))) throw Error("Music catalogue unavailable");
+  const unique = new Map();
+  for (const track of data.tracks) {
+    if (!validMusicId(track.id) || typeof track.title !== "string" || typeof track.artist !== "string" || !Number.isFinite(track.checked_at) || now - track.checked_at * 1000 > 25 * 86400000) continue;
+    if (!unique.has(track.id)) unique.set(track.id, track);
+  }
+  return [...unique.values()].sort((a,b) => String(b.published_at).localeCompare(String(a.published_at)));
+}
+export async function fetchMusicCatalogue() {
+  const response = await fetch(MUSIC_URL, {credentials: "omit", signal: AbortSignal.timeout(12000), cache: "no-cache"});
+  if (!response.ok) throw Error("Music catalogue unavailable");
+  const data = await response.json();
+  return { tracks: usableMusicRows(data), updated: data.generated_at };
+}
+export function filterMusic(rows, query, artist) {
+  const words = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  return rows.filter(t => (!artist || t.artist === artist) && words.every(w => (t.title + " " + t.artist).toLowerCase().includes(w)));
+}
