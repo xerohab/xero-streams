@@ -230,7 +230,7 @@ export async function ingestApproved(db:any,b:any){
  const save=(data:any)=>db.DiscoveryCandidate.update(row.id,{...countFields,...data,import_updated:stamp,import_error:''});
  try{
  if(row.kind==='movie'){
-  const catalog=await getCatalogRows(db);
+  const catalog=await getCatalogRows(db,{movieOnly:true,pageSize:1000});
   const own=catalog.movie.filter(v=>v.discovery_import_id===row.id);
   if(own.length>1)throw Error('Duplicate import records');
   if(!own.length&&isExisting(row,catalog.movie)){await save({status:'existing'});return {status:'existing'};}

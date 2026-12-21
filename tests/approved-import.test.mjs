@@ -242,3 +242,16 @@ test('general lane supplies four eligible jobs of either media type without mixi
   assert.equal(q.jobs.length,4);assert.ok(q.jobs.every(j=>j.kind===kind&&j.id!=='wrestling'));
  }
 });
+
+test('movie import scans only movies, in larger bounded pages, and still detects duplicates on later pages',async()=>{
+ const {db,data}=mock(candidate('movie',42));
+ const pages=[];
+ db.Series.list=async()=>{throw Error('Movie import must not scan TV series');};
+ db.Video.filter=async(q,sort,limit,offset)=>{
+  assert.equal(limit,1000);pages.push(offset);
+  if(offset===0)return Array.from({length:1000},(_,i)=>({id:'m'+i,title:'Unrelated '+i,content_type:'movie'}));
+  return [{id:'existing',title:'Example',tmdb_id:42,content_type:'movie'}];
+ };
+ const result=await ingestApproved(db,{id:'c',detail:{id:42,adult:false,title:'Example',release_date:'2020-01-01'}});
+ assert.equal(result.status,'existing');assert.deepEqual(pages,[0,1000]);assert.equal(data.Video.length,0);
+});
