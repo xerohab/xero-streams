@@ -28,6 +28,7 @@ import Leaks from '@/pages/Leaks';
 import LeaksSection from '@/pages/LeaksSection';
 import CastPlayer from '@/pages/CastPlayer';
 import Books from '@/pages/Books';
+import BookReading from '@/pages/BookReading';
 import PurchaseCallback from '@/pages/PurchaseCallback';
 import DownloadProxy from '@/pages/DownloadProxy';
 import PrivacyPolicy from '@/pages/PrivacyPolicy';
@@ -117,6 +118,7 @@ const AuthenticatedApp = () => {
       <Route path="/leaks/section" element={<LeaksSection />} />
       <Route path="/cast" element={<CastPlayer />} />
       <Route path="/books" element={<Books />} />
+      <Route path="/books/read/:kind/:id" element={<BookReading />} />
       <Route path="/callback" element={<PurchaseCallback />} />
       <Route path="/dl/:type/:id/*" element={<DownloadProxy />} />
       <Route path="/privacy" element={<PrivacyPolicy />} />
