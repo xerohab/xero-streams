@@ -27,7 +27,7 @@ import FrameXTVPlayer from "@/components/browse/FrameXTVPlayer";
 import VidyPlayer from "@/components/browse/VidyPlayer";
 import NontongoPlayer from "@/components/browse/NontongoPlayer";
 import {nontongoUrl} from "@/lib/nontongo";
-import {playbackServerState} from "@/lib/playbackServers";
+import {playbackServerState,allowUnsandboxedDiagnostic} from "@/lib/playbackServers";
 import {vidyUrl} from "@/lib/vidy";
 import EpisodeDiscussion from "@/components/browse/EpisodeDiscussion";
 import SubtitleSettings from "@/components/browse/SubtitleSettings";
@@ -278,7 +278,8 @@ export default function Watch() {
   const {server:playerServer,available:serverAvailable}=playbackServerState({local:Boolean(localSource),external:Boolean(frameEmbed),vidy:hasVidy,nontongo:hasNontongo,selected:currentChoice?.server});
   const playbackSource=playerServer===1&&serverAvailable?localSource:null;
   const usingFrame=playerServer!==1&&serverAvailable&&Boolean(frameEmbed);
-  const selectServer=server=>setPlayerChoice(choice=>({key:playerKey,server,attempt:(choice?.key===playerKey?choice.attempt||0:0)+1}));
+  const unsandboxedTest=allowUnsandboxedDiagnostic(user?.role,currentChoice);
+  const selectServer=(server,test=false)=>setPlayerChoice(choice=>({key:playerKey,server,unsandboxedTest:server===2&&test===true&&user?.role==="admin",attempt:(choice?.key===playerKey?choice.attempt||0:0)+1}));
 
   // HLS hook — stop local playback when cast overlay is open
   const hlsSrc = (() => {
@@ -589,7 +590,7 @@ export default function Watch() {
                   </div>
                 </div>
               ) : usingFrame ? (
-                frameEmbed.provider==='youtube' && /^[A-Za-z0-9_-]{11}$/.test(frameEmbed.youtube_id||'') ? <iframe key={frameEmbed.youtube_id} src={'https://www.youtube-nocookie.com/embed/'+frameEmbed.youtube_id+'?rel=0'} title={video.title} className="w-full h-full" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen/> : playerServer===4 ? <NontongoPlayer key={playerKey+":4:"+(currentChoice?.attempt||0)} mapping={frameEmbed} video={video}/> : playerServer===3 ? <VidyPlayer key={playerKey+":3:"+(currentChoice?.attempt||0)} mapping={frameEmbed} video={video} profileId={playbackProfileId}/> : <FrameXTVPlayer key={playerKey+":2:"+(currentChoice?.attempt||0)} mapping={frameEmbed} video={video} profileId={playbackProfileId} canReport={Boolean(user)}/>
+                frameEmbed.provider==='youtube' && /^[A-Za-z0-9_-]{11}$/.test(frameEmbed.youtube_id||'') ? <iframe key={frameEmbed.youtube_id} src={'https://www.youtube-nocookie.com/embed/'+frameEmbed.youtube_id+'?rel=0'} title={video.title} className="w-full h-full" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen/> : playerServer===4 ? <NontongoPlayer key={playerKey+":4:"+(currentChoice?.attempt||0)} mapping={frameEmbed} video={video}/> : playerServer===3 ? <VidyPlayer key={playerKey+":3:"+(currentChoice?.attempt||0)} mapping={frameEmbed} video={video} profileId={playbackProfileId}/> : <FrameXTVPlayer key={playerKey+":2:"+(currentChoice?.attempt||0)} mapping={frameEmbed} video={video} profileId={playbackProfileId} canReport={Boolean(user)} unsandboxedTest={unsandboxedTest}/>
               ) : embedUrl ? (
                 <iframe
                   src={embedUrl}
@@ -713,7 +714,7 @@ export default function Watch() {
           <div className="flex flex-wrap items-center gap-2 py-2" role="group" aria-label="Playback server">
             {[1,2,3,4].map(n=><button key={n} type="button" aria-pressed={playerServer===n} onClick={()=>selectServer(n)} className={"rounded border px-3 py-1.5 text-xs font-semibold transition-colors "+(playerServer===n?"border-primary bg-primary/15 text-primary":"border-border bg-muted/40 hover:border-primary/60")}>{"Server "+n}{n===4&&<span className="ml-1 text-amber-500"> · Contains pop-up ads</span>}</button>)}
           </div>
-          {usingFrame&&playerServer===2&&frameEmbed?.provider==="framextv"&&<div className="flex flex-wrap items-center gap-2 pb-2 text-xs text-muted-foreground"><span>If Server 2 cannot play in the protected player, choose another server.</span>{hasVidy&&<button type="button" className="rounded border border-border px-2 py-1" onClick={()=>selectServer(3)}>Switch to Server 3</button>}<button type="button" className="rounded border border-border px-2 py-1" onClick={()=>selectServer(2)}>Retry Server 2</button></div>}
+          {usingFrame&&playerServer===2&&frameEmbed?.provider==="framextv"&&<div className="flex flex-wrap items-center gap-2 pb-2 text-xs text-muted-foreground"><span>If Server 2 cannot play in the protected player, choose another server.</span>{hasVidy&&<button type="button" className="rounded border border-border px-2 py-1" onClick={()=>selectServer(3)}>Switch to Server 3</button>}<button type="button" className="rounded border border-border px-2 py-1" onClick={()=>selectServer(2)}>Retry Server 2</button>{user?.role==="admin"&&<><button type="button" className="rounded border border-amber-500 px-2 py-1 text-amber-500" onClick={()=>selectServer(2,!unsandboxedTest)}>{unsandboxedTest?"Restore sandbox":"Test without sandbox (admin only)"}</button>{unsandboxedTest&&<span role="alert" className="text-amber-500">Test mode: this external player may open pop-ups or redirect this tab. Choose Restore sandbox when finished.</span>}</>}</div>}
           {usingFrame&&playerServer===4&&<p role="status" className="pb-2 text-xs text-amber-500">Contains pop-up ads. Pop-ups and redirects are restricted for your safety. If playback fails, choose another server.</p>}
           {!usingFrame&&autoplayBlocked && !playerUnavailable && <button className="xero-action px-3 py-2" onClick={()=>videoRef.current?.play().then(()=>setAutoplayBlocked(false)).catch(()=>{})}>Play video</button>}
           {!usingFrame&&castNotice && !kids && <p role="status" className="py-2 text-sm text-muted-foreground">{castNotice}</p>}

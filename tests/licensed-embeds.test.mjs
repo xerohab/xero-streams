@@ -88,3 +88,12 @@ test('four server selection defaults local then external and never silently swit
  assert.deepEqual(playbackServerState({local:true,selected:4}),{server:4,available:false});
  assert.deepEqual(playbackServerState({external:true,nontongo:true,selected:4}),{server:4,available:true});
 });
+
+test('unsandboxed Server 2 diagnostics are admin-only and never inherited by another server',async()=>{
+ const {allowUnsandboxedDiagnostic}=await import('../src/lib/playbackServers.js');
+ assert.equal(allowUnsandboxedDiagnostic('admin',{server:2,unsandboxedTest:true}),true);
+ assert.equal(allowUnsandboxedDiagnostic('user',{server:2,unsandboxedTest:true}),false);
+ assert.equal(allowUnsandboxedDiagnostic('admin',{server:3,unsandboxedTest:true}),false);
+ assert.equal(allowUnsandboxedDiagnostic('admin',{server:2}),false);
+ assert.equal(Boolean(allowUnsandboxedDiagnostic(null,null)),false);
+});
