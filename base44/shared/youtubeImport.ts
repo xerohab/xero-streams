@@ -4,10 +4,31 @@ import {getDiscoveryControl} from './catalogDiscoveryScan.ts';
 export const youtubeChannels:Record<string,string> = {
  'UCJ5v_MCY6GNUBTO8-D3XoAg':'WWE',
  UCNSnSemXKDc9UEZ7m31wY9Q:'WWE Vault',
+ 'UC9YHZGzVhgZJRhqYOoBQ_zA':'WWE NXT',
+ 'UCFN4JkGP_bVhAdBsoV9xftA':'All Elite Wrestling',
+ 'UCOp8wkVqdrWbFYHjDv946QQ':'TNA Wrestling',
+ 'UCP-4lLGDIhD9fetRqtnUyuA':'NJPW WORLD Official',
+ 'UC4_uDa6w1kOyzsikIzReCKQ':'Ring of Honor Wrestling',
+ 'UCSHCTJS2P4Hvu_reLKtiT6g':'NWA',
+ 'UCMA4MOXJ3L5K9jKEDyFX6LQ':'Lucha Libre AAA',
+ 'UC3lOpKjW4_j4PGXWLNTt4iQ':'VideosOficialesCMLL',
+};
+export const youtubePromotion:Record<string,string[]> = {
+ 'UCJ5v_MCY6GNUBTO8-D3XoAg':['WWE'],
+ 'UCNSnSemXKDc9UEZ7m31wY9Q':['WWE'],
+ 'UC9YHZGzVhgZJRhqYOoBQ_zA':['WWE'],
+ 'UCFN4JkGP_bVhAdBsoV9xftA':['AEW'],
+ 'UCOp8wkVqdrWbFYHjDv946QQ':['TNA'],
+ 'UCP-4lLGDIhD9fetRqtnUyuA':['NJPW'],
+ 'UC4_uDa6w1kOyzsikIzReCKQ':['Others','Ring of Honor'],
+ 'UCSHCTJS2P4Hvu_reLKtiT6g':['NWA'],
+ 'UCMA4MOXJ3L5K9jKEDyFX6LQ':['Others','Lucha Libre AAA'],
+ 'UC3lOpKjW4_j4PGXWLNTt4iQ':['Others','CMLL'],
 };
 export const validYoutubeId=(id:unknown):id is string=>typeof id==='string'&&/^[A-Za-z0-9_-]{11}$/.test(id);
 export function youtubeCategory(title:string){
- if(/\b(?:kickoff|kick-off|pre[- ]show|countdown to)\b/i.test(title))return 'Kickoffs & Pre-shows';
+ if(/\b(?:kickoff|kick-off|pre[- ]show|countdown to|buy[- ]in|zero hour)\b/i.test(title))return 'Kickoffs & Pre-shows';
+ if(/\b(?:documentary|biography)\b/i.test(title))return 'Documentaries';
  if(/\b(?:highlights?|clips?|top 10|shorts|sneak peek)\b/i.test(title))return 'Highlights & Clips';
  if(/\b(?:full (?:match|event|episode|show)|entire (?:match|event|episode))\b/i.test(title))return 'Full Events & Matches';
  return 'Shows & Other Uploads';
@@ -41,7 +62,7 @@ export async function ingestYoutube(db:any,b:any){
   const date=new Date(i.date).toISOString(),title=i.title.trim().slice(0,200),thumbnail='https://i.ytimg.com/vi/'+i.id+'/hqdefault.jpg';
   stage='franchise_lookup';
   let section=groups.get(youtubeCategory(title));
-  if(!section){const root=await group(db,'Wrestling',null,thumbnail),wwe=await group(db,'WWE',root.id,thumbnail),youtube=await group(db,'Official YouTube',wwe.id,thumbnail),channel=await group(db,youtubeChannels[b.channel_id],youtube.id,thumbnail);section=await group(db,youtubeCategory(title),channel.id,thumbnail);groups.set(youtubeCategory(title),section);}
+  if(!section){let promotion=await group(db,'Wrestling',null,thumbnail);for(const name of youtubePromotion[b.channel_id])promotion=await group(db,name,promotion.id,thumbnail);const youtube=await group(db,'Official YouTube',promotion.id,thumbnail),channel=await group(db,youtubeChannels[b.channel_id],youtube.id,thumbnail);section=await group(db,youtubeCategory(title),channel.id,thumbnail);groups.set(youtubeCategory(title),section);}
   const data={title,description:String(i.description||'').slice(0,5000),thumbnail_url:thumbnail,release_date:date.slice(0,10),release_datetime:date,release_year:Number(date.slice(0,4)),youtube_video_id:i.id,youtube_channel_id:b.channel_id,youtube_status:i.status,youtube_embeddable:true,youtube_checked_at:stamp,has_external_playback:true,coming_soon:i.status==='upcoming'};
   stage='video_write';
   if(old){const changed=Object.entries(data).some(([k,v])=>k!=='youtube_checked_at'&&old[k]!==v);if(changed){await db.Video.update(old.id,data);updated++;}else skipped++;}

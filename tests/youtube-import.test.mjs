@@ -16,3 +16,19 @@ test('official YouTube upcoming to playable, exact ID and local priority',async(
  assert.equal(youtubeCategory('WWE Highlights'),'Highlights & Clips');
  assert.equal((await ingestYoutube(db,{channel_id:'not-official',items:[video]})).status,'invalid');
 });
+
+test('added official channels route to their own promotion and remain embeddable',async()=>{
+ const {youtubeChannels,youtubePromotion}=await import('../base44/shared/youtubeImport.ts');
+ assert.equal(Object.keys(youtubeChannels).length,10);
+ for(const [id,names] of Object.entries(youtubePromotion)){
+  const {db,data}=mock();
+  const video={id:'abcdefghijk',channel_id:id,title:'Full Match',date:'2020-01-01',status:'published',embeddable:true};
+  assert.equal((await ingestYoutube(db,{channel_id:id,items:[video]})).created,1);
+  assert.deepEqual(await youtubeEmbed(db,data.Video[0]),{provider:'youtube',youtube_id:video.id});
+  const chain=[];let f=data.Franchise.find(f=>f.id===data.Video[0].franchise_id);
+  while(f){chain.unshift(f.title);f=data.Franchise.find(p=>p.id===f.parent_id);}
+  assert.deepEqual(chain,['Wrestling',...names,'Official YouTube',youtubeChannels[id],'Full Events & Matches']);
+ }
+ assert.equal(youtubeCategory('AEW Buy-In'),'Kickoffs & Pre-shows');
+ assert.equal(youtubeCategory('Wrestling documentary'),'Documentaries');
+});
