@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {approvalQueue,ingestApproved} from '../base44/shared/approvedImport.ts';
 function mock(row){
  const data={DiscoveryControl:[{id:'control',key:'tmdb',authorized:true}],DiscoveryCandidate:[row],Video:[],Series:[],Franchise:[],LicensedEmbedSource:[]};
- const match=(r,q)=>Object.entries(q).every(([k,v])=>v?.$in?v.$in.includes(r[k]):r[k]===v);
+ const match=(r,q)=>Object.entries(q).every(([k,v])=>v?.$in?v.$in.includes(r[k]):v?.$nin?!v.$nin.includes(r[k]):v?.$ne!==undefined?r[k]!==v.$ne:r[k]===v);
  let n=0;
  const db=Object.fromEntries(Object.entries(data).map(([k,arr])=>[k,{
  list:async()=>arr,filter:async q=>arr.filter(r=>match(r,q)),
@@ -211,4 +211,24 @@ test('external mapping publication groups released and future episodes into two 
  assert.equal((await ingestApproved(db,{id:'c',detail,season})).created,40);
  assert.equal(updates,2);assert.equal(data.Video.filter(v=>v.has_external_playback).length,40);
  assert.equal(data.Video.filter(v=>v.coming_soon).length,10);
+});
+test('secondary lane selects only approved non-wrestling movies and series during wrestling-first phase',async()=>{
+ const {db,data}=mock({...candidate('tv',4656),title:'Raw',wrestling_promotion:'WWE'});
+ Object.assign(data.DiscoveryControl[0],{wrestling_first:true,auto_all:true,import_speed:'fast'});
+ data.DiscoveryCandidate.push(
+  {...candidate('tv',41),id:'regular-tv',import_season:2,import_episode:17},
+  {...candidate('movie',42),id:'regular-movie'},
+  {...candidate('tv',43),id:'anime',anime:true},
+  {...candidate('tv',44),id:'legacy-wwe',wwe:true},
+  {...candidate('tv',221681),id:'roh'},
+  {...candidate('movie',45),id:'wrestling-movie',wrestling_promotion:'AEW'},
+  {...candidate('movie',46),id:'unlicensed',auto_import_authorized:false}
+ );
+ const q=await approvalQueue(db,'general');
+ assert.equal(q.priority,'general');
+ assert.deepEqual(new Set(q.jobs.map(j=>j.id)),new Set(['regular-tv','regular-movie','anime']));
+ assert.equal(q.jobs.find(j=>j.id==='regular-tv').episode,17);
+ assert.equal((await approvalQueue(db)).priority,'wrestling');
+ data.DiscoveryControl[0].auto_all=false;
+ assert.equal((await approvalQueue(db,'general')).jobs.length,0);
 });

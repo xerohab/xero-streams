@@ -20,8 +20,25 @@ const refreshable=(r:any)=>r.library_backfill!==true||(isWrestling(r)&&!(r.legac
 // Explicitly requested AEW/ROH main-series backfills, independent of discovery pagination.
 const priorityAewWeekly=[91555,226687,221681,17543];
 const eligible=(r:any)=>r?.status==='approved'&&r.auto_import_authorized===true&&r.source==='tmdb'&&validId(r.external_id)&&['movie','tv'].includes(r.kind);
-export async function approvalQueue(db:any){
+export async function approvalQueue(db:any,lane:"priority"|"general"="priority"){
  const cfg=await getDiscoveryControl(db);if(!cfg?.authorized)return {jobs:[]};
+ // The secondary worker only handles authorized, non-wrestling jobs.
+ // Query the two kinds independently so a large event backlog cannot hide TV jobs.
+ if(lane==='general'){
+  if(cfg.auto_all!==true)return {priority:'general',jobs:[]};
+  const get=async(kind:string)=>{
+   const q={status:'approved',auto_import_authorized:true,source:'tmdb',kind,wrestling_promotion:{$nin:[...WRESTLING_SECTIONS]},wwe:{$ne:true}};
+   const rows=rowsOf(await db.DiscoveryCandidate.filter(q,'import_updated',200));
+   if(!Array.isArray(rows))throw Error('General queue unavailable');
+   const distinct=new Map<string,any>();
+   for(const r of rows.filter(eligible).filter(r=>!isWrestling(r)&&!(r.kind==='tv'&&priorityAewWeekly.includes(r.external_id))))if(!distinct.has(r.kind+':'+r.external_id))distinct.set(r.kind+':'+r.external_id,r);
+   return [...distinct.values()].sort((a,b)=>String(a.import_updated||'').localeCompare(String(b.import_updated||'')));
+  };
+  const [tv,movies]=await Promise.all([get('tv'),get('movie')]);
+  const picked=[...tv.slice(0,3),...movies.slice(0,3)];
+  if(picked.length)return {priority:'general',jobs:picked.map(r=>({id:r.id,kind:r.kind,tmdb_id:r.external_id,season:r.wwe_refresh===true?(r.wwe_refresh_season||999):(r.import_season||1),episode:r.wwe_refresh===true?(r.wwe_refresh_episode||0):(r.import_episode||0)}))};
+  return {priority:'general',jobs:[]};
+ }
  if(cfg.search_status==='queued'&&cfg.search_id&&cfg.search_query)return {jobs:[],search:{id:cfg.search_id,query:cfg.search_query,terms:searchTerms(cfg.search_query)}};
  // A targeted priority phase requires only two queue reads, rather than
  // the many independent general/refresh/category lookups. Keep discovery

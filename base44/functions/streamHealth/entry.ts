@@ -32,8 +32,12 @@ try{
  if(['catalogImportQueue','catalogImportIngest','catalogImportFailure'].includes(b.action)){
   if(!worker)return Response.json({error:'Forbidden'},{status:403});
   if(b.action==='catalogImportQueue'){
-   let automaticPublishing=null;try{automaticPublishing=await publishImportedDue(db);}catch{/* Independent of imports; next worker cycle retries. */}
-   return Response.json({...await approvalQueue(db),automaticPublishing});
+   if(b.lane!==undefined&&!['priority','general'].includes(b.lane))return Response.json({error:'Invalid import lane'},{status:400});
+   let automaticPublishing=null;
+   // The primary worker remains responsible for release activation; the
+   // general worker does not repeat those catalogue queries.
+   if(b.lane!=='general')try{automaticPublishing=await publishImportedDue(db);}catch{/* Independent of imports; next worker cycle retries. */}
+   return Response.json({...await approvalQueue(db,b.lane||'priority'),automaticPublishing});
   }
   return Response.json(await (b.action==='catalogImportIngest'?ingestApproved(db,b):markImportFailure(db,b.id)));
  }
