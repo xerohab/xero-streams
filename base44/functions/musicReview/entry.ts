@@ -14,12 +14,17 @@ export default async function(req:Request):Promise<Response>{
     if(!Array.isArray(ids)||ids.length>500||ids.some(x=>typeof x!=='string'||!/^[A-Za-z0-9_-]{11}$/.test(x)))return json({error:'Invalid selection'},400);
     data[name]=[...new Set(ids)];
   }
-  const raw=secrets.get('XERO_SCANNER_TOKEN');
-  if(!raw)return json({error:'Music review not configured'},503);
-  const enc=new TextEncoder(),key=await crypto.subtle.importKey('raw',enc.encode(raw),{name:'HMAC',hash:'SHA-256'},false,['sign']);
-  const sig=await crypto.subtle.sign('HMAC',key,enc.encode('xero-music-approval-v1'));
-  const token=Array.from(new Uint8Array(sig)).map(x=>x.toString(16).padStart(2,'0')).join('');
-  const res=await fetch('https://vids2.hab-lounge.com/xero-music-custom/approval.php',{method:'POST',headers:{'Content-Type':'application/json','X-Xero-Music-Token':token},body:JSON.stringify(data),signal:AbortSignal.timeout(15000),redirect:'error'});
+  const keys=[...new Set([secrets.get('XERO_SCANNER_TOKEN'),secrets.get('XERO_LINUX_SCANNER_TOKEN')].filter(Boolean))];
+  if(!keys.length)return json({error:'Music review not configured'},503);
+  let res:Response|undefined;
+  for(const raw of keys){
+   const enc=new TextEncoder(),key=await crypto.subtle.importKey('raw',enc.encode(raw),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+   const sig=await crypto.subtle.sign('HMAC',key,enc.encode('xero-music-approval-v1'));
+   const token=Array.from(new Uint8Array(sig)).map(x=>x.toString(16).padStart(2,'0')).join('');
+   res=await fetch('https://vids2.hab-lounge.com/xero-music-custom/approval.php',{method:'POST',headers:{'Content-Type':'application/json','X-Xero-Music-Token':token},body:JSON.stringify(data),signal:AbortSignal.timeout(15000),redirect:'error'});
+   if(res.status!==403)break;
+  }
+  if(!res)return json({error:'Music review temporarily unavailable'},503);
   if(!res.ok)return json({error:res.status===400?'Invalid selection or video no longer available':'Music review temporarily unavailable'},res.status===400?400:503);
   const result=await res.json();
   if(!Array.isArray(result.tracks)||!Array.isArray(result.selected))return json({error:'Invalid review response'},503);
