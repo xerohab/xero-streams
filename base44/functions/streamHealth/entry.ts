@@ -1,6 +1,7 @@
+import {budgetDb,rateLimited,retryAfter} from '../../shared/importBudget.ts';
 import {youtubeApi} from '../../shared/youtubeApi.ts';
 import {ingestYoutube} from '../../shared/youtubeImport.ts';
-import {approvalQueue,ingestApproved,markImportFailure} from '../../shared/approvedImport.ts';
+import {approvalQueue,ingestApproved,ingestApprovedBatch,markImportFailure} from '../../shared/approvedImport.ts';
 import {ingestWorkerWwe,workerScanFailure,workerSearchResult,animeDiscoveryScan,ingestWorkerAnime,discoveryScan,discoveryWorkerSettings,ingestWorkerDiscovery} from '../../shared/catalogDiscoveryScan.ts';
 import {publishDue} from '../../shared/scheduledPublishing.ts';
 import {createClientFromRequest} from 'npm:@base44/sdk@0.8.52';
@@ -29,13 +30,14 @@ try{
    return Response.json({status:'ingest_error',error_type:String(e?.name||'Error').slice(0,40),http:Number(e?.response?.status||e?.status||0),stage:String(e?.stage||'unknown').slice(0,60)});
   }
  }
- if(['catalogImportQueue','catalogImportIngest','catalogImportFailure'].includes(b.action)){
+ if(['catalogImportQueue','catalogImportIngest','catalogImportFailure','catalogImportBatch'].includes(b.action)){
   if(!worker)return Response.json({error:'Forbidden'},{status:403});
+  if(b.action==='catalogImportBatch')return Response.json(await ingestApprovedBatch(db,b.jobs,b.limits));
   if(b.action==='catalogImportQueue'){
    if(b.lane!==undefined&&!['priority','general'].includes(b.lane))return Response.json({error:'Invalid import lane'},{status:400});
    // The independent homepage/release maintenance timer handles release activation.
    // Historical imports no longer repeat the due-release queries every cycle.
-   return Response.json({...await approvalQueue(db,b.lane||'priority'),automaticPublishing:null});
+   const measured=budgetDb(db,{reads:30});return Response.json({...await approvalQueue(measured.db,b.lane||'priority'),automaticPublishing:null,usage:measured.usage});
   }
   return Response.json(await (b.action==='catalogImportIngest'?ingestApproved(db,b):markImportFailure(db,b.id)));
  }
@@ -141,5 +143,5 @@ try{
  return Response.json({rows,next:rows.length===500?offset+500:null});
  }
  return Response.json({error:'Invalid action'},{status:400});
-}catch(e:any){if(Number(e?.response?.status||e?.status)===429)return Response.json({error:'Rate limited'},{status:429});return Response.json({error:'Health exchange failed'},{status:500});}
+}catch(e:any){if(rateLimited(e))return Response.json({error:'Rate limited'},{status:429,headers:{'Retry-After':String(retryAfter(e))}});return Response.json({error:'Health exchange failed'},{status:500});}
 }

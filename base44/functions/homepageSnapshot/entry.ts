@@ -1,3 +1,4 @@
+import {retryAfter} from '../../shared/importBudget.ts';
 import {organiseCatalogue} from "../../shared/franchiseOrganisation.ts";
 import {publishDue,publishImportedDue} from "../../shared/scheduledPublishing.ts";
 import {createClientFromRequest} from 'npm:@base44/sdk@0.8.52';
@@ -22,5 +23,5 @@ export default async function(req:Request):Promise<Response>{
   if(!Array.isArray(rows)||rows.length>limit)throw Error('Invalid catalogue page');
   const data=rows.map(v=>body.kind==='curated'?(v.enabled?{id:v.id,name:v.name,titles:v.titles,sort_order:v.sort_order}:{id:v.id,removed:true}):publicCatalogueRecord(v,body.kind));
   return Response.json({rows:data,next:rows.length===limit?offset+limit:null});
- }catch(e:any){const status=Number(e?.response?.status||e?.status);return Response.json({error:'Snapshot unavailable'},{status:status===429?429:503});}
+ }catch(e:any){const status=Number(e?.response?.status||e?.status);return Response.json({error:'Snapshot unavailable'},{status:status===429?429:503,...(status===429?{headers:{'Retry-After':String(retryAfter(e))}}:{})});}
 }

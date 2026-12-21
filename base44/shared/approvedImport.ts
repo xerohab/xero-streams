@@ -1,3 +1,4 @@
+import {budgetDb,emptyUsage,rateLimited,retryAfter} from './importBudget.ts';
 import {hasHostedSource,localEpisodeUrl,attachLocalEpisode} from './hostedPlayback.ts';
 import {legacyEpisodeIndex,legacySeasonParent} from './legacyEpisodeBackfill.ts';
 import {searchTerms} from './discoverySearch.ts';
@@ -49,7 +50,7 @@ export async function approvalQueue(db:any,lane:"priority"|"general"="priority")
   // Strict category priority; within a category, finish shorter jobs first.
   // Movies retain their independent slots. No daily archive can displace a higher category.
   const tvReady=prioritiseRecent(ordinary.length?ordinary:long), movieReady=prioritiseRecent(movies);
-  const picked=[...tvReady.slice(0,8),...movieReady.slice(0,7),...tvReady.slice(8),...movieReady.slice(7)].slice(0,15);
+  const picked=[...tvReady.slice(0,8),...movieReady.slice(0,7),...tvReady.slice(8),...movieReady.slice(7)].slice(0,30);
   return {priority:ordinary.length||movies.length||!long.length?'general':'general-long',jobs:picked.map(r=>({id:r.id,kind:r.kind,tmdb_id:r.external_id,season:r.wwe_refresh===true?(r.wwe_refresh_season||999):(r.import_season||1),episode:r.wwe_refresh===true?(r.wwe_refresh_episode||0):(r.import_episode||0)}))};
  }
  if(cfg.search_status==='queued'&&cfg.search_id&&cfg.search_query)return {jobs:[],search:{id:cfg.search_id,query:cfg.search_query,terms:searchTerms(cfg.search_query)}};
@@ -91,7 +92,7 @@ export async function approvalQueue(db:any,lane:"priority"|"general"="priority")
    const main=tv.find(r=>weekly.includes(r.external_id));
    const tvOrdered=main?[main,...tv.filter(r=>r.id!==main.id)]:tv;
    const movieOrdered=prioritiseRecent(movies);
-   const picked=[...tvOrdered.slice(0,8),...movieOrdered.slice(0,7),...tvOrdered.slice(8),...movieOrdered.slice(7)].slice(0,15);
+   const picked=[...tvOrdered.slice(0,8),...movieOrdered.slice(0,7),...tvOrdered.slice(8),...movieOrdered.slice(7)].slice(0,30);
    return {priority:'wrestling',jobs:picked.map(r=>({id:r.id,kind:r.kind,tmdb_id:r.external_id,season:r.wwe_refresh===true?(r.wwe_refresh_season||999):(r.import_season||1),episode:r.wwe_refresh===true?(r.wwe_refresh_episode||0):(r.import_episode||0)}))};
   }
  }
@@ -242,10 +243,10 @@ export async function markImportFailure(db:any,id:any){
  await db.DiscoveryCandidate.update(id,{...(row.wwe_refresh?{wwe_refresh:false,wwe_refresh_return:false,wwe_refresh_season:0,wwe_refresh_episode:0,wwe_latest_checked:now(),...(row.wwe_refresh_return?{status:'added'}:{})}:{}),import_error:'Import will be retried. Metadata or catalogue operation did not complete.',import_updated:now()});
  return {status:'retry'};
 }
-export async function ingestApproved(db:any,b:any){
- const cfg=await getDiscoveryControl(db);if(!cfg?.authorized)return {status:'disabled'};
+export async function ingestApproved(db:any,b:any,context?:any){
+ const cfg=context?context.config:await getDiscoveryControl(db);if(!cfg?.authorized)return {status:'disabled'};
  if(typeof b.id!=='string'||!b.id||b.id.length>256)return {status:'invalid'};
- const list=rowsOf(await db.DiscoveryCandidate.filter({id:b.id},'id',2)),row=list?.length===1?list[0]:null;
+ const list=context?context.candidates.filter((r:any)=>r.id===b.id):rowsOf(await db.DiscoveryCandidate.filter({id:b.id},'id',2)),row=list?.length===1?list[0]:null;
  if(generalDuplicateReview(row))return {status:'review',created:0};
  if(!eligible(row))return {status:'ignored'};
  const meta=mediaMetadata(row.kind,b.detail||{});if(!meta||meta.tmdb_id!==row.external_id)return markImportFailure(db,row.id);
@@ -267,13 +268,14 @@ export async function ingestApproved(db:any,b:any){
   await save({});return {status:'progress',created:0,deferred:'long-series',seasons:seasonCount};
  }
  if(row.kind==='movie'){
-  const catalog=await getCatalogRows(db,{movieOnly:true,pageSize:1000});
+  const catalog=context?(context.movieCatalog??=await getCatalogRows(db,{movieOnly:true,pageSize:1000})):await getCatalogRows(db,{movieOnly:true,pageSize:1000});
   const own=catalog.movie.filter(v=>v.discovery_import_id===row.id);
   if(own.length>1)throw Error('Duplicate import records');
   if(!own.length&&isExisting(row,catalog.movie)){await save({status:'existing'});return {status:'existing'};}
   const collection=await wweGroup(db,row,meta);
   const video=own[0]||await db.Video.create({...meta,...(collection?{franchise_id:collection.id}:await movieCollection(db,b.detail)),discovery_import_id:row.id,content_type:'movie',coming_soon:true,has_playback:false,has_external_playback:false,quality:'Unknown'});
   if(!video?.id)throw Error('Missing movie ID');
+  if(context&&!own.length)catalog.movie.push(video);
   await save({catalog_id:video.id});
   await mappings(db,[video],row.external_id,actor);
   await save({status:'added'});return {status:'added',created:own.length?0:1};
@@ -292,13 +294,13 @@ export async function ingestApproved(db:any,b:any){
  if(season===undefined){await save({status:'added',library_backfill:false,wwe_refresh:false,wwe_refresh_return:false,wwe_latest_checked:stamp});return {status:'added',created:0};}
  let parent:any;
  if(legacy){
-  const resolved=await legacySeasonParent(db,row,meta,season,b);parent=resolved.parent;
+  const resolved=await legacySeasonParent(db,row,meta,season,b);parent=resolved.parent;if(context)context.series=undefined;
  }else{
- const allSeries=await readAll(db.Series);
+ const allSeries=context?(context.series??=await readAll(db.Series)):await readAll(db.Series);
  const hits=allSeries.filter(s=>!s.duplicate_of&&(s.discovery_import_id===row.id||s.id===row.catalog_id||isExisting(row,[s])));
  if(hits.length>1)throw Error('Conflicting series');
  parent=hits[0];if(parent&&(parent.is_adult||parent.tmdb_id&&parent.tmdb_id!==row.external_id))throw Error('Conflicting series ID');
- if(!parent){parent=await db.Series.create({...meta,discovery_import_id:row.id});if(!parent?.id)throw Error('Missing series ID');}
+ if(!parent){parent=await db.Series.create({...meta,discovery_import_id:row.id});if(!parent?.id)throw Error('Missing series ID');if(context)allSeries.push(parent);}
  const collection=await wweGroup(db,row,meta);
  if(collection&&parent.franchise_id!==collection.id){await db.Series.update(parent.id,{franchise_id:collection.id});parent={...parent,franchise_id:collection.id};}
  if(row.anime===true&&!(parent.genres||[]).includes('Anime')){await db.Series.update(parent.id,{genres:[...new Set(['Anime',...(parent.genres||[])])]});parent={...parent,genres:[...new Set(['Anime',...(parent.genres||[])])]};}
@@ -308,6 +310,7 @@ export async function ingestApproved(db:any,b:any){
   const cover=meta.cover_image||(collection?.length===1?collection[0].cover_image:'');
   if(cover){await db.Series.update(parent.id,{cover_image:cover});parent={...parent,cover_image:cover};}
  }
+ if(context){const i=allSeries.findIndex((r:any)=>r.id===parent.id);if(i>=0)allSeries[i]=parent;}
  await save({catalog_id:parent.id});
  }
  const episodes=b.season.episodes.map((e:any)=>normalizeEpisode(e,season)).filter(Boolean).sort((a:any,b:any)=>a.episode_number-b.episode_number);
@@ -353,5 +356,25 @@ export async function ingestApproved(db:any,b:any){
  }
  await save({import_season:next,import_episode:more?batch[batch.length-1].episode_number:0,imported_episodes:(row.imported_episodes||0)+creates.length,...(done?{status:'added',library_backfill:false}:{})});
  return {status:done?'added':'progress',created:creates.length,season};
- }catch(e:any){if(Number(e?.response?.status||e?.status)===429)return {status:'rate_limited'};return markImportFailure(db,row.id);}
+ }catch(e:any){if(e?.name==='ImportBudgetStop'||Number(e?.response?.status||e?.status)===429)throw e;return markImportFailure(db,row.id);}
+}
+
+export async function ingestApprovedBatch(db:any,jobs:any[],limits:any){
+ if(!Array.isArray(jobs)||!jobs.length||jobs.length>15||jobs.some(j=>!j||typeof j.id!=='string'||!j.id||j.id.length>256)||new Set(jobs.map(j=>j.id)).size!==jobs.length)return {status:'invalid',results:[],usage:emptyUsage()};
+ const measured=budgetDb(db,limits),safe=measured.db,results:any[]=[];
+ try{
+  const config=await getDiscoveryControl(safe);
+  const candidates=rowsOf(await safe.DiscoveryCandidate.filter({id:{$in:jobs.map(j=>j.id)}},'id',jobs.length+1));
+  if(!Array.isArray(candidates)||new Set(candidates.map((r:any)=>r.id)).size!==candidates.length)throw Error('Invalid candidate batch');
+  const context={config,candidates};
+  for(const job of jobs){
+   const result=await ingestApproved(safe,job,context);
+   results.push({id:job.id,...result});
+  }
+  return {status:'ok',results,usage:measured.usage};
+ }catch(e:any){
+  if(e?.name==='ImportBudgetStop')return {status:'budget_stop',results,usage:measured.usage};
+  if(rateLimited(e))return {status:'rate_limited',retry_after:retryAfter(e),results,usage:measured.usage};
+  return {status:'retry',results,usage:measured.usage};
+ }
 }
