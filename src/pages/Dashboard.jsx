@@ -131,7 +131,7 @@ export default function Dashboard() {
 
   const { data: videos = [] } = useQuery({
     queryKey: ["cinema_catalog", "videos"],
-    queryFn: () => loadMediaRecords(base44.entities.Video),
+    queryFn: async () => (await loadMediaRecords(base44.entities.Video)).filter(v=>!v.duplicate_of),
     enabled: !!user,
   });
 

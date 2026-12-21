@@ -96,7 +96,7 @@ export default function SeriesDetail() {
 
   const { data: directEpisodes = [], isLoading: directEpisodesLoading } = useQuery({
     queryKey: ["episodes", seriesId],
-    queryFn: () => base44.entities.Video.filter({ series_id: seriesId }, "sort_order", 2000),
+    queryFn: async () => (await base44.entities.Video.filter({ series_id: seriesId }, "sort_order", 2000)).filter(v=>!v.duplicate_of),
     enabled: !pending && !kids && !!seriesId,
   });
 

@@ -19,3 +19,11 @@ test('a hosted source takes precedence over a valid external mapping',async()=>{
  sources=[];assert.equal((await call()).embed.tmdb_id,10);
  v.has_playback=true;assert.equal((await call()).embed,undefined);
 });
+
+test('explicit movie alternatives coexist with hosted playback without changing the source',async()=>{
+ const v={id:'v',content_type:'movie',has_playback:true,has_external_playback:true,alternate_external_playback:true};
+ const local={video_url:'https://example.test/owned.mp4'},mapping={provider:'framextv',tmdb_id:10,season:0,episode:0,authorized:true,enabled:true};
+ globalThis.__testClient={auth:{me:async()=>null},asServiceRole:{entities:{Video:{filter:async()=>[v]},ProtectedMediaSource:{filter:async()=>[local]},LicensedEmbedSource:{filter:async()=>[mapping]}}}};
+ const response=await handler(new Request('https://example.test',{method:'POST',body:JSON.stringify({video_id:'v'})}));
+ const data=await response.json();assert.equal(data.source,local.video_url);assert.equal(data.embed.tmdb_id,10);
+});

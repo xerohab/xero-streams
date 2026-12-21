@@ -60,7 +60,7 @@ export default function FranchiseDetail() {
 
   const { data: allVideos = [], isLoading: loadingVideos } = useQuery({
     queryKey: ["cinema_catalog", "videos"],
-    queryFn: () => loadMediaRecords(base44.entities.Video),
+    queryFn: async () => (await loadMediaRecords(base44.entities.Video)).filter(v=>!v.duplicate_of),
   });
 
   const { data: allFranchises = [], isLoading: loadingFranchises } = useQuery({
