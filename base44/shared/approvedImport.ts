@@ -25,7 +25,7 @@ export const prioritiseRecent=(rows:any[],year=new Date().getUTCFullYear())=>{co
 // Keep long non-wrestling backfills separate without resetting their cursors.
 export const deferredLongSeries=(r:any)=>r?.kind==='tv'&&!isWrestling(r)&&!priorityAewWeekly.includes(r.external_id)&&(Number(r.metadata_season_count||0)>3||Number(r.import_season||0)>3||Number(r.metadata_episode_count||0)>200);
 export const deferredLongQuery=()=>({kind:'tv',wrestling_promotion:{$nin:[...WRESTLING_SECTIONS]},wwe:{$ne:true},external_id:{$nin:priorityAewWeekly},$or:[{metadata_season_count:{$gt:3}},{import_season:{$gt:3}},{metadata_episode_count:{$gt:200}}]});
-const eligible=(r:any)=>r?.status==='approved'&&r.auto_import_authorized===true&&r.source==='tmdb'&&validId(r.external_id)&&['movie','tv'].includes(r.kind);
+const eligible=(r:any)=>!generalDuplicateReview(r)&&r?.status==='approved'&&r.auto_import_authorized===true&&r.source==='tmdb'&&validId(r.external_id)&&['movie','tv'].includes(r.kind);
 export async function approvalQueue(db:any,lane:"priority"|"general"="priority"){
  const cfg=await getDiscoveryControl(db);if(!cfg?.authorized)return {jobs:[]};
  // The secondary worker only handles authorized, non-wrestling jobs.
@@ -232,8 +232,8 @@ export async function ingestApproved(db:any,b:any){
  const cfg=await getDiscoveryControl(db);if(!cfg?.authorized)return {status:'disabled'};
  if(typeof b.id!=='string'||!b.id||b.id.length>256)return {status:'invalid'};
  const list=rowsOf(await db.DiscoveryCandidate.filter({id:b.id},'id',2)),row=list?.length===1?list[0]:null;
- if(!eligible(row))return {status:'ignored'};
  if(generalDuplicateReview(row))return {status:'review',created:0};
+ if(!eligible(row))return {status:'ignored'};
  const meta=mediaMetadata(row.kind,b.detail||{});if(!meta||meta.tmdb_id!==row.external_id)return markImportFailure(db,row.id);
  if(row.anime===true)meta.genres=[...new Set(['Anime',...(meta.genres||[])])];
  const stamp=now(),actor=row.auto_import_by||'approved-catalogue-import';

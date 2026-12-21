@@ -226,7 +226,7 @@ test('secondary lane selects only approved non-wrestling movies and series durin
  );
  const q=await approvalQueue(db,'general');
  assert.equal(q.priority,'general');
- assert.deepEqual(new Set(q.jobs.map(j=>j.id)),new Set(['regular-tv','regular-movie','anime']));
+ assert.deepEqual(new Set(q.jobs.map(j=>j.id)),new Set(['regular-tv','regular-movie']));
  assert.equal(q.jobs.find(j=>j.id==='regular-tv').episode,17);
  assert.equal((await approvalQueue(db)).priority,'wrestling');
  data.DiscoveryControl[0].auto_all=false;
@@ -296,4 +296,31 @@ test('exceptionally large one-season title also waits for ordinary series',async
  const first=await approvalQueue(db,'general');assert.deepEqual(first.jobs.map(x=>x.id),['short']);
  data.DiscoveryCandidate[1].status='added';
  const second=await approvalQueue(db,'general');assert.equal(second.priority,'general-long');assert.equal(second.jobs[0].id,'huge');
+});
+
+test('general lane drains library, scripted, anime, entertainment, soaps and then daily archives, excluding ambiguous provider listings',async()=>{
+ const {db,data}=mock({...candidate('tv',80),id:'daily',title:'Tagesschau',metadata_season_count:75});
+ Object.assign(data.DiscoveryControl[0],{auto_all:true,wrestling_first:true});
+ const rows=[
+  {...candidate('tv',81),id:'soap',title:'EastEnders'},
+  {...candidate('tv',82),id:'entertainment',title:'House Hunters'},
+  {...candidate('tv',83),id:'anime',anime:true},
+  {...candidate('tv',84),id:'scripted',metadata_season_count:20},
+  {...candidate('tv',85),id:'library',library_backfill:true,import_season:9},
+  {...candidate('tv',30623),id:'hold',title:'Crayon Shin-chan',anime:true}
+ ];
+ data.DiscoveryCandidate.push(...rows);
+ for(const id of ['library','scripted','anime','entertainment','soap','daily']){
+  const q=await approvalQueue(db,'general');
+  assert.deepEqual(q.jobs.map(j=>j.id),[id]);
+  data.DiscoveryCandidate.find(r=>r.id===id).status='added';
+ }
+ assert.equal((await approvalQueue(db,'general')).jobs.length,0);
+});
+test('newly identified talk show is classified before importing episodes',async()=>{
+ const {db,data}=mock({...candidate('tv',99),import_season:2,import_episode:8});
+ Object.assign(data.DiscoveryControl[0],{auto_all:true,import_speed:'fast'});
+ const result=await ingestApproved(db,{id:'c',detail:{id:99,adult:false,name:'Example',first_air_date:'2020-01-01',genres:[{id:10767,name:'Talk'}],number_of_seasons:3,seasons:[{season_number:2,episode_count:10}]}});
+ assert.equal(result.deferred,'category');assert.equal(data.DiscoveryCandidate[0].import_episode,8);
+ assert.deepEqual(data.DiscoveryCandidate[0].metadata_genre_ids,[10767]);assert.equal(data.Video.length,0);
 });
