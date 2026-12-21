@@ -132,6 +132,7 @@
     "metadata_episode_count": {
       "type": "number"
     },
+    "metadata_genre_ids": {"type":"array","items":{"type":"number"}},
     "metadata_season_count": {
       "type": "number"
     },

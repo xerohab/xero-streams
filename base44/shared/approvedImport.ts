@@ -6,6 +6,7 @@ import {ensureSeriesFranchise,movieCollection} from './importFranchise.ts';
 import {getDiscoveryControl,getCatalogRows,isExisting,workerScanRequested,workerScanDue} from './catalogDiscoveryScan.ts';
 import {validId,mediaMetadata,normalizeEpisode,releaseDelayElapsed,readAll} from './discoveryImport.ts';
 import {validateMapping} from './licensedEmbed.ts';
+import {generalDuplicateReview,generalTvRank} from './generalImportPriority.ts';
 const now=()=>new Date().toISOString();
 const rowsOf=(r:any)=>Array.isArray(r)?r:r?.items;
 // Do not let an announced future season displace the most recent aired season.
@@ -40,12 +41,14 @@ export async function approvalQueue(db:any,lane:"priority"|"general"="priority")
    return [...distinct.values()].sort((a,b)=>String(a.import_updated||'').localeCompare(String(b.import_updated||'')));
   };
   const [tv,movies]=await Promise.all([get('tv'),get('movie')]);
-  const ordinary=tv.filter(r=>!deferredLongSeries(r)),long=tv.filter(deferredLongSeries);
-  const primary=ordinary.length>0||movies.length>0;
-  // Never spend a historical long-series slot while ordinary television or films remain.
-  // Keep the existing maximum of four TV and four movie jobs per batch.
-  const picked=primary?[...prioritiseRecent(ordinary).slice(0,4),...prioritiseRecent(movies).slice(0,4)]:long.slice(0,4);
-  return {priority:primary||!long.length?'general':'general-long',jobs:picked.map(r=>({id:r.id,kind:r.kind,tmdb_id:r.external_id,season:r.wwe_refresh===true?(r.wwe_refresh_season||999):(r.import_season||1),episode:r.wwe_refresh===true?(r.wwe_refresh_episode||0):(r.import_episode||0)}))};
+  const ready=tv.filter(r=>!generalDuplicateReview(r));
+  const rank=ready.length?Math.min(...ready.map(generalTvRank)):0;
+  const band=ready.filter(r=>generalTvRank(r)===rank);
+  const ordinary=band.filter(r=>!deferredLongSeries(r)),long=band.filter(deferredLongSeries);
+  // Strict category priority; within a category, finish shorter jobs first.
+  // Movies retain their independent slots. No daily archive can displace a higher category.
+  const picked=[...prioritiseRecent(ordinary.length?ordinary:long).slice(0,4),...prioritiseRecent(movies).slice(0,4)];
+  return {priority:ordinary.length||movies.length||!long.length?'general':'general-long',jobs:picked.map(r=>({id:r.id,kind:r.kind,tmdb_id:r.external_id,season:r.wwe_refresh===true?(r.wwe_refresh_season||999):(r.import_season||1),episode:r.wwe_refresh===true?(r.wwe_refresh_episode||0):(r.import_episode||0)}))};
  }
  if(cfg.search_status==='queued'&&cfg.search_id&&cfg.search_query)return {jobs:[],search:{id:cfg.search_id,query:cfg.search_query,terms:searchTerms(cfg.search_query)}};
  // A targeted priority phase requires only two queue reads, rather than
@@ -230,6 +233,7 @@ export async function ingestApproved(db:any,b:any){
  if(typeof b.id!=='string'||!b.id||b.id.length>256)return {status:'invalid'};
  const list=rowsOf(await db.DiscoveryCandidate.filter({id:b.id},'id',2)),row=list?.length===1?list[0]:null;
  if(!eligible(row))return {status:'ignored'};
+ if(generalDuplicateReview(row))return {status:'review',created:0};
  const meta=mediaMetadata(row.kind,b.detail||{});if(!meta||meta.tmdb_id!==row.external_id)return markImportFailure(db,row.id);
  if(row.anime===true)meta.genres=[...new Set(['Anime',...(meta.genres||[])])];
  const stamp=now(),actor=row.auto_import_by||'approved-catalogue-import';
@@ -237,9 +241,12 @@ export async function ingestApproved(db:any,b:any){
  const seasonCount=row.kind==='tv'?Math.max(new Set(seasonParts.map((x:any)=>x.season_number)).size,validId(b.detail?.number_of_seasons,999)?b.detail.number_of_seasons:0):0;
  const countParts=seasonParts.filter((x:any)=>Number.isSafeInteger(x.episode_count)&&x.episode_count>=0);
  const episodeCount=row.kind==='tv'?Math.max(countParts.reduce((total:number,x:any)=>total+x.episode_count,0),validId(b.detail?.number_of_episodes)?b.detail.number_of_episodes:0):0;
- const countFields=seasonCount?{metadata_season_count:seasonCount,metadata_count_checked_at:stamp,...(episodeCount?{metadata_episode_count:episodeCount}:{})}:{};
+ const genres=row.kind==='tv'&&Array.isArray(b.detail?.genres)?b.detail.genres.map((g:any)=>g.id).filter((n:any)=>validId(n,99999)):null;
+ const countFields={...(seasonCount?{metadata_season_count:seasonCount,metadata_count_checked_at:stamp,...(episodeCount?{metadata_episode_count:episodeCount}:{})}:{}),...(genres?{metadata_genre_ids:genres}:{})};
  const save=(data:any)=>db.DiscoveryCandidate.update(row.id,{...countFields,...data,import_updated:stamp,import_error:''});
  try{
+ // Newly identified lower-priority categories return to the queue before any writes.
+ if(cfg.auto_all===true&&row.kind==='tv'&&!isWrestling(row)&&genres&&generalTvRank({...row,metadata_genre_ids:genres})>generalTvRank(row)){await save({});return {status:'progress',created:0,deferred:'category'};}
  // The first metadata lookup can reveal a long show that was not classified
  // previously. Record its season count only; retain its exact import cursor.
  if(cfg.auto_all===true&&row.kind==='tv'&&!isWrestling(row)&&!priorityAewWeekly.includes(row.external_id)&&(seasonCount>3||episodeCount>200)&&!deferredLongSeries(row)){
