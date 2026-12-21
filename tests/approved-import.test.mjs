@@ -336,3 +336,20 @@ test('wrestling-first supplies fifteen jobs with balanced media types',async()=>
  assert.equal(q.jobs.length,15);assert.equal(q.jobs.filter(x=>x.kind==='tv').length,8);
  assert.equal(q.jobs.filter(x=>x.kind==='movie').length,7);assert.ok(q.jobs.some(x=>x.tmdb_id===4656));
 });
+
+test('batch reuses movie identity snapshot, refuses duplicate title and observes read caps',async()=>{
+ const {ingestApprovedBatch}=await import('../base44/shared/approvedImport.ts');
+ const {db,data}=mock(candidate('movie',1));
+ data.DiscoveryCandidate.push({...candidate('movie',1),id:'second'});
+ let scans=0;const orig=db.Video.filter;db.Video.filter=async(...args)=>{scans++;return orig(...args);};
+ const job={id:'c',detail:{id:1,adult:false,title:'Example',release_date:'2020-01-01'}};
+ const result=await ingestApprovedBatch(db,[job,{...job,id:'second'}],{reads:60});
+ assert.equal(result.status,'ok');assert.equal(data.Video.length,1);assert.equal(result.results[1].status,'existing');assert.equal(scans,1);
+ const capped=await ingestApprovedBatch(db,[job],{reads:1});assert.equal(capped.status,'budget_stop');assert.equal(capped.usage.reads,1);
+});
+test('batch never remaps a locally hosted movie',async()=>{
+ const {ingestApprovedBatch}=await import('../base44/shared/approvedImport.ts');
+ const {db,data}=mock(candidate('movie',1));data.Video.push({id:'local',title:'Example',tmdb_id:1,content_type:'movie',has_playback:true,video_url:'https://example.test/owned.mp4'});
+ const result=await ingestApprovedBatch(db,[{id:'c',detail:{id:1,adult:false,title:'Example',release_date:'2020-01-01'}}],{reads:60});
+ assert.equal(result.status,'ok');assert.equal(data.Video.length,1);assert.equal(data.Video[0].video_url,'https://example.test/owned.mp4');assert.equal(data.LicensedEmbedSource.length,0);
+});

@@ -37,7 +37,7 @@ try{
    if(b.lane!==undefined&&!['priority','general'].includes(b.lane))return Response.json({error:'Invalid import lane'},{status:400});
    // The independent homepage/release maintenance timer handles release activation.
    // Historical imports no longer repeat the due-release queries every cycle.
-   const measured=budgetDb(db,{reads:30});return Response.json({...await approvalQueue(measured.db,b.lane||'priority'),automaticPublishing:null,usage:measured.usage});
+   const measured=budgetDb(db,{reads:30});return Response.json({...await approvalQueue(measured.db,b.lane||'priority',Number.isSafeInteger(b.limit)?b.limit:15),automaticPublishing:null,usage:measured.usage});
   }
   return Response.json(await (b.action==='catalogImportIngest'?ingestApproved(db,b):markImportFailure(db,b.id)));
  }
@@ -116,13 +116,16 @@ try{
   const batch=await db.Video.filter({id:{$in:[...seen]}},'id',seen.size);
   for(const video of batch)videos.set(video.id,video);
  }
+ const priorResults=seen.size?await db.StreamHealthResult.filter({video_id:{$in:[...seen]}},'id',seen.size*2+1):[];
+ if(!Array.isArray(priorResults)||priorResults.length>=seen.size*2+1&&seen.size>0)throw Error('Health result lookup incomplete');
+ const priorById=new Map<string,any[]>();for(const result of priorResults)priorById.set(result.video_id,[...(priorById.get(result.video_id)||[]),result]);
  for(const row of candidates){
   const video=videos.get(row.id);
   if(!video||video.is_adult||video.coming_soon||(video.updated_date||'')!==row.revision){
    skipped++;
    continue;
   }
-  const old=(await db.StreamHealthResult.filter({video_id:row.id}))[0];
+  const previous=priorById.get(row.id)||[];if(previous.length>1){skipped++;continue;}const old=previous[0];
   const data={
    video_id:row.id,revision:row.revision,status:row.status,checked_at:row.checked_at,
    http_status:Number.isInteger(row.http_status)&&row.http_status>=100&&row.http_status<=599?row.http_status:0

@@ -27,7 +27,7 @@ export const prioritiseRecent=(rows:any[],year=new Date().getUTCFullYear())=>{co
 export const deferredLongSeries=(r:any)=>r?.kind==='tv'&&!isWrestling(r)&&!priorityAewWeekly.includes(r.external_id)&&(Number(r.metadata_season_count||0)>3||Number(r.import_season||0)>3||Number(r.metadata_episode_count||0)>200);
 export const deferredLongQuery=()=>({kind:'tv',wrestling_promotion:{$nin:[...WRESTLING_SECTIONS]},wwe:{$ne:true},external_id:{$nin:priorityAewWeekly},$or:[{metadata_season_count:{$gt:3}},{import_season:{$gt:3}},{metadata_episode_count:{$gt:200}}]});
 const eligible=(r:any)=>!generalDuplicateReview(r)&&r?.status==='approved'&&r.auto_import_authorized===true&&r.source==='tmdb'&&validId(r.external_id)&&['movie','tv'].includes(r.kind);
-export async function approvalQueue(db:any,lane:"priority"|"general"="priority"){
+export async function approvalQueue(db:any,lane:"priority"|"general"="priority",requestedLimit=15){
  const cfg=await getDiscoveryControl(db);if(!cfg?.authorized)return {jobs:[]};
  let wrestlingDrained=false;
  // The secondary worker only handles authorized, non-wrestling jobs.
@@ -50,7 +50,7 @@ export async function approvalQueue(db:any,lane:"priority"|"general"="priority")
   // Strict category priority; within a category, finish shorter jobs first.
   // Movies retain their independent slots. No daily archive can displace a higher category.
   const tvReady=prioritiseRecent(ordinary.length?ordinary:long), movieReady=prioritiseRecent(movies);
-  const picked=[...tvReady.slice(0,8),...movieReady.slice(0,7),...tvReady.slice(8),...movieReady.slice(7)].slice(0,30);
+  const picked=[...tvReady.slice(0,8),...movieReady.slice(0,7),...tvReady.slice(8),...movieReady.slice(7)].slice(0,Math.max(1,Math.min(30,requestedLimit)));
   return {priority:ordinary.length||movies.length||!long.length?'general':'general-long',jobs:picked.map(r=>({id:r.id,kind:r.kind,tmdb_id:r.external_id,season:r.wwe_refresh===true?(r.wwe_refresh_season||999):(r.import_season||1),episode:r.wwe_refresh===true?(r.wwe_refresh_episode||0):(r.import_episode||0)}))};
  }
  if(cfg.search_status==='queued'&&cfg.search_id&&cfg.search_query)return {jobs:[],search:{id:cfg.search_id,query:cfg.search_query,terms:searchTerms(cfg.search_query)}};
@@ -92,7 +92,7 @@ export async function approvalQueue(db:any,lane:"priority"|"general"="priority")
    const main=tv.find(r=>weekly.includes(r.external_id));
    const tvOrdered=main?[main,...tv.filter(r=>r.id!==main.id)]:tv;
    const movieOrdered=prioritiseRecent(movies);
-   const picked=[...tvOrdered.slice(0,8),...movieOrdered.slice(0,7),...tvOrdered.slice(8),...movieOrdered.slice(7)].slice(0,30);
+   const picked=[...tvOrdered.slice(0,8),...movieOrdered.slice(0,7),...tvOrdered.slice(8),...movieOrdered.slice(7)].slice(0,Math.max(1,Math.min(30,requestedLimit)));
    return {priority:'wrestling',jobs:picked.map(r=>({id:r.id,kind:r.kind,tmdb_id:r.external_id,season:r.wwe_refresh===true?(r.wwe_refresh_season||999):(r.import_season||1),episode:r.wwe_refresh===true?(r.wwe_refresh_episode||0):(r.import_episode||0)}))};
   }
  }
