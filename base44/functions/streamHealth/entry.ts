@@ -2,7 +2,7 @@ import {youtubeApi} from '../../shared/youtubeApi.ts';
 import {ingestYoutube} from '../../shared/youtubeImport.ts';
 import {approvalQueue,ingestApproved,markImportFailure} from '../../shared/approvedImport.ts';
 import {ingestWorkerWwe,workerScanFailure,workerSearchResult,animeDiscoveryScan,ingestWorkerAnime,discoveryScan,discoveryWorkerSettings,ingestWorkerDiscovery} from '../../shared/catalogDiscoveryScan.ts';
-import {publishDue,publishImportedDue} from '../../shared/scheduledPublishing.ts';
+import {publishDue} from '../../shared/scheduledPublishing.ts';
 import {createClientFromRequest} from 'npm:@base44/sdk@0.8.52';
 export default async function(req:Request){
 try{
@@ -33,11 +33,9 @@ try{
   if(!worker)return Response.json({error:'Forbidden'},{status:403});
   if(b.action==='catalogImportQueue'){
    if(b.lane!==undefined&&!['priority','general'].includes(b.lane))return Response.json({error:'Invalid import lane'},{status:400});
-   let automaticPublishing=null;
-   // The primary worker remains responsible for release activation; the
-   // general worker does not repeat those catalogue queries.
-   if(b.lane!=='general')try{automaticPublishing=await publishImportedDue(db);}catch{/* Independent of imports; next worker cycle retries. */}
-   return Response.json({...await approvalQueue(db,b.lane||'priority'),automaticPublishing});
+   // The independent homepage/release maintenance timer handles release activation.
+   // Historical imports no longer repeat the due-release queries every cycle.
+   return Response.json({...await approvalQueue(db,b.lane||'priority'),automaticPublishing:null});
   }
   return Response.json(await (b.action==='catalogImportIngest'?ingestApproved(db,b):markImportFailure(db,b.id)));
  }
