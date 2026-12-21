@@ -15,9 +15,16 @@ export async function fetchMusicCatalogue() {
   const data = await response.json();
   let custom=[];
   try {const extra=await fetch("https://vids2.hab-lounge.com/xero-music-custom/selected-v1.json",{credentials:"omit",signal:AbortSignal.timeout(10000),cache:"no-cache"});if(extra.ok)custom=usableMusicRows(await extra.json());}catch{/* Public artist catalogue remains usable if custom feed is temporarily unavailable. */}
-  return { tracks: usableMusicRows({...data,tracks:[...data.tracks,...custom]}), updated: data.generated_at };
+  return { tracks: usableMusicRows({...data,tracks:[...data.tracks,...custom]}), artists: Array.isArray(data.artists)?data.artists:[], updated: data.generated_at };
 }
 export function filterMusic(rows, query, artist) {
   const words = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
   return rows.filter(t => (!artist || t.artist === artist) && words.every(w => (t.title + " " + t.artist).toLowerCase().includes(w)));
+}
+
+export async function fetchUK40(){
+ const r=await fetch("https://vids2.hab-lounge.com/xero-home-cache/music-uk40-v1.json",{credentials:"omit",cache:"no-cache",signal:AbortSignal.timeout(12000)});
+ if(!r.ok)throw Error("Chart unavailable");
+ const d=await r.json();if(d.version!==1||!Array.isArray(d.tracks)||d.tracks.length!==40)throw Error("Chart unavailable");
+ return d;
 }

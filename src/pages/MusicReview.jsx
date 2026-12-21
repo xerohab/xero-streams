@@ -11,12 +11,12 @@ export default function MusicReview(){
  const [data,setData]=useState(null),[selected,setSelected]=useState(new Set()),[query,setQuery]=useState(""),[page,setPage]=useState(0),[saving,setSaving]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState("");
  const admin=user?.role==="admin"&&!user?.is_banned;
  function apply(d){setData(d);setSelected(new Set(d.selected||[]));}
- async function load(){setError("");try{const r=await base44.functions.invoke("musicReview",{action:"list"});apply(r.data)}catch{setError("Could not load the review queue. Please try again.");}}
+ async function load(){setError("");try{const [r,feed]=await Promise.all([base44.functions.invoke("musicReview",{action:"list"}),fetch("https://vids2.hab-lounge.com/xero-music-custom/review-v1.json",{credentials:"omit",cache:"no-cache",signal:AbortSignal.timeout(12000)})]);if(!feed.ok)throw Error("Feed unavailable");const d=await feed.json();if(!Array.isArray(d.tracks)||!Array.isArray(r.data.selected))throw Error("Invalid review data");apply({...d,selected:r.data.selected})}catch{setError("Could not load the review queue. Please try again.");}}
  useEffect(()=>{if(admin)load();},[admin]);
  const filtered=useMemo(()=>(data?.tracks||[]).filter(t=>t.title.toLowerCase().includes(query.toLowerCase().trim())),[data,query]);
  const prior=new Set(data?.selected||[]),add=[...selected].filter(id=>!prior.has(id)),remove=[...prior].filter(id=>!selected.has(id));
  function toggle(id){setMessage("");setSelected(prev=>{const next=new Set(prev);if(next.has(id))next.delete(id);else next.add(id);return next;});}
- async function save(){setSaving(true);setError("");setMessage("");try{if(add.length>500||remove.length>500)throw Error("Limit");const r=await base44.functions.invoke("musicReview",{action:"save",add,remove});apply(r.data);setMessage("Selection saved. Approved tracks are now available in Music.");}catch{setError("Could not save your selection. Try again, using at most 500 changes at once.");}finally{setSaving(false);}}
+ async function save(){setSaving(true);setError("");setMessage("");try{if(add.length>500||remove.length>500)throw Error("Limit");const r=await base44.functions.invoke("musicReview",{action:"save",add,remove});apply({...data,selected:r.data.selected});setMessage("Selection saved. Approved tracks will appear after the next successful music scan.");}catch{setError("Could not save your selection. Try again, using at most 500 changes at once.");}finally{setSaving(false);}}
  if(!admin)return <Navigate to="/music" replace/>;
  return <div className="min-h-screen bg-background text-foreground pb-16"><Navbar/><main className="max-w-6xl mx-auto px-5 pt-28 pb-12 md:px-12">
  <Link to="/music" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-primary"><ArrowLeft size={16}/> Music</Link>
