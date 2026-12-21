@@ -213,6 +213,7 @@ export default function Watch() {
   });
 
   const candidateVideo = profilePending ? null : videoFromAll || (!kids ? fetchedVideo : null);
+  useEffect(()=>{if(candidateVideo?.duplicate_of && candidateVideo.duplicate_of!==videoId) navigate(`/watch?id=${encodeURIComponent(candidateVideo.duplicate_of)}`,{replace:true});},[candidateVideo?.duplicate_of,videoId,navigate]);
   const video=kids&&!allowsKidsContent(candidateVideo)?null:candidateVideo;
   const isPurchased = purchases.some(p => p.video_id === video?.id && p.status === "completed");
   const isLoading = !video && (isFetchingVideo || isLoadingAll);
@@ -268,7 +269,7 @@ export default function Watch() {
   });
   const localSource = profilePending || (video?.is_for_sale && !isPurchased && user?.role !== 'admin') ? null : useProtectedSource ? approvedSource?.source : null;
   const playbackSubtitles = useProtectedSource ? approvedSource?.subtitles : [];
-  const frameEmbed = !kids && useProtectedSource && !localSource && !video?.has_playback ? approvedSource?.embed : null;
+  const frameEmbed = !kids && useProtectedSource ? approvedSource?.embed : null;
   const hasVidy=Boolean(vidyUrl(frameEmbed));
   const hasNontongo=Boolean(nontongoUrl(frameEmbed));
   const playerKey=JSON.stringify([videoId,playbackProfileId,user?.id,Boolean(localSource),frameEmbed?.tmdb_id,frameEmbed?.season,frameEmbed?.episode,frameEmbed?.youtube_id,hasNontongo]);
@@ -712,7 +713,7 @@ export default function Watch() {
           <div className="flex flex-wrap items-center gap-2 py-2" role="group" aria-label="Playback server">
             {[1,2,3,4].map(n=><button key={n} type="button" aria-pressed={playerServer===n} onClick={()=>selectServer(n)} className={"rounded border px-3 py-1.5 text-xs font-semibold transition-colors "+(playerServer===n?"border-primary bg-primary/15 text-primary":"border-border bg-muted/40 hover:border-primary/60")}>{"Server "+n}{n===4&&<span className="ml-1 text-amber-500"> · Contains pop-up ads</span>}</button>)}
           </div>
-          {usingFrame&&playerServer===2&&frameEmbed?.provider==="framextv"&&<div className="flex flex-wrap items-center gap-2 pb-2 text-xs text-muted-foreground"><span>If Server 2 asks you to disable sandbox, do not disable browser protection. Retry or select another server.</span><button type="button" className="rounded border border-border px-2 py-1" onClick={()=>selectServer(2)}>Retry Server 2</button></div>}
+          {usingFrame&&playerServer===2&&frameEmbed?.provider==="framextv"&&<div className="flex flex-wrap items-center gap-2 pb-2 text-xs text-muted-foreground"><span>If Server 2 cannot play in the protected player, choose another server.</span>{hasVidy&&<button type="button" className="rounded border border-border px-2 py-1" onClick={()=>selectServer(3)}>Switch to Server 3</button>}<button type="button" className="rounded border border-border px-2 py-1" onClick={()=>selectServer(2)}>Retry Server 2</button></div>}
           {usingFrame&&playerServer===4&&<p role="status" className="pb-2 text-xs text-amber-500">Contains pop-up ads. Pop-ups and redirects are restricted for your safety. If playback fails, choose another server.</p>}
           {!usingFrame&&autoplayBlocked && !playerUnavailable && <button className="xero-action px-3 py-2" onClick={()=>videoRef.current?.play().then(()=>setAutoplayBlocked(false)).catch(()=>{})}>Play video</button>}
           {!usingFrame&&castNotice && !kids && <p role="status" className="py-2 text-sm text-muted-foreground">{castNotice}</p>}

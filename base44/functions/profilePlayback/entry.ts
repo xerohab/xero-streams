@@ -41,7 +41,7 @@ if(b.action==='catalogue'){
  const visible=[];
  if(b.kind==='series')visible.push(...rows.filter(allowed));
  else {
-  const rated=rows.filter(allowed);
+  const rated=rows.filter(row=>!row.duplicate_of&&allowed(row));
   const parentIds=[...new Set(rated.map(video=>video.series_id).filter(Boolean))];
   const approvedParents=new Set<string>();
   for(let i=0;i<parentIds.length;i+=100){
@@ -80,7 +80,7 @@ if(b.action==='source'){
   ? media.subtitles.filter(track=>typeof track?.url==='string'&&track.url)
       .map(({url,language,label})=>({url,language,label}))
   : [];
- const embed=source||profile.is_kids?null:await licensedEmbed(db,v);
+ const embed=profile.is_kids||(source&&v.alternate_external_playback!==true)?null:await licensedEmbed(db,v);
  return Response.json({source,subtitles,...(embed?{embed}:{})},{headers:{'Cache-Control':'no-store'}});
 }
 if(b.action==='list'){

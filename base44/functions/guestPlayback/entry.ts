@@ -15,7 +15,7 @@ export default async function(req:Request){
  if(db.ProtectedMediaSource){const sources=await db.ProtectedMediaSource.filter({video_id:v.id});if(sources.length>1)return Response.json({error:'Conflicting sources'},{status:409,headers});if(sources.length===1)media=sources[0];}
  const source=typeof media.video_url==='string'&&media.video_url.trim()?media.video_url:null;
  const subtitles=source&&Array.isArray(media.subtitles)?media.subtitles.filter(t=>typeof t?.url==='string'&&t.url).map(({url,language,label})=>({url,language,label})):[];
- const embed=source?null:await licensedEmbed(db,v);
+ const embed=source&&v.alternate_external_playback!==true?null:await licensedEmbed(db,v);
  return Response.json({source,subtitles,...(embed?{embed}:{})},{headers});
  }catch{return Response.json({error:'Playback unavailable'},{status:500,headers});}
 }

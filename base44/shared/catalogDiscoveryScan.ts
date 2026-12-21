@@ -24,8 +24,8 @@ export async function getCatalogRows(db:any){
   const rows=[],seen=new Set();for(let i=0;i<40;i++){const raw=query&&typeof entity.filter==='function'?await entity.filter(query,'id',500,i*500):await entity.list('id',500,i*500);const page=Array.isArray(raw)?raw:raw?.items;if(!Array.isArray(page)||page.length>500||page.some(r=>!r.id||seen.has(r.id)))throw Error('Incomplete library scan');for(const r of page){seen.add(r.id);rows.push(r);}if(page.length<500)return rows;}
   throw Error('Library scan limit reached');
  };
- const [video,series]=await Promise.all([read(db.Video,{series_id:{$in:[null,""]},content_type:{$nin:["episode","book"]},youtube_video_id:{$exists:false}}),read(db.Series)]);
- return {movie:video.filter(v=>!v.youtube_video_id&&!v.series_id&&v.content_type!=='episode'&&v.content_type!=='book'),tv:series};
+ const [video,series]=await Promise.all([read(db.Video,{content_type:{$nin:["episode","book"]}}),read(db.Series)]);
+ return {movie:video.filter(v=>!v.duplicate_of&&!v.youtube_video_id&&!String(v.series_id||"").trim()&&v.content_type!=='episode'&&v.content_type!=='book'),tv:series};
 }
 async function tmdbList(path:string,key:string,page:number,params:Record<string,string>={}){
  const url=new URL('https://api.themoviedb.org/3/'+path);url.searchParams.set('api_key',key);url.searchParams.set('language','en-GB');url.searchParams.set('page',String(page));

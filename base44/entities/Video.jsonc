@@ -203,6 +203,8 @@
       "default": false,
       "description": "An administrator has approved a licensed external embed for this title; not a download source"
     },
+    "duplicate_of": {"type":"string","description":"Canonical watch record for a confirmed duplicate"},
+    "alternate_external_playback": {"type":"boolean","default":false,"description":"Explicitly authorised external alternatives for a hosted movie"},
     "tmdb_id": {
       "type": "number",
       "description": "TMDB movie or parent series ID for verified catalogue metadata"

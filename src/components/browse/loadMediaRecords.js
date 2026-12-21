@@ -24,7 +24,7 @@ export function mediaCatalogueQuery(client, kind, kidsProfileId, pending = false
   if (!kidsProfileId) {
     return {
       queryKey: ["cinema_catalog", kind],
-      queryFn: () => loadMediaRecords(entity, "-id", kind === "videos" ? 2000 : 1000),
+      queryFn: async () => (await loadMediaRecords(entity, "-id", kind === "videos" ? 2000 : 1000)).filter(row => !row.duplicate_of),
     };
   }
   return {

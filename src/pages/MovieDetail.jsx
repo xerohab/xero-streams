@@ -70,6 +70,7 @@ export default function MovieDetail() {
   });
 
   const video = pending ? null : kids ? kidsVideos.find(item => item.id === videoId) : directVideo;
+  useEffect(()=>{if(video?.duplicate_of&&video.duplicate_of!==videoId){const params=new URLSearchParams(searchParams);params.set("id",video.duplicate_of);navigate(`?${params}`,{replace:true});}},[video?.duplicate_of,videoId,navigate,searchParams]);
   const isLoading = kids ? kidsLoading : directLoading;
 
   const { data: directFranchise } = useQuery({ queryKey: ["franchise", video?.franchise_id], queryFn: async () => { const res = await base44.entities.Franchise.filter({id: video.franchise_id}); return res[0]; }, enabled: !pending && !kids && !!video?.franchise_id });
@@ -86,7 +87,7 @@ export default function MovieDetail() {
 
   // More Like This: same collection first, then same category, then newest
   const moreLikeThis = (kids ? kidsVideos.filter(item => item.content_type === "movie") : movieCatalog)
-    .filter((v) => v.id !== videoId && !v.series_id && (!kids||allowsKidsContent(v)))
+    .filter((v) => !v.duplicate_of && v.id !== videoId && !v.series_id && (!kids||allowsKidsContent(v)))
     .map((v) => ({
       v,
       score: (video?.franchise_id && v.franchise_id === video.franchise_id ? 2 : 0) + (video?.category_id && v.category_id === video.category_id ? 1 : 0),
