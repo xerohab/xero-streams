@@ -47,9 +47,14 @@ export async function approvalQueue(db:any,lane:"priority"|"general"="priority",
   const rank=ready.length?Math.min(...ready.map(generalTvRank)):0;
   const band=ready.filter(r=>generalTvRank(r)===rank);
   const ordinary=band.filter(r=>!deferredLongSeries(r)),long=band.filter(deferredLongSeries);
-  // Strict category priority; within a category, finish shorter jobs first.
-  // Movies retain their independent slots. No daily archive can displace a higher category.
-  const tvReady=prioritiseRecent(ordinary.length?ordinary:long), movieReady=prioritiseRecent(movies);
+  // Fill unused slots from lower-priority non-daily TV categories, keeping
+  // higher ranks and shorter jobs first. Daily/news/talk archives remain a
+  // separate last phase and cannot consume slots while other TV is waiting.
+  const available=rank<5?ready.filter(r=>generalTvRank(r)<5):ready;
+  const tvReady=[...new Set(available.map(generalTvRank))].sort((a,b)=>a-b).flatMap(category=>{
+   const group=available.filter(r=>generalTvRank(r)===category);
+   return [...prioritiseRecent(group.filter(r=>!deferredLongSeries(r))),...prioritiseRecent(group.filter(deferredLongSeries))];
+  }), movieReady=prioritiseRecent(movies);
   const picked=[...tvReady.slice(0,8),...movieReady.slice(0,7),...tvReady.slice(8),...movieReady.slice(7)].slice(0,Math.max(1,Math.min(30,requestedLimit)));
   return {priority:ordinary.length||movies.length||!long.length?'general':'general-long',jobs:picked.map(r=>({id:r.id,kind:r.kind,tmdb_id:r.external_id,season:r.wwe_refresh===true?(r.wwe_refresh_season||999):(r.import_season||1),episode:r.wwe_refresh===true?(r.wwe_refresh_episode||0):(r.import_episode||0)}))};
  }

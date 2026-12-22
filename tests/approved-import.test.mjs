@@ -226,7 +226,7 @@ test('secondary lane selects only approved non-wrestling movies and series durin
  );
  const q=await approvalQueue(db,'general');
  assert.equal(q.priority,'general');
- assert.deepEqual(new Set(q.jobs.map(j=>j.id)),new Set(['regular-tv','regular-movie']));
+ assert.deepEqual(new Set(q.jobs.map(j=>j.id)),new Set(['regular-tv','regular-movie','anime']));
  assert.equal(q.jobs.find(j=>j.id==='regular-tv').episode,17);
  assert.equal((await approvalQueue(db)).priority,'wrestling');
  data.DiscoveryControl[0].auto_all=false;
@@ -256,7 +256,7 @@ test('movie import scans only movies, in larger bounded pages, and still detects
  assert.equal(result.status,'existing');assert.deepEqual(pages,[0,1000]);assert.equal(data.Video.length,0);
 });
 
-test('general lane defers shows over three seasons until movies and shorter shows finish, preserving cursors',async()=>{
+test('general lane prioritises shorter shows and fills unused slots with long shows, preserving cursors',async()=>{
  const {db,data}=mock({...candidate('tv',80),id:'long',metadata_season_count:4,import_season:2,import_episode:17});
  Object.assign(data.DiscoveryControl[0],{auto_all:true,wrestling_first:true,import_speed:'fast'});
  data.DiscoveryCandidate.push(
@@ -268,7 +268,7 @@ test('general lane defers shows over three seasons until movies and shorter show
  );
  const first=await approvalQueue(db,'general');
  assert.equal(first.priority,'general');
- assert.deepEqual(new Set(first.jobs.map(j=>j.id)),new Set(['three','unknown','film']));
+ assert.deepEqual(new Set(first.jobs.map(j=>j.id)),new Set(['three','unknown','film','long','legacy-long']));
  for(const r of data.DiscoveryCandidate)if(['three','unknown','film'].includes(r.id))r.status='added';
  const second=await approvalQueue(db,'general');
  assert.equal(second.priority,'general-long');
@@ -289,16 +289,16 @@ test('unknown large series is classified from provider season metadata without c
  assert.equal(data.Video.length,0);assert.equal(data.Series.length,0);
  assert.equal((await approvalQueue(db,'general')).priority,'general-long');
 });
-test('exceptionally large one-season title also waits for ordinary series',async()=>{
+test('exceptionally large one-season title follows ordinary series in spare slots',async()=>{
  const {db,data}=mock({...candidate('tv',80),id:'huge',metadata_season_count:1,metadata_episode_count:800});
  Object.assign(data.DiscoveryControl[0],{auto_all:true,wrestling_first:true});
  data.DiscoveryCandidate.push({...candidate('tv',81),id:'short',metadata_season_count:3,metadata_episode_count:100});
- const first=await approvalQueue(db,'general');assert.deepEqual(first.jobs.map(x=>x.id),['short']);
+ const first=await approvalQueue(db,'general');assert.deepEqual(first.jobs.map(x=>x.id),['short','huge']);
  data.DiscoveryCandidate[1].status='added';
  const second=await approvalQueue(db,'general');assert.equal(second.priority,'general-long');assert.equal(second.jobs[0].id,'huge');
 });
 
-test('general lane drains library, scripted, anime, entertainment, soaps and then daily archives, excluding ambiguous provider listings',async()=>{
+test('general lane fills unused slots by rank, keeps daily archives last and excludes ambiguous provider listings',async()=>{
  const {db,data}=mock({...candidate('tv',80),id:'daily',title:'Tagesschau',metadata_season_count:75});
  Object.assign(data.DiscoveryControl[0],{auto_all:true,wrestling_first:true});
  const rows=[
@@ -310,11 +310,14 @@ test('general lane drains library, scripted, anime, entertainment, soaps and the
   {...candidate('tv',30623),id:'hold',title:'Crayon Shin-chan',anime:true}
  ];
  data.DiscoveryCandidate.push(...rows);
- for(const id of ['library','scripted','anime','entertainment','soap','daily']){
-  const q=await approvalQueue(db,'general');
-  assert.deepEqual(q.jobs.map(j=>j.id),[id]);
-  data.DiscoveryCandidate.find(r=>r.id===id).status='added';
- }
+ const first=await approvalQueue(db,'general',2);
+ assert.deepEqual(first.jobs.map(j=>j.id),['library','scripted']);
+ const filled=await approvalQueue(db,'general');
+ assert.deepEqual(filled.jobs.map(j=>j.id),['library','scripted','anime','entertainment','soap']);
+ for(const id of ['library','scripted','anime','entertainment','soap'])data.DiscoveryCandidate.find(r=>r.id===id).status='added';
+ const daily=await approvalQueue(db,'general');
+ assert.deepEqual(daily.jobs.map(j=>j.id),['daily']);
+ data.DiscoveryCandidate.find(r=>r.id==='daily').status='added';
  assert.equal((await approvalQueue(db,'general')).jobs.length,0);
 });
 test('newly identified talk show is classified before importing episodes',async()=>{
