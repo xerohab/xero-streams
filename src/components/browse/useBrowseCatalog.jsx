@@ -9,7 +9,7 @@ import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { getCatalogMedia } from "@/lib/activityUtils";
 import { buildGenreIndex, listGenres } from "@/lib/genreUtils";
-import loadMediaRecords, { mediaCatalogueQuery } from "@/components/browse/loadMediaRecords";
+import { homeFeedQuery } from "@/lib/homepageSnapshot";
 
 const MIN_ROW_ITEMS = 6;
 const MAX_GENRE_ROWS = 3;
@@ -28,9 +28,10 @@ export default function useBrowseCatalog(type) {
   const canShowUpcoming=type==='video'||type==='series';
   const upcomingView=canShowUpcoming&&params.get('view')==='coming-soon';
   const sort = params.get("sort") === "title" ? "title" : "latest";
-  const { data: videos = [], isLoading: lv } = useQuery({ ...mediaCatalogueQuery(base44, "videos", kids ? profile.id : null, pending), enabled: !pending });
-  const { data: series = [], isLoading: ls } = useQuery({ ...mediaCatalogueQuery(base44, "series", kids ? profile.id : null, pending), enabled: !pending });
-  const { data: franchises = [], isLoading: lf } = useQuery({ queryKey: ["cinema_catalog", "franchises"], enabled: !pending && !kids, queryFn: () => loadMediaRecords(base44.entities.Franchise, "-created_date", 1000) });
+  const feed = useQuery({ ...homeFeedQuery, enabled: !pending });
+  const videos = feed.data?.videos || [];
+  const series = feed.data?.series || [];
+  const franchises = kids ? [] : (feed.data?.franchises || []);
   const { data: categories = [] } = useQuery({ queryKey: ["video_categories"], queryFn: () => base44.entities.VideoCategory.list() });
 
   const { groups, genreIndex, genres } = useMemo(() => {
@@ -76,6 +77,6 @@ export default function useBrowseCatalog(type) {
   return {
     canShowUpcoming, upcomingView, setUpcomingView: (value) => updateParams({ view: value?'coming-soon':null, genre:null }), query, setQuery, genre, setGenre: (value) => updateParams({ genre: value }), sort, setSort: (value) => updateParams({ sort: value }), genres, genreRows, clearFilters,
     currentPage, setCurrentPage, itemsPerPage, onSize, totalItems: items.length, totalPages: Math.ceil(items.length / itemsPerPage) || 1,
-    items: items.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage), isLoading: pending || lv || ls || lf,
+    items: items.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage), isLoading: pending || feed.isLoading,
   };
 }
