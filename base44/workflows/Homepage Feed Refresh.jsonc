@@ -1,0 +1,45 @@
+{
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "recurring",
+      "cron_expression": "*/10 * * * *",
+      "one_time_date": null,
+      "timezone": "Europe/London",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "description": "Rebuilds the compact homepage feed every 10 minutes so visitors always get a warm, small payload instead of the full catalogue.",
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "homepage_feed_refresh",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "refresh_feed": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "homeFeed",
+            "args": {}
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Rebuild homepage feed",
+            "description": "Re-reads the catalogue when the feed is stale"
+          }
+        }
+      }
+    ]
+  },
+  "name": "Homepage Feed Refresh"
+}

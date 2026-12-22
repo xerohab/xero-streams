@@ -1,4 +1,6 @@
 import { hasPlaybackSource } from "@/lib/parentalControls";
+import { base44 } from "@/api/base44Client";
+import { useQuery } from "@tanstack/react-query";
 import React, { useEffect, useState } from "react";
 import { getAll, removeProgress } from "@/hooks/useContinueWatching";
 import EpisodeCard from "@/components/browse/EpisodeCard";
@@ -16,7 +18,18 @@ export default function HomeContinueWatching({ videos, series }) {
     window.addEventListener("xero-profile-changed", refresh);
     return () => { window.removeEventListener("xero-progress-updated", refresh); window.removeEventListener("storage", refresh); window.removeEventListener("focus", refresh); window.removeEventListener("xero-profile-changed", refresh); };
   }, []);
-  const playable = new Map(videos.filter(video => !video.coming_soon && hasPlaybackSource(video)).map(video => [video.id, video]));
+  const known = new Set(videos.map(video => video.id));
+  const missing = items.filter(item => !known.has(item.id)).map(item => item.id).slice(0, 12);
+  const { data: extra = [] } = useQuery({
+    queryKey: ["continue-watching-videos", missing.join(",")],
+    queryFn: async () => {
+      const page = await base44.entities.Video.filter({ id: { $in: missing } }, { limit: 12 });
+      return Array.isArray(page) ? page : page?.items || [];
+    },
+    enabled: missing.length > 0,
+    staleTime: 300000,
+  });
+  const playable = new Map([...videos, ...extra].filter(video => !video.coming_soon && hasPlaybackSource(video)).map(video => [video.id, video]));
   const visible = items.filter(item => playable.has(item.id));
   if (!visible.length) return null;
   return (

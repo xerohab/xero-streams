@@ -1,9 +1,41 @@
-export const HOME_SNAPSHOT_URL="https://vids2.hab-lounge.com/xero-home-cache/v1.json";
-export async function fetchHomeSnapshot() {
- const response=await fetch(HOME_SNAPSHOT_URL,{credentials:"omit",signal:AbortSignal.timeout(10000),cache:"no-cache"});
- if(!response.ok)throw Error("Homepage snapshot unavailable");
- const data=await response.json();
- if(data.version!==1||!Number.isFinite(Date.parse(data.generated_at))||Date.now()-Date.parse(data.generated_at)>3600000||!["videos","series","franchises","curated","rankings"].every(k=>Array.isArray(data[k])))throw Error("Invalid or expired homepage snapshot");
- return data;
+import { base44 } from "@/api/base44Client";
+
+const CACHE_KEY = "xero-home-feed-v2";
+const CACHE_TTL_MS = 10 * 60 * 1000;
+
+export function readHomeFeedCache() {
+  try {
+    const raw = window.localStorage.getItem(CACHE_KEY);
+    if (!raw) return null;
+    const data = JSON.parse(raw);
+    if (data?.version !== 2 || !Array.isArray(data.videos)) return null;
+    return data;
+  } catch {
+    return null;
+  }
 }
-export const homeSnapshotQuery={queryKey:["home-public-snapshot"],queryFn:fetchHomeSnapshot,staleTime:120000,refetchInterval:120000,retry:false};
+
+function writeHomeFeedCache(data) {
+  try {
+    window.localStorage.setItem(CACHE_KEY, JSON.stringify(data));
+  } catch {
+    // Storage full or unavailable: the feed still renders, it just is not remembered.
+  }
+}
+
+export async function fetchHomeFeed() {
+  const cached = readHomeFeedCache();
+  if (cached && Date.now() - Date.parse(cached.generated_at) < CACHE_TTL_MS) return cached;
+  try {
+    const response = await base44.functions.invoke("homeFeed", {});
+    const data = response?.data;
+    if (!data || data.version !== 2 || !Array.isArray(data.videos)) throw Error("Invalid homepage feed");
+    writeHomeFeedCache(data);
+    return data;
+  } catch (error) {
+    if (cached) return cached;
+    throw error;
+  }
+}
+
+export const homeFeedQuery = { queryKey: ["home-feed"], queryFn: fetchHomeFeed, staleTime: 5 * 60 * 1000, refetchInterval: 10 * 60 * 1000, retry: 1 };
