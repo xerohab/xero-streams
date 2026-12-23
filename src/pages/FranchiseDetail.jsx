@@ -20,7 +20,7 @@ import SectionHeader from "@/components/browse/SectionHeader";
 import ReviewSection from "@/components/browse/ReviewSection";
 import GenreChips from "@/components/browse/GenreChips";
 import { getItemActivityAt, isRecentlyUpdated } from "@/lib/activityUtils";
-import loadMediaRecords from "@/components/browse/loadMediaRecords";
+import loadMediaRecords, {loadFilteredRecords} from "@/components/browse/loadMediaRecords";
 
 export default function FranchiseDetail() {
   const location = useLocation();
@@ -54,20 +54,37 @@ export default function FranchiseDetail() {
     return () => { document.title = "Xero Streams"; };
   }, [franchise]);
 
-  const { data: allSeries = [], isLoading: loadingSeries } = useQuery({
-    queryKey: ["cinema_catalog", "series"],
-    queryFn: async () => (await loadMediaRecords(base44.entities.Series, "-created_date", 1000)).filter(s=>!s.duplicate_of),
-  });
-
-  const { data: allVideos = [], isLoading: loadingVideos } = useQuery({
-    queryKey: ["cinema_catalog", "videos"],
-    queryFn: async () => (await loadMediaRecords(base44.entities.Video)).filter(v=>!v.duplicate_of),
-  });
-
-  const { data: allFranchises = [], isLoading: loadingFranchises } = useQuery({
+  const { data: allFranchises = [], isLoading: loadingFranchises, isError: hierarchyError } = useQuery({
     queryKey: ["cinema_catalog", "franchises"],
     queryFn: () => loadMediaRecords(base44.entities.Franchise, "-created_date", 1000),
+    enabled: !!franchiseId,
+    staleTime: 60_000,
   });
+  const scope = React.useMemo(() => {
+    const ids = new Set([franchiseId]);
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const f of allFranchises) if (ids.has(f.parent_id) && !ids.has(f.id)) { ids.add(f.id); changed = true; }
+    }
+    return [...ids].sort();
+  }, [franchiseId, allFranchises]);
+
+  const { data: allSeries = [], isLoading: loadingSeries, isSuccess: seriesReady, isError: seriesError } = useQuery({
+    queryKey: ["franchise-series", scope],
+    queryFn: async () => (await loadFilteredRecords(base44.entities.Series, {franchise_id: {$in:scope}})).filter(s=>!s.duplicate_of),
+    enabled: !!franchiseId && !loadingFranchises && !hierarchyError,
+    staleTime: 60_000,
+  });
+  const seriesIds = React.useMemo(()=>allSeries.map(s=>s.id).sort(),[allSeries]);
+  const { data: allVideos = [], isLoading: loadingVideos, isError: videoError, refetch: retryVideos } = useQuery({
+    queryKey: ["franchise-videos", scope, seriesIds],
+    queryFn: async () => (await loadFilteredRecords(base44.entities.Video, {$or:[{franchise_id:{$in:scope}},{series_id:{$in:seriesIds}}]})).filter(v=>!v.duplicate_of),
+    enabled: !!franchiseId && !loadingFranchises && seriesReady,
+    staleTime: 60_000,
+  });
+  const [orderLimit,setOrderLimit] = useState(100);
+  useEffect(()=>setOrderLimit(100),[franchiseId,order]);
 
   const wrestlingIds = React.useMemo(() => wrestlingFranchiseIds(allFranchises), [allFranchises]);
   const wrestling = wrestlingIds.has(franchiseId) && franchise?.title !== 'Wrestling';
@@ -87,7 +104,7 @@ export default function FranchiseDetail() {
     .filter((v) => v.franchise_id === franchiseId && !v.series_id && !v.coming_soon)
     .sort(wrestling ? recentSort : (a,b) => (a.sort_order || 0) - (b.sort_order || 0));
 
-  if (loadingFranchise || loadingSeries || loadingVideos || loadingFranchises) {
+  if (loadingFranchise) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <Loader2 className="w-8 h-8 animate-spin text-primary" />
@@ -107,8 +124,7 @@ export default function FranchiseDetail() {
     );
   }
 
-  const ids = new Set([franchiseId]);
-  for (let i = 0; i < allFranchises.length; i++) for (const f of allFranchises) if (ids.has(f.parent_id)) ids.add(f.id);
+  const ids = new Set(scope);
   const seasons = allSeries.filter(s => ids.has(s.franchise_id) && !s.is_adult);
   const seasonMap = new Map(seasons.map(s => [s.id,s]));
   const playable = allVideos.filter(v => !v.is_adult && !v.coming_soon && (v.has_playback || v.video_url || v.has_external_playback) && (v.series_id ? seasonMap.has(v.series_id) : ids.has(v.franchise_id)));
@@ -180,11 +196,13 @@ export default function FranchiseDetail() {
           <details className="text-xs"><summary className="cursor-pointer font-semibold text-primary py-1">Viewing order &amp; latest additions</summary>
           <div className="space-y-2 pt-2">
           <div className="flex gap-2"><Button size="sm" variant={order==="collection"?"default":"outline"} onClick={()=>setOrder("collection")}>Collection Order</Button><Button size="sm" variant={order==="release"?"default":"outline"} onClick={()=>setOrder("release")}>Release Order</Button></div>
-          <div className="max-h-48 overflow-auto divide-y divide-border">{ordered.map((v,i)=><Link className="flex gap-3 py-1.5 text-xs hover:text-primary" key={v.id} to={"/watch?id="+v.id}><span>{i+1}.</span><span>{seasonMap.get(v.series_id)?.title ? seasonMap.get(v.series_id).title+" · " : ""}{v.title}</span>{watched.has(v.id)&&<span className="ml-auto text-primary">Watched</span>}</Link>)}</div>
+          <div className="max-h-48 overflow-auto divide-y divide-border">{ordered.slice(0,orderLimit).map((v,i)=><Link className="flex gap-3 py-1.5 text-xs hover:text-primary" key={v.id} to={"/watch?id="+v.id}><span>{i+1}.</span><span>{seasonMap.get(v.series_id)?.title ? seasonMap.get(v.series_id).title+" · " : ""}{v.title}</span>{watched.has(v.id)&&<span className="ml-auto text-primary">Watched</span>}</Link>)}</div>{ordered.length>orderLimit&&<Button size="sm" variant="outline" onClick={()=>setOrderLimit(n=>n+100)}>Show more titles</Button>}
           <h3 className="font-bold text-xs">Latest additions</h3><div className="flex flex-wrap gap-3">{additions.map(v=><Link className="text-sm text-primary" key={v.id} to={"/watch?id="+v.id}>{v.title}</Link>)}</div>
           </div></details>
         </section>}
         <GenreChips record={franchise} legacyField="category" />
+        {(loadingFranchises || loadingSeries || loadingVideos) && <div className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin"/> Loading collection contents…</div>}
+        {(hierarchyError || seriesError || videoError) && <p role="alert" className="text-sm text-muted-foreground">Some collection data could not be loaded. {videoError&&<Button size="sm" variant="outline" onClick={()=>retryVideos()}>Retry</Button>}</p>}
         {groups.length > 0 ? (
           <section>
             <SectionHeader title="Titles in this Collection" />
@@ -200,7 +218,7 @@ export default function FranchiseDetail() {
             </div>
           </section>
         ) : (
-          <div className="text-center py-16 text-muted-foreground">No content in this franchise yet.</div>
+          !loadingFranchises&&!loadingSeries&&!loadingVideos&&!hierarchyError&&!seriesError&&!videoError&&<div className="text-center py-16 text-muted-foreground">No content in this franchise yet.</div>
         )}
 
         {comingSoonMovies.length>0&&<section><SectionHeader title="Coming Soon" subtitle={RELEASE_DISCLAIMER}/><MediaGrid>{comingSoonMovies.map(v=><VideoCard key={v.id} video={v}/>)}</MediaGrid></section>}

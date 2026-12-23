@@ -1,6 +1,6 @@
 import {seasonOf,sameSeasonCollection,namedSeason} from "@/lib/seasonIdentity";
 import EditorialBadges from "@/components/browse/EditorialBadges";
-import { mediaCatalogueQuery } from "@/components/browse/loadMediaRecords";
+import { mediaCatalogueQuery, loadFilteredRecords } from "@/components/browse/loadMediaRecords";
 import {useProfile} from "@/lib/ProfileContext";
 import {allowsKidsContent, hasPlaybackSource} from "@/lib/parentalControls";
 import {useProfileFavourites} from "@/lib/useProfileFavourites";
@@ -42,6 +42,9 @@ export default function SeriesDetail() {
 
   const [user, setUser] = useState(null);
   const [epSearch, setEpSearch] = useState("");
+  const [episodeLimit, setEpisodeLimit] = useState(48);
+  const [upcomingLimit, setUpcomingLimit] = useState(48);
+  useEffect(() => { setEpisodeLimit(48); setUpcomingLimit(48); }, [seriesId, searchParams.get("season"), epSearch]);
   const { open: openPremium } = usePremiumModal();
   useEffect(() => {
     base44.auth.me().then(setUser).catch(() => {});
@@ -96,9 +99,10 @@ export default function SeriesDetail() {
     return () => { document.title = "Xero Streams"; };
   }, [series,kids]);
 
-  const { data: directEpisodes = [], isLoading: directEpisodesLoading } = useQuery({
+  const { data: directEpisodes = [], isLoading: directEpisodesLoading, isError: directEpisodesError, refetch: retryEpisodes } = useQuery({
     queryKey: ["episodes", seriesId],
-    queryFn: async () => (await base44.entities.Video.filter({ series_id: seriesId }, "sort_order", 2000)).filter(v=>!v.duplicate_of),
+    queryFn: async () => (await loadFilteredRecords(base44.entities.Video, { series_id: seriesId })).filter(v=>!v.duplicate_of),
+    staleTime: 60_000,
     enabled: !pending && !kids && !!seriesId,
   });
 
@@ -155,7 +159,7 @@ export default function SeriesDetail() {
     .sort((a, b) => Number(b.category === series?.category) - Number(a.category === series?.category))
     .slice(0, 14);
 
-  if (pending || loadingSeries || loadingEpisodes || loadingImages) {
+  if (pending || loadingSeries || (kids && loadingEpisodes)) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <Loader2 className="w-8 h-8 animate-spin text-primary" />
@@ -177,14 +181,17 @@ export default function SeriesDetail() {
   }
 
   const firstPlayable = sortedEpisodes.find((ep) => !ep.coming_soon && hasPlaybackSource(ep));
-  const resumeEntry = getAll().find((entry) => sortedEpisodes.some((ep) => ep.id === entry.id && hasPlaybackSource(ep) && !ep.coming_soon));
+  const progressEntries = getAll();
+  const progressIds = new Set(progressEntries.map(p=>p.id));
+  const playableIds = new Set(sortedEpisodes.filter(ep=>hasPlaybackSource(ep)&&!ep.coming_soon).map(ep=>ep.id));
+  const resumeEntry = progressEntries.find(entry=>playableIds.has(entry.id));
   const playEpisode = resumeEntry ? sortedEpisodes.find((ep) => ep.id === resumeEntry.id) : firstPlayable;
   const isUpdated = isRecentlyUpdated(getItemActivityAt(series, [], [series], episodes));
 
   // Episode search + quick actions
   const watchedIds = new Set(getWatched());
   const latestEpisode = [...sortedEpisodes].reverse().find((ep) => !ep.coming_soon && hasPlaybackSource(ep));
-  const nextUnwatched = sortedEpisodes.find((ep) => !ep.coming_soon && hasPlaybackSource(ep) && !watchedIds.has(ep.id) && !getAll().some((p) => p.id === ep.id));
+  const nextUnwatched = sortedEpisodes.find((ep) => !ep.coming_soon && hasPlaybackSource(ep) && !watchedIds.has(ep.id) && !progressIds.has(ep.id));
   const filteredEpisodes = (() => {
     const q = epSearch.trim().toLowerCase();
     if (!q) return sortedEpisodes;
@@ -221,7 +228,7 @@ export default function SeriesDetail() {
             {series.age_rating && (
               <span className="rounded border border-border bg-secondary px-2 py-0.5 text-xs font-bold uppercase text-foreground">{series.age_rating}</span>
             )}
-            <span>{sortedEpisodes.length} Episode{sortedEpisodes.length !== 1 && "s"}</span>
+            {!loadingEpisodes && !directEpisodesError && <span>{sortedEpisodes.length} Episode{sortedEpisodes.length !== 1 && "s"}</span>}
             {series.runtime_or_episodes && <span>{series.runtime_or_episodes}</span>}
           </>
         }
@@ -251,7 +258,7 @@ export default function SeriesDetail() {
         <GenreChips record={series} legacyField="category" />
         {seasonNumbers.length>1 && <section className="flex flex-wrap gap-2 items-center"><h2 className="font-bold text-sm mr-2">Seasons</h2>{seasonNumbers.map(n=><Button key={n} size="sm" variant={selectedSeason===n?"default":"outline"} onClick={()=>{setSearchParams(prev=>{const next=new URLSearchParams(prev);next.set("season",String(n));return next;});setEpSearch("");}}>{n===0?"Other episodes":"Season "+n}</Button>)}</section>}
         {seasons.length > 1 && <section className="flex flex-wrap items-center gap-4 rounded-lg border border-border/60 bg-card/40 p-3"><h2 className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Season</h2><SeasonSelect currentId={seriesId} seasons={seasons} /></section>}
-        {sortedEpisodes.length > 0 ? (
+        {loadingEpisodes ? <div className="flex items-center gap-2 py-6 text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin"/> Loading episodes…</div> : directEpisodesError && !kids ? <div role="alert" className="py-6">Unable to load episodes. <Button variant="outline" onClick={()=>retryEpisodes()}>Retry</Button></div> : sortedEpisodes.length > 0 ? (
           <section>
             <SectionHeader
               title="Available Episodes"
@@ -310,7 +317,7 @@ export default function SeriesDetail() {
             )}
             {availableEpisodes.length > 0 ? (
               <EpisodeGrid>
-                {availableEpisodes.map((ep) => (
+                {availableEpisodes.slice(0,episodeLimit).map((ep) => (
                   <EpisodeCard key={ep.id} video={ep} isPremium={isPremium} />
                 ))}
               </EpisodeGrid>
@@ -319,6 +326,7 @@ export default function SeriesDetail() {
                 {epSearch?`No available episodes match "${epSearch}"`:"No available episodes yet."}
               </div>
             )}
+            {availableEpisodes.length>episodeLimit && <Button variant="outline" className="mt-4" onClick={()=>setEpisodeLimit(n=>n+48)}>Show more episodes ({episodeLimit} of {availableEpisodes.length})</Button>}
           </section>
         ) : (
           <div className="rounded-xl border border-border bg-card py-12 text-center">
@@ -328,7 +336,7 @@ export default function SeriesDetail() {
           </div>
         )}
 
-        {upcomingEpisodes.length>0&&<section><SectionHeader title="Coming Soon Episodes" subtitle={RELEASE_DISCLAIMER}/><EpisodeGrid>{upcomingEpisodes.map(ep=><EpisodeCard key={ep.id} video={ep} isPremium={isPremium}/>)}</EpisodeGrid></section>}
+        {upcomingEpisodes.length>0&&<section><SectionHeader title="Coming Soon Episodes" subtitle={RELEASE_DISCLAIMER}/><EpisodeGrid>{upcomingEpisodes.slice(0,upcomingLimit).map(ep=><EpisodeCard key={ep.id} video={ep} isPremium={isPremium}/>)}</EpisodeGrid>{upcomingEpisodes.length>upcomingLimit&&<Button variant="outline" className="mt-4" onClick={()=>setUpcomingLimit(n=>n+48)}>Show more upcoming episodes</Button>}</section>}
         <CastCredits
           mainCast={series.main_cast?.length ? series.main_cast : (series.cast ? series.cast.split(",").map(c => c.trim()).filter(Boolean) : [])}
           guestStars={series.guest_stars || []}
@@ -339,7 +347,7 @@ export default function SeriesDetail() {
           <section>
             <SectionHeader title="Episode Guest Stars" />
             <div className="space-y-3">
-              {sortedEpisodes.filter((ep) => ep.guest_stars?.length).map((ep) => (
+              {sortedEpisodes.filter((ep) => ep.guest_stars?.length).slice(0,episodeLimit).map((ep) => (
                 <div key={ep.id} className="rounded-lg border border-border bg-card/40 p-3">
                   <p className="mb-2 text-sm font-bold text-foreground">
                     {ep.episode_number ? `Ep ${ep.episode_number}: ` : ""}{ep.title}

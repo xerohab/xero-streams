@@ -49,3 +49,19 @@ export function mediaCatalogueQuery(client, kind, kidsProfileId, pending = false
     },
   };
 }
+
+/** Page only matching records with a stable unique sort; never scan unrelated titles. */
+export async function loadFilteredRecords(entity, query, pageSize = 1000) {
+  const result = [], seen = new Set();
+  for (let offset = 0; ; offset += pageSize) {
+    const page = await entity.filter(query, "-id", pageSize, offset);
+    if (!Array.isArray(page) || page.length > pageSize) throw new Error("Invalid filtered catalogue page");
+    const before = result.length;
+    for (const row of page) {
+      if (!row?.id) throw new Error("Invalid catalogue record");
+      if (!seen.has(row.id)) { seen.add(row.id); result.push(row); }
+    }
+    if (page.length < pageSize) return result;
+    if (result.length === before) throw new Error("Repeated filtered catalogue page");
+  }
+}
