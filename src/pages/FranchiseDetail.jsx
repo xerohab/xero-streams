@@ -20,7 +20,7 @@ import SectionHeader from "@/components/browse/SectionHeader";
 import ReviewSection from "@/components/browse/ReviewSection";
 import GenreChips from "@/components/browse/GenreChips";
 import { getItemActivityAt, isRecentlyUpdated } from "@/lib/activityUtils";
-import loadMediaRecords, {loadFilteredRecords} from "@/components/browse/loadMediaRecords";
+import loadMediaRecords, {loadScopedRecords} from "@/components/browse/loadMediaRecords";
 
 export default function FranchiseDetail() {
   const location = useLocation();
@@ -72,14 +72,14 @@ export default function FranchiseDetail() {
 
   const { data: allSeries = [], isLoading: loadingSeries, isSuccess: seriesReady, isError: seriesError } = useQuery({
     queryKey: ["franchise-series", scope],
-    queryFn: async () => (await loadFilteredRecords(base44.entities.Series, {franchise_id: {$in:scope}})).filter(s=>!s.duplicate_of),
+    queryFn: async () => (await loadScopedRecords(base44.entities.Series, {franchise_id:scope})).filter(s=>!s.duplicate_of),
     enabled: !!franchiseId && !loadingFranchises && !hierarchyError,
     staleTime: 60_000,
   });
   const seriesIds = React.useMemo(()=>allSeries.map(s=>s.id).sort(),[allSeries]);
   const { data: allVideos = [], isLoading: loadingVideos, isError: videoError, refetch: retryVideos } = useQuery({
     queryKey: ["franchise-videos", scope, seriesIds],
-    queryFn: async () => (await loadFilteredRecords(base44.entities.Video, {$or:[{franchise_id:{$in:scope}},{series_id:{$in:seriesIds}}]})).filter(v=>!v.duplicate_of),
+    queryFn: async () => (await loadScopedRecords(base44.entities.Video, {franchise_id:scope,series_id:seriesIds})).filter(v=>!v.duplicate_of),
     enabled: !!franchiseId && !loadingFranchises && seriesReady,
     staleTime: 60_000,
   });

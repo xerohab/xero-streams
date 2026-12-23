@@ -65,3 +65,16 @@ export async function loadFilteredRecords(entity, query, pageSize = 1000) {
     if (result.length === before) throw new Error("Repeated filtered catalogue page");
   }
 }
+
+/** Limit filter size even on large multi-level franchises; de-duplicate overlapping paths. */
+export async function loadScopedRecords(entity, groups, batchSize = 60) {
+  const unique = new Map();
+  for (const [field, values] of Object.entries(groups)) {
+    const ids = [...new Set(values.filter(Boolean))];
+    for (let i = 0; i < ids.length; i += batchSize) {
+      const rows = await loadFilteredRecords(entity, {[field]: {$in: ids.slice(i, i + batchSize)}});
+      for (const row of rows) unique.set(row.id, row);
+    }
+  }
+  return [...unique.values()];
+}
