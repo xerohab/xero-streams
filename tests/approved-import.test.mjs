@@ -89,6 +89,20 @@ test('fast episode batch imports up to 40 and preserves continuation cursor',asy
  assert.equal((await ingestApproved(db,{id:'c',detail,season})).created,6);
  assert.equal(data.Video.length,46);
 });
+test('fast bulk non-wrestling backfills up to 80 coordinates without overwriting hosted episodes',async()=>{
+ const {db,data}=mock(candidate('tv',2));
+ Object.assign(data.DiscoveryControl[0],{import_speed:'fast',auto_all:true});
+ data.Series.push({id:'s',title:'Example',tmdb_id:2});
+ data.Video.push({id:'old',series_id:'s',season_number:1,episode_number:1,video_url:'https://example.test/owned.mp4',has_playback:true});
+ const detail={id:2,adult:false,name:'Example',first_air_date:'2020-01-01',seasons:[{season_number:1,episode_count:90}]};
+ const season={season_number:1,episodes:Array.from({length:90},(_,i)=>({id:i+10,season_number:1,episode_number:i+1,name:'Ep '+(i+1),air_date:'2020-01-01'}))};
+ const context={config:data.DiscoveryControl[0],candidates:data.DiscoveryCandidate};
+ const a=await ingestApproved(db,{id:'c',detail,season},context);
+ assert.equal(a.created,79);assert.equal(data.DiscoveryCandidate[0].import_episode,80);
+ assert.equal(data.LicensedEmbedSource.length,79);assert.equal(data.Video[0].video_url,'https://example.test/owned.mp4');
+ assert.equal((await ingestApproved(db,{id:'c',detail,season},context)).created,10);
+ assert.equal(data.Video.length,90);assert.equal(data.LicensedEmbedSource.length,89);
+});
 test('legacy season backfill preserves existing episode labels even if numbers were stored incorrectly',async()=>{
  const {legacyEpisodeIndex}=await import('../base44/shared/legacyEpisodeBackfill.ts');
  const episodes=[{title:'Pilot',episode_number:1},{title:'Second',episode_number:2},{title:'Third',episode_number:3}];

@@ -205,15 +205,15 @@ async function mappings(db:any,videos:any[],tmdbId:number,actor:string){
  if(!videos.length)return;
  const pending=videos.filter(v=>!v.has_playback&&!(typeof v.video_url==='string'&&v.video_url.trim()));
  if(db.ProtectedMediaSource&&pending.length){
-  const hosted=rowsOf(await db.ProtectedMediaSource.filter({video_id:{$in:pending.map(v=>v.id)}},'id',100));
-  if(!Array.isArray(hosted))throw Error('Hosted source lookup failed');
+  const hosted=rowsOf(await db.ProtectedMediaSource.filter({video_id:{$in:pending.map(v=>v.id)}},'id',200));
+  if(!Array.isArray(hosted)||hosted.length>=200)throw Error('Hosted source lookup failed');
   const seen=new Set<string>(),blocked=new Set<string>();
   for(const row of hosted){if(seen.has(row.video_id))throw Error('Conflicting hosted media sources');seen.add(row.video_id);if(typeof row.video_url==='string'&&row.video_url.trim())blocked.add(row.video_id);}
   videos=pending.filter(v=>!blocked.has(v.id));
  }else videos=pending;
  if(!videos.length)return;
  const ids=videos.map(v=>v.id),query={video_id:{$in:ids}};
- const list=async()=>{const r=rowsOf(await db.LicensedEmbedSource.filter(query,'id',100));if(!Array.isArray(r))throw Error('Mapping lookup failed');return r;};
+ const list=async()=>{const r=rowsOf(await db.LicensedEmbedSource.filter(query,'id',200));if(!Array.isArray(r)||r.length>=200)throw Error('Mapping lookup failed');return r;};
  let rows=await list();const creates:any[]=[];
  for(const v of videos){
   const mapping=validateMapping(v,tmdbId);if(!mapping)throw Error('Invalid mapping');
@@ -321,7 +321,10 @@ export async function ingestApproved(db:any,b:any,context?:any){
  const episodes=b.season.episodes.map((e:any)=>normalizeEpisode(e,season)).filter(Boolean).sort((a:any,b:any)=>a.episode_number-b.episode_number);
  if(new Set(episodes.map((e:any)=>e.episode_number)).size!==episodes.length)throw Error('Duplicate provider episodes');
  const after=season===cursor?(row.wwe_refresh===true?row.wwe_refresh_episode||0:row.import_episode||0):0;
- const remaining=episodes.filter((e:any)=>e.episode_number>after),batch=remaining.slice(0,cfg.import_speed==='fast'?40:15);
+ // Double only the bulk-worker historical non-wrestling episode windows.
+ // Manual, legacy and wrestling refreshes retain their conservative limits.
+ const fastBackfill=Boolean(context&&cfg.auto_all===true&&!isWrestling(row)&&!legacy&&row.wwe_refresh!==true);
+ const remaining=episodes.filter((e:any)=>e.episode_number>after),batch=remaining.slice(0,cfg.import_speed==='fast'?(fastBackfill?80:40):15);
  const query=legacy?{series_id:parent.id}:{series_id:parent.id,season_number:season},current=(await readAll(db.Video,query)).filter(v=>!v.duplicate_of);
  const known=legacy?legacyEpisodeIndex(current,episodes):null;
  if(known&&known.uncertain.length&&episodes.some(e=>!known.numbers.has(e.episode_number))){
