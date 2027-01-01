@@ -26,7 +26,6 @@ export function eventChannel(event) {
 export function eventStartLabel(event) {
   return new Intl.DateTimeFormat(undefined,{weekday:"short",day:"numeric",month:"short",hour:"numeric",minute:"2-digit"}).format(new Date(event.startsAt*1000));
 }
-export function westHamEvent(event) {return /\bwest[\s-]+ham\b/i.test(event.title||"");}
 export function sportsChannelRank(channel) {
   const title=channel.title||"";
   if(/\bsky sports\b/i.test(title)) return 0;
