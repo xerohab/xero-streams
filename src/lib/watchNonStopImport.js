@@ -9,9 +9,9 @@ export function channelTitleKey(title){
     .replace(/\s+(?:hd|fhd|uhd|sd|4k|hevc|live)(?:\s+(?:hd|fhd|uhd|sd|4k|hevc|live))*$/i,"")
     .replace(/\bnews now$/i,"news").trim();
 }
-const blocked=/\b(?:music|totalmusic|radio|karaoke|concerts?|lo[ -]?fi|gaming|webcams?|live cams|MTV|clubbing\s*TV|K-?pop|DJ sets?|FM radio|nursery rhymes?|lullab(?:y|ies)|baby shark|cocomelon|sing[ -]?along|songs?|e-?sports)\b|\b\d+Music\b/i;
+const blocked=/\b(?:music|totalmusic|radio|karaoke|concerts?|lo[ -]?fi|gaming|webcams?|live cams|MTV|clubbing\s*TV|K-?pop|DJ sets?|FM radio|nursery rhymes?|lullab(?:y|ies)|baby shark|cocomelon|sing[ -]?along|songs?|e-?sports|FM|IFM|NRJ|RFM|FIP|musica|musique|musik|muzik|เพลง|音乐|音楽|뮤직|музыка)\b|\b\d+Music\b/i;
 export function channelFromMeta(meta){
-  if(!meta||meta.excluded!==false||typeof meta.title!=="string"||!meta.title.trim()||meta.title.length>200||blocked.test(meta.title)||!LIVE_CATEGORIES.includes(meta.category)||!/^([a-z0-9][a-z0-9-]{0,144})$/.test(meta.slug||""))return null;
+  if(!meta||meta.excluded!==false||typeof meta.title!=="string"||!meta.title.trim()||meta.title.length>200||blocked.test(meta.title.normalize("NFKD").replace(/\p{M}/gu,""))||!LIVE_CATEGORIES.includes(meta.category)||!/^([a-z0-9][a-z0-9-]{0,144})$/.test(meta.slug||""))return null;
   const parsed=parseWatchNonStopUrl("https://watchnonstop.com/embed/"+meta.slug+"/",meta.country);
   if(!parsed)return null;
   const {slug,...links}=parsed;
