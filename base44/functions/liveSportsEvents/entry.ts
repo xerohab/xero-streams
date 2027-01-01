@@ -3,6 +3,13 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 const KEY = 'sports-v1';
 const TTL = 4 * 60 * 1000;
 const STALE_LIMIT = 30 * 60 * 1000;
+const CHUNK_SIZE=2500;
+const CHUNK_FIELDS=['events_json',...Array.from({length:31},(_,i)=>'chunk_'+String(i+1).padStart(2,'0'))];
+export function encodeScheduleChunks(events:any[]) {
+  const json=JSON.stringify(events);
+  if(json.length>CHUNK_SIZE*CHUNK_FIELDS.length)throw Error('Schedule exceeds safe cache capacity');
+  return Object.fromEntries(CHUNK_FIELDS.map((field,i)=>[field,json.slice(i*CHUNK_SIZE,(i+1)*CHUNK_SIZE)]));
+}
 const ROOT = 'https://api.framextv.app/api/live/channels';
 let memory: any = null;
 let pending: Promise<any> | null = null;
@@ -58,7 +65,7 @@ function visible(snapshot:any, stale=false) {
 }
 function readSnapshot(row:any) {
   try {
-    const events=JSON.parse(row?.events_json || '[]');
+    const events=JSON.parse(CHUNK_FIELDS.map(field=>row?.[field]||'').join('') || '[]');
     if (!Array.isArray(events) || !Number.isFinite(Date.parse(row?.fetched_at))) return null;
     return {updatedAt:row.fetched_at,events};
   } catch { return null; }
@@ -85,7 +92,7 @@ export default async function (req:Request):Promise<Response> {
       const events=await fetchSportsSchedule(now);
       const snapshot={updatedAt:new Date().toISOString(),events};
       // A single, pre-created schedule record; permanent LiveChannel rows are never accessed.
-      if(row?.id) { try { await db.LiveEventSchedule.update(row.id,{fetched_at:snapshot.updatedAt,events_json:JSON.stringify(events)}); } catch(error) { console.warn('Sports schedule cache write failed',String(error?.message||error).slice(0,200)); } }
+      if(row?.id) { try { await db.LiveEventSchedule.update(row.id,{fetched_at:snapshot.updatedAt,...encodeScheduleChunks(events)}); } catch(error) { console.warn('Sports schedule cache write failed',String(error?.message||error).slice(0,200)); } }
       memory=snapshot;
       return visible(snapshot);
     } catch (error) {
