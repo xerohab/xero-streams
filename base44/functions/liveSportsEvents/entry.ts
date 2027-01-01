@@ -26,8 +26,19 @@ export async function fetchSportsSchedule(now = Date.now(), fetcher = fetch) {
   for (let page = 1; page <= totalPages; page++) {
     const url = new URL(ROOT);
     url.search = new URLSearchParams({source:'events',perPage:'100',page:String(page)}).toString();
-    const response = await fetcher(url, {redirect:'manual', headers:{accept:'application/json'}, signal:AbortSignal.timeout(9000)});
-    if (!response.ok || !response.headers.get('content-type')?.includes('json')) throw Error('Schedule response unavailable');
+    let current=url.href, response:Response;
+    const signal=AbortSignal.timeout(9000);
+    const visited=new Set([current]);
+    for(let followed=0;;followed++){
+      response=await fetcher(new URL(current),{redirect:'manual',headers:{accept:'application/json'},signal});
+      if(![301,302,303,307,308].includes(response.status)&&response.type!=='opaqueredirect')break;
+      const location=response.headers.get('location');
+      if(!location||followed>=2)throw Error('Schedule canonical redirect unavailable');
+      const target=new URL(location,current);
+      if(target.origin!==url.origin||target.username||target.password||target.hash||!['/api/live/channels','/api/live/channels/'].includes(target.pathname)||[...target.searchParams.keys()].length!==3||['source','perPage','page'].some(k=>target.searchParams.getAll(k).length!==1||target.searchParams.get(k)!==url.searchParams.get(k))||visited.has(target.href))throw Error('Schedule redirect did not preserve the authorised endpoint');
+      current=target.href;visited.add(current);
+    }
+    if (!response.ok || !response.headers.get('content-type')?.includes('json')) throw Error('Schedule response unavailable: HTTP '+response.status);
     const data = await response.json();
     const p = data?.pager;
     if (data?.success !== true || data.source !== 'events' || !Array.isArray(data.channels) || data.channels.length > 100 || p?.page !== page || p?.perPage !== 100 || !Number.isInteger(p.totalPages) || p.totalPages < 0 || p.totalPages > 10 || (page > 1 && p.totalPages !== totalPages)) throw Error('Schedule pagination incomplete');
@@ -63,21 +74,22 @@ export default async function (req:Request):Promise<Response> {
     const db = createClientFromRequest(req).asServiceRole.entities;
     let row:any;
     try {
-      const result = await db.LiveEventSchedule.filter({key:KEY},'-fetched_at',1);
+      const result = await db.LiveEventSchedule.filter({key:KEY},{sort:'-fetched_at',limit:1});
       row = (Array.isArray(result)?result:result?.items)?.[0];
       const saved=readSnapshot(row);
       if(saved && (!memory || Date.parse(saved.updatedAt)>Date.parse(memory.updatedAt))) memory=saved;
-    } catch { /* a recent memory snapshot can still be used */ }
+    } catch (error) { console.warn('Sports schedule cache read failed',String(error?.message||error).slice(0,200)); }
     if (memory && now-Date.parse(memory.updatedAt)<TTL) return visible(memory);
     try {
       if (now<retryAt) throw Error('Backoff');
       const events=await fetchSportsSchedule(now);
       const snapshot={updatedAt:new Date().toISOString(),events};
       // A single, pre-created schedule record; permanent LiveChannel rows are never accessed.
-      if(row?.id) await db.LiveEventSchedule.update(row.id,{fetched_at:snapshot.updatedAt,events_json:JSON.stringify(events)});
+      if(row?.id) { try { await db.LiveEventSchedule.update(row.id,{fetched_at:snapshot.updatedAt,events_json:JSON.stringify(events)}); } catch(error) { console.warn('Sports schedule cache write failed',String(error?.message||error).slice(0,200)); } }
       memory=snapshot;
       return visible(snapshot);
-    } catch {
+    } catch (error) {
+      console.warn('Sports schedule refresh failed',String(error?.message||error).slice(0,200));
       retryAt=Date.now()+60000;
       if(memory && Date.now()-Date.parse(memory.updatedAt)<STALE_LIMIT) return visible(memory,true);
       throw Error('Schedule unavailable');
