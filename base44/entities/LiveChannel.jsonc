@@ -47,6 +47,14 @@
     "is_active": {
       "type": "boolean",
       "default": true
+    },
+    "iptv_source_id": {
+      "type": "string",
+      "maxLength": 64
+    },
+    "logo_url": {
+      "type": "string",
+      "maxLength": 600
     }
   },
   "required": [
