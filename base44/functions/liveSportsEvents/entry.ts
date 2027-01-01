@@ -27,7 +27,7 @@ export function normalizeSportsEvent(row: any, now = Date.now()) {
   if (!title || title.length > 200 || !sport || sport.length > 60 || typeof channelId !== 'string' || !/^[a-zA-Z0-9_-]{1,120}$/.test(channelId) || typeof country !== 'string' || !/^(?:[A-Z]{2}|INTL)$/.test(country)) return null;
   if (!Number.isSafeInteger(startsAt) || !Number.isSafeInteger(endsAt) || endsAt <= startsAt || endsAt * 1000 <= now || startsAt * 1000 > now + 31 * 86400000 || startsAt * 1000 < now - 7 * 86400000) return null;
   // Preserve only a direct HTTPS artwork URL supplied as event metadata; never accept stream/player URLs.
-  const artworkCandidate = [row.imageUrl,row.image_url,row.artwork,row.poster,row.thumbnail].find(value => typeof value === 'string' && value.length <= 2048);
+  const artworkCandidate = [row.imageUrl,row.image_url,row.image,row.artwork,row.poster,row.thumbnail].find(value => typeof value === 'string' && value.length <= 2048);
   let imageUrl = '';
   if (artworkCandidate) {
     try { const image = new URL(artworkCandidate); if (image.protocol === 'https:' && !image.username && !image.password && !image.port && !image.hash) imageUrl = image.href; } catch {}
