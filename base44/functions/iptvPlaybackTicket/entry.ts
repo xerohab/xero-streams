@@ -36,7 +36,7 @@ export default async function(req: Request): Promise<Response> {
         pending = false;
         try {
           const target = new URL(line, playlistUrl.href);
-          if (!["http:", "https:"].includes(target.protocol) || target.username || target.password) continue;
+          if (!["http:", "https:"].includes(target.protocol)) continue;
           const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(target.href));
           const id = [...new Uint8Array(digest)].map(v => v.toString(16).padStart(2, "0")).join("");
           if (id === body.source_id) { found = target.href; break; }
