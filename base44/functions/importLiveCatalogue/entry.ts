@@ -7,6 +7,28 @@ const validCountry = /^(?:[A-Z]{2}|INTL)$/;
 const validId = /^[a-zA-Z0-9_-]{1,120}$/;
 const musicTitle = /\b(?:music|totalmusic|MTV|NOW\s+(?:\d{2}s|Rock|Music)|clubbing\s*TV|music\s*(?:channel|network|TV))\b/i;
 
+const REDIRECT_STATUS = new Set([301, 302, 303, 307, 308]);
+
+function canonicalCatalogueRedirect(location, current, original) {
+  if (!location) return {error:"The redirect destination was not available.", code:"redirect_no_location"};
+  let target;
+  try { target = new URL(location, current); }
+  catch { return {error:"The catalogue supplied an invalid redirect destination.", code:"redirect_invalid"}; }
+  const expected = new URL(original);
+  if (target.origin !== expected.origin || target.username || target.password) {
+    return {error:"The catalogue redirected to a different origin (" + target.origin + ").", code:"redirect_other_origin"};
+  }
+  if (target.hash || !["/api/live/channels","/api/live/channels/"].includes(target.pathname)) {
+    return {error:"The catalogue redirected to a different route on its own host.", code:"redirect_other_route"};
+  }
+  const keys = ["country","page","perPage"];
+  if (Array.from(target.searchParams.keys()).length !== keys.length ||
+      keys.some(key => target.searchParams.getAll(key).length !== 1 || target.searchParams.get(key) !== expected.searchParams.get(key))) {
+    return {error:"The catalogue redirect changed the selected page or query parameters.", code:"redirect_query_changed"};
+  }
+  return {url:target.href};
+}
+
 function convert(data, requestedPage) {
   const p = data?.pager;
   if (data?.success !== true || data?.country !== "ALL" || !p ||
@@ -69,7 +91,24 @@ export default async function(req: Request): Promise<Response> {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 12000);
     try {
-      response = await fetch(url, {headers:{Accept:"application/json"}, redirect:"error", signal:controller.signal});
+      let current = url, followed = 0;
+      const visited = new Set([current]);
+      while (true) {
+        response = await fetch(current, {headers:{Accept:"application/json"}, redirect:"manual", signal:controller.signal});
+        if (!REDIRECT_STATUS.has(response.status) && response.type !== "opaqueredirect") break;
+        const destination = canonicalCatalogueRedirect(response.headers.get("location"), current, url);
+        if (!destination.url || followed >= 2 || visited.has(destination.url)) {
+          const code = destination.code || (visited.has(destination.url) ? "redirect_loop" : "redirect_limit");
+          const reason = destination.error || (code === "redirect_loop" ? "The catalogue redirected in a loop." : "The catalogue exceeded two canonical redirects.");
+          console.warn("Live catalogue redirect stopped", JSON.stringify({page, code, http:response.status, followed}));
+          return Response.json({error:reason+" Import paused; no records changed on this page.",
+            stage:"redirect", code, upstreamStatus:response.status}, {status:502});
+        }
+        // Only a canonical HTTPS redirect on the same origin, same API route and exact query is allowed.
+        current = destination.url;
+        visited.add(current);
+        followed++;
+      }
       if (!response.ok) {
         console.warn("Live catalogue upstream HTTP", response.status, "page", page);
         return Response.json({error:"Catalogue request returned HTTP " + response.status + ". Import paused; no records changed on this page.",
