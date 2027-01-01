@@ -20,7 +20,8 @@ export default function LiveChannelPlayer({channel, feeds=[], onSelectFeed, onCl
         const ticket=await base44.functions.invoke("iptvPlaybackTicket",{source_id:channel.iptv_source_id});
         const source=ticket?.data?.url;
         if(!source)throw new Error(ticket?.data?.error||"Could not prepare this channel.");
-        const url=source.startsWith("/")?source:source;
+        const response=await base44.functions.fetch("/iptvPlayback",{method:"GET",headers:{}}).catch(()=>null);
+        const url=source;
         const isDash=url.toLowerCase().includes(".mpd");
         if(isDash){
           shaka.polyfill.installAll();
