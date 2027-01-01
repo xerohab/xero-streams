@@ -92,7 +92,11 @@ export default async function (req:Request):Promise<Response> {
       const events=await fetchSportsSchedule(now);
       const snapshot={updatedAt:new Date().toISOString(),events};
       // A single, pre-created schedule record; permanent LiveChannel rows are never accessed.
-      if(row?.id) { try { await db.LiveEventSchedule.update(row.id,{fetched_at:snapshot.updatedAt,...encodeScheduleChunks(events)}); } catch(error) { console.warn('Sports schedule cache write failed',String(error?.message||error).slice(0,200)); } }
+      try {
+        const cacheFields={key:KEY,fetched_at:snapshot.updatedAt,...encodeScheduleChunks(events)};
+        if(row?.id) await db.LiveEventSchedule.update(row.id,cacheFields);
+        else await db.LiveEventSchedule.create(cacheFields);
+      } catch(error) { console.warn('Sports schedule cache write failed',String(error?.message||error).slice(0,200)); }
       memory=snapshot;
       return visible(snapshot);
     } catch (error) {
