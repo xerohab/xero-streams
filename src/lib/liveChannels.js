@@ -40,7 +40,7 @@ export function validLiveChannel(channel) {
   if (channel?.provider === "iptv") {
     return typeof channel.iptv_source_id === "string" && /^[a-f0-9]{64}$/.test(channel.iptv_source_id) &&
       typeof channel.provider_key === "string" && /^iptv:[a-f0-9]{1,12}$/.test(channel.provider_key) &&
-      channel.embed_url === "https://iptv.xerostreams.invalid/player" ? { provider: "iptv", embed_url: channel.embed_url, provider_key: channel.provider_key, watch_url: channel.watch_url } : null;
+      channel.embed_url === "https://iptv.xerostreams.invalid/player" && channel.watch_url === "https://iptv.xerostreams.invalid/player" ? { provider: "iptv", embed_url: channel.embed_url, provider_key: channel.provider_key } : null;
   }
   if (channel?.provider === "watchnonstop") {
     const p = parseWatchNonStopUrl(channel.embed_url, channel.country), w = parseWatchNonStopUrl(channel.watch_url, channel.country);
