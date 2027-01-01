@@ -65,7 +65,7 @@ export default async function(req: Request): Promise<Response> {
     const playlist = await loadPlaylist();
     if (body.action === "list") {
       const rows = [];
-      for (const row of playlist.rows) rows.push({ title: row.title, category: row.category, group: row.group, logo: row.logo, country: "INTL", provider_key: "iptv:" + row.index, iptv_source_id: await hash(row.source) });
+      for (const row of playlist.rows) rows.push({ title: row.title, category: row.category, group: row.group, logo: row.logo, country: "INTL", provider_key: "iptv:" + (await hash(row.source)).slice(0, 12), iptv_source_id: await hash(row.source) });
       return Response.json({ ok: true, totalEntries: playlist.count, uniqueChannels: rows.length, channels: rows, truncated: false }, { headers: { "Cache-Control": "no-store" } });
     }
     const sourceId = String(body.source_id || "");
