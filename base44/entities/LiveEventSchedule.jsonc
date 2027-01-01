@@ -10,6 +10,99 @@
     },
     "events_json": {
       "type": "string"
+    },
+    "chunk_01": {
+      "type": "string"
+    },
+    "chunk_02": {
+      "type": "string"
+    },
+    "chunk_03": {
+      "type": "string"
+    },
+    "chunk_04": {
+      "type": "string"
+    },
+    "chunk_05": {
+      "type": "string"
+    },
+    "chunk_06": {
+      "type": "string"
+    },
+    "chunk_07": {
+      "type": "string"
+    },
+    "chunk_08": {
+      "type": "string"
+    },
+    "chunk_09": {
+      "type": "string"
+    },
+    "chunk_10": {
+      "type": "string"
+    },
+    "chunk_11": {
+      "type": "string"
+    },
+    "chunk_12": {
+      "type": "string"
+    },
+    "chunk_13": {
+      "type": "string"
+    },
+    "chunk_14": {
+      "type": "string"
+    },
+    "chunk_15": {
+      "type": "string"
+    },
+    "chunk_16": {
+      "type": "string"
+    },
+    "chunk_17": {
+      "type": "string"
+    },
+    "chunk_18": {
+      "type": "string"
+    },
+    "chunk_19": {
+      "type": "string"
+    },
+    "chunk_20": {
+      "type": "string"
+    },
+    "chunk_21": {
+      "type": "string"
+    },
+    "chunk_22": {
+      "type": "string"
+    },
+    "chunk_23": {
+      "type": "string"
+    },
+    "chunk_24": {
+      "type": "string"
+    },
+    "chunk_25": {
+      "type": "string"
+    },
+    "chunk_26": {
+      "type": "string"
+    },
+    "chunk_27": {
+      "type": "string"
+    },
+    "chunk_28": {
+      "type": "string"
+    },
+    "chunk_29": {
+      "type": "string"
+    },
+    "chunk_30": {
+      "type": "string"
+    },
+    "chunk_31": {
+      "type": "string"
     }
   },
   "required": [
