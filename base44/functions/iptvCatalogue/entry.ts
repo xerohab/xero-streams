@@ -49,7 +49,7 @@ const loadPlaylist = async () => {
   }
   const unique = new Map();
   for (const row of records) {
-    const key = identity(row.title);
+    const key = await hash(row.source);
     if (key && !unique.has(key)) unique.set(key, row);
   }
   return { rows: [...unique.values()], count: records.length };
