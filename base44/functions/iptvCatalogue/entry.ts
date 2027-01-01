@@ -1,7 +1,7 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.54";
 import { secrets } from "base44:runtime";
 
-const clean = value => String(value || "").replace(/&amp;/gi, "&").replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'").replace(/\\s+/g, " ").trim().slice(0, 200);
+const clean = value => String(value || "").replace(/&amp;/gi, "&").replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'").replace(/\s+/g, " ").trim().slice(0, 200);
 const categoryFor = value => {
   const s = String(value || "").toLowerCase();
   if (/sport|football|soccer|racing|tennis|golf|boxing|wrestling/.test(s)) return "Sports";
@@ -26,16 +26,16 @@ const loadPlaylist = async () => {
   if (!response.ok) throw new Error("Playlist provider returned HTTP " + response.status + ".");
   const body = await response.text();
   if (body.length > 12000000 || !body.trimStart().startsWith("#EXTM3U")) throw new Error("Invalid or oversized M3U playlist.");
-  const lines = body.split(/\\r?\\n/), records = [];
+  const lines = body.split(/\r?\n/), records = [];
   let pending = null, streamIndex = 0;
   for (const rawLine of lines) {
     const line = rawLine.trim();
     if (line.startsWith("#EXTINF:")) {
       const comma = line.lastIndexOf(",");
       const title = clean(comma >= 0 ? line.slice(comma + 1) : "");
-      const attr = name => line.match(new RegExp("(?:^|\\\\s)" + name + "=\"([^\"]*)\"", "i"))?.[1] || "";
+      const attr = name => line.match(new RegExp("(?:^|\\s)" + name + "=\"([^\"]*)\"", "i"))?.[1] || "";
       const group = attr("group-title"), tvgName = attr("tvg-name"), logo = attr("tvg-logo"), tvgId = attr("tvg-id");
-      pending = { title: clean(tvgName || title), group: clean(group), category: categoryFor(group + " " + title), logo: /^https:\\/\\//i.test(logo) ? logo.slice(0, 600) : "", tvgId: clean(tvgId), source: "", index: streamIndex++ };
+      pending = { title: clean(tvgName || title), group: clean(group), category: categoryFor(group + " " + title), logo: /^https:\/\//i.test(logo) ? logo.slice(0, 600) : "", tvgId: clean(tvgId), source: "", index: streamIndex++ };
     } else if (line && !line.startsWith("#") && pending) {
       try {
         const source = new URL(line, url.href);
@@ -60,16 +60,16 @@ export default async function(req: Request): Promise<Response> {
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me().catch(e => e.status === 401 ? null : Promise.reject(e));
     if (!user || user.role !== "admin") return Response.json({ error: "Admin access required." }, { status: 403 });
-    const { action } = await req.json().catch(() => ({}));
-    if (action !== "list" && action !== "resolve") return Response.json({ error: "Invalid action." }, { status: 400 });
+    const body = await req.json().catch(() => ({}));
+    if (body.action !== "list" && body.action !== "resolve") return Response.json({ error: "Invalid action." }, { status: 400 });
     const playlist = await loadPlaylist();
-    if (action === "list") {
-      const rows = playlist.rows.map(row => ({ title: row.title, category: row.category, group: row.group, logo: row.logo, country: "INTL", provider_key: "iptv:" + row.index, iptv_source_id: await hash(row.source) }));
+    if (body.action === "list") {
+      const rows = [];
+      for (const row of playlist.rows) rows.push({ title: row.title, category: row.category, group: row.group, logo: row.logo, country: "INTL", provider_key: "iptv:" + row.index, iptv_source_id: await hash(row.source) });
       return Response.json({ ok: true, totalEntries: playlist.count, uniqueChannels: rows.length, channels: rows, truncated: false }, { headers: { "Cache-Control": "no-store" } });
     }
-    const sourceId = String((await req.clone().json().catch(() => ({}))).source_id || "");
+    const sourceId = String(body.source_id || "");
     if (!/^[a-f0-9]{64}$/.test(sourceId)) return Response.json({ error: "Invalid channel source." }, { status: 400 });
-    const row = playlist.rows.find(async item => await hash(item.source) === sourceId);
     let match = null;
     for (const item of playlist.rows) if (await hash(item.source) === sourceId) { match = item; break; }
     if (!match) return Response.json({ error: "Channel source no longer exists in the provider playlist." }, { status: 404 });
