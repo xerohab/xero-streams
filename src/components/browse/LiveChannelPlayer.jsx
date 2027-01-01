@@ -1,5 +1,5 @@
 import React, {useEffect,useRef,useState} from "react";
-import { Tv, X, Loader2, Volume2 } from "lucide-react";
+import { Tv, X, Loader2 } from "lucide-react";
 import Hls from "hls.js";
 import shaka from "shaka-player";
 import {base44} from "@/api/base44Client";
@@ -48,7 +48,7 @@ export default function LiveChannelPlayer({channel, feeds=[], onSelectFeed, onCl
     </div>
     {feeds.length>1&&onSelectFeed&&<div className="flex items-center justify-between gap-3 border-t border-border px-4 py-2.5"><label htmlFor="live-feed" className="text-sm font-semibold">Available feeds</label><select id="live-feed" aria-label="Select channel feed" value={channel.id} onChange={e=>{const next=feeds.find(c=>c.id===e.target.value);if(next)onSelectFeed(next);}} className="max-w-[65%] rounded-lg border border-border bg-background px-3 py-2 text-sm">{feeds.map((feed,i)=><option value={feed.id} key={feed.id}>Feed {i+1}</option>)}</select></div>}
     <div className="relative aspect-video bg-black">
-      {links.provider==="iptv"?<><video ref={videoRef} className="h-full w-full" controls playsInline autoPlay muted={!false} poster={channel.logo_url||undefined}/>{(iptvStatus||iptvError)&&<div className="absolute inset-x-0 bottom-0 bg-black/80 px-4 py-2 text-sm text-white">{iptvError?<span className="text-red-300">{iptvError}</span>:<span className="flex items-center gap-2"><Loader2 size={15} className="animate-spin"/>{iptvStatus}</span>}</div>}</>:<iframe key={links.embed_url} src={links.embed_url} title={channel.title+" live channel"} className="h-full w-full border-0" allow={links.provider==="watchnonstop"?"autoplay; encrypted-media; fullscreen; picture-in-picture":"autoplay; fullscreen; picture-in-picture"} allowFullScreen sandbox="allow-scripts allow-same-origin allow-presentation" referrerPolicy="strict-origin-when-cross-origin"/>}
+      {links.provider==="iptv"?<><video ref={videoRef} className="h-full w-full" controls playsInline autoPlay muted poster={channel.logo_url||undefined}/>{(iptvStatus||iptvError)&&<div className="absolute inset-x-0 bottom-0 bg-black/80 px-4 py-2 text-sm text-white">{iptvError?<span className="text-red-300">{iptvError}</span>:<span className="flex items-center gap-2"><Loader2 size={15} className="animate-spin"/>{iptvStatus}</span>}</div>}</>:<iframe key={links.embed_url} src={links.embed_url} title={channel.title+" live channel"} className="h-full w-full border-0" allow={links.provider==="watchnonstop"?"autoplay; encrypted-media; fullscreen; picture-in-picture":"autoplay; fullscreen; picture-in-picture"} allowFullScreen sandbox="allow-scripts allow-same-origin allow-presentation" referrerPolicy="strict-origin-when-cross-origin"/>}
     </div>
   </section>;
 }
