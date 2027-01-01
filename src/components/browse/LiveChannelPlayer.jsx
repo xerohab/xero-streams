@@ -21,7 +21,6 @@ export default function LiveChannelPlayer({channel, feeds=[], onSelectFeed, onCl
         const source=ticket?.data?.url;
         if(!source)throw new Error(ticket?.data?.error||"Could not prepare this channel.");
         const playbackUrl=new URL(source,window.location.origin);
-        if(playbackUrl.origin===window.location.origin)playbackUrl.pathname="/api/apps/"+import.meta.env.VITE_BASE44_APP_ID+"/functions/iptvPlayback";
         const resolvedSource=playbackUrl.href;
         const url=resolvedSource;
         const isDash=url.toLowerCase().includes(".mpd");
