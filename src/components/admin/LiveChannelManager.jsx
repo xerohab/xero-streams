@@ -20,7 +20,7 @@ export default function LiveChannelManager(){
     if(busy)return;
     setBusy(true);setStatus("");setIptvDirectChannels([]);setIptvSelected(null);
     try{
-      const base=iptvHost.trim().replace(/\\/+$/,"");
+      const base=iptvHost.trim().replace(/\/+$/,"");
       const parsed=new URL(base);
       if(!["http:","https:"].includes(parsed.protocol)||parsed.username||parsed.password)throw new Error("Enter a valid provider host URL without credentials.");
       if(!iptvUser.trim()||!iptvPass)throw new Error("Enter your IPTV username and password.");
