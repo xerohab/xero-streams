@@ -1,7 +1,6 @@
 import React, {useEffect,useRef,useState} from "react";
 import { Tv, X, Loader2 } from "lucide-react";
 import Hls from "hls.js";
-
 import {base44} from "@/api/base44Client";
 import { liveCountry, validLiveChannel } from "@/lib/liveChannels";
 
