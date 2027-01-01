@@ -10,7 +10,8 @@
       "type": "string",
       "enum": [
         "framextv",
-        "watchnonstop"
+        "watchnonstop",
+        "iptv"
       ],
       "default": "framextv"
     },
