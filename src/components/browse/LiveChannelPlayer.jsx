@@ -21,7 +21,7 @@ export default function LiveChannelPlayer({channel, feeds=[], onSelectFeed, onCl
         const source=ticket?.data?.url;
         if(!source)throw new Error(ticket?.data?.error||"Could not prepare this channel.");
         const url=new URL(source,window.location.origin).href;
-        const isDash=/\\.mpd(?:$|\\?)/i.test(url);
+        const isDash=url.toLowerCase().includes(".mpd");
         if(isDash){
           shaka.polyfill.installAll();
           const player=new shaka.Player(video);shakaRef.current=player;
