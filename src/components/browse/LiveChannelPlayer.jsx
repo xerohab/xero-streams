@@ -7,7 +7,7 @@ import { liveCountry, validLiveChannel } from "@/lib/liveChannels";
 
 export default function LiveChannelPlayer({channel, feeds=[], onSelectFeed, onClose}) {
   const links = validLiveChannel(channel);
-  const videoRef=useRef(null),hlsRef=useRef(null),shakaRef=useRef(null);
+  const videoRef=useRef(null),hlsRef=useRef(null),shakaRef=useRef(null),objectUrlRef=useRef(null);
   const [iptvStatus,setIptvStatus]=useState("Preparing stream…");
   const [iptvError,setIptvError]=useState("");
   useEffect(()=>{
@@ -20,7 +20,7 @@ export default function LiveChannelPlayer({channel, feeds=[], onSelectFeed, onCl
         const ticket=await base44.functions.invoke("iptvPlaybackTicket",{source_id:channel.iptv_source_id});
         const source=ticket?.data?.url;
         if(!source)throw new Error(ticket?.data?.error||"Could not prepare this channel.");
-        const url=source.startsWith("/")?await base44.functions.fetch(source,{method:"GET"}).then(async response=>{if(!response.ok)throw new Error("Stream endpoint returned "+response.status);return URL.createObjectURL(await response.blob());}):source;
+        const url=source.startsWith("/")?source:source;
         const isDash=url.toLowerCase().includes(".mpd");
         if(isDash){
           shaka.polyfill.installAll();
