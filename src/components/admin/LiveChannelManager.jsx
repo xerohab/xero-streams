@@ -27,7 +27,7 @@ export default function LiveChannelManager(){
     if(busy||!iptvPreview?.channels?.length)return;
     setBusy(true);setStatus("");
     try{
-      const rows=iptvPreview.channels.map(c=>({title:c.title,provider:"iptv",provider_key:c.provider_key,country:c.country||"INTL",category:c.category,watch_url:"https://iptv.xerostreams.invalid/player",embed_url:"https://iptv.xerostreams.invalid/player",is_active:true,iptv_source_id:c.iptv_source_id,logo_url:c.logo||""}));
+      const rows=iptvPreview.channels.map(c=>({title:c.title,provider:"iptv",provider_key:c.provider_key,country:c.country||"INTL",category:c.category,watch_url:"https://iptv.xerostreams.invalid/player",embed_url:"https://iptv.xerostreams.invalid/player",is_active:true,iptv_source_id:c.iptv_source_id,logo_url:c.logo||"",stream_type:c.stream_type||"mpegts"}));
       const existingKeys=new Set();let cursor,previous;
       do{
         const page=await base44.entities.LiveChannel.list({sort:"id",limit:500,cursor});
