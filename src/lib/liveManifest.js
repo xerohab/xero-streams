@@ -1,4 +1,4 @@
-import {LIVE_CATEGORIES,parseLiveUrl} from "./liveChannels.js";
+import {LIVE_CATEGORIES,parseLiveUrl,parseWatchNonStopUrl,liveTitleIdentity} from "./liveChannels.js";
 
 function readCSV(text){
   const grid=[];let row=[],cell="",quoted=false;
@@ -25,15 +25,18 @@ export function parseLiveManifest(raw){
     if(/^[\[{]/.test(text)){const obj=JSON.parse(text);input=Array.isArray(obj)?obj:obj.channels;}
     else input=readCSV(text);
     if(!Array.isArray(input)||!input.length||input.length>15000)throw new Error("Provide between 1 and 15,000 channel objects.");
-    const seen=new Set();
+    const seen=new Set(), titles=new Set();
     input.forEach((entry,index)=>{
       const category=String(entry?.category||"Other").trim();
       if(/music/i.test(category)){result.excluded++;return;}
       const title=String(entry?.title||entry?.name||"").trim().slice(0,200);
-      const p=parseLiveUrl(entry?.embed_url||entry?.watch_url||entry?.url||"");
+      const url=entry?.embed_url||entry?.watch_url||entry?.url||"";
+      const p=parseLiveUrl(url)||parseWatchNonStopUrl(url,String(entry?.country||"").trim().toUpperCase());
+      if(p?.provider==="watchnonstop"&&(/\b(music|radio|karaoke|concerts?|lo[ -]?fi|gaming|webcams?|live cams)\b/i.test(category+" "+title)||/\b\d+Music\b/i.test(title))){result.excluded++;return;}
       if(!p||!title){result.errors.push("Entry "+(index+1)+": missing title or valid official live URL.");return;}
-      if(seen.has(p.provider_key)){result.duplicates++;return;}
-      seen.add(p.provider_key);
+      const identity=liveTitleIdentity({...p,title});
+      if(seen.has(p.provider_key)||(p.provider==="watchnonstop"&&titles.has(identity))){result.duplicates++;return;}
+      seen.add(p.provider_key);titles.add(identity);
       const {slug,...channel}=p;
       const normalized=LIVE_CATEGORIES.find(c=>c.toLowerCase()===category.toLowerCase())||"Other";
       result.rows.push({...channel,title,category:normalized,is_active:true});
