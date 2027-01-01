@@ -23,7 +23,7 @@ export default function LiveChannelPlayer({channel, feeds=[], onSelectFeed, onCl
         const playbackUrl=new URL(source,window.location.origin);
         if(playbackUrl.origin===window.location.origin)playbackUrl.pathname="/api/apps/"+import.meta.env.VITE_BASE44_APP_ID+"/functions/iptvPlayback";
         const resolvedSource=playbackUrl.href;
-        const url=new URL(source,window.location.origin).href;
+        const url=resolvedSource;
         const isDash=url.toLowerCase().includes(".mpd");
         if(isDash){
           shaka.polyfill.installAll();
