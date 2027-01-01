@@ -46,3 +46,20 @@ test("deduplicate exact keys, reject imprecise numeric IDs and invalid URLs, exc
  const payload={success:true,country:"ALL",pager:{page:2,perPage:48,totalCount:54,totalPages:2,hasMore:false},channels:[good,good,{...good,channelId:9092182777805559808},{...good,channelId:"bad?id"},{...good,channelId:"music1",title:"MTV"},{...good,channelId:"event1",sourceKind:"event"}]};
  const env=setup({payload});const response=await handler(request("import",2));const result=await response.json();assert.equal(response.status,200);assert.equal(result.hasMore,false);assert.equal(result.added,1);assert.equal(result.duplicates,1);assert.equal(result.invalid,2);assert.equal(result.excluded,2);assert.equal(env.data[0].embed_url,"https://framextv.app/embed/live/pokemon-tv?country=GB&cid=9092182777805559808");assert.equal(env.requested[0],"https://api.framextv.app/api/live/channels?country=ALL&page=2&perPage=48");
 });
+
+test("catalogue failures report actionable stages without writing records",async()=>{
+  for (const [failure,code] of [
+    [new TypeError("fetch failed"),"network"],
+    [new Error("request rejected: egress denied"),"denied"],
+    [new TypeError("redirect not permitted"),"redirect"],
+    [new DOMException("aborted","AbortError"),"timeout"],
+    [new Response("<html>Unavailable</html>",{status:200,headers:{"Content-Type":"text/html"}}),"not_json"],
+    [new Response("{}",{status:200,headers:{"Content-Length":"2000000"}}),"size"]
+  ]) {
+    const env=setup();
+    globalThis.fetch=async()=>{if(failure instanceof Error)throw failure;return failure};
+    const response=await handler(request("import")), data=await response.json();
+    assert.equal(response.status,502);assert.equal(data.code,code);assert.equal(env.writes,0);
+    assert.ok(data.error.includes("no records changed"));
+  }
+});
