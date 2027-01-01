@@ -32,6 +32,7 @@ export default function LiveChannelPlayer({channel, feeds=[], onSelectFeed, onCl
       setIptvError("");
       setIptvStatus("Connecting to channel…");
       try{
+        if(!video.canPlayType("application/vnd.apple.mpegurl") && !Hls.isSupported() && channel.stream_type==="hls")throw new Error("HLS playback is not supported in this browser.");
         const ticket=await base44.functions.invoke("iptvPlaybackTicket",{source_id:channel.iptv_source_id});
         const source=ticket?.data?.url;
         if(!source)throw new Error(ticket?.data?.error||"Could not prepare this channel.");
