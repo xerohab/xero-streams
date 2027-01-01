@@ -16,6 +16,15 @@ test("public directory metadata is classified without fetching streams",()=>{
   assert.throws(()=>parseDirectory("<html>challenge</html>","/tv/uk/"));
   assert.throws(()=>parseDirectory(page,"/x.php"));
 });
+test("genre directories read country labels and protect excluded genres",()=>{
+  const results=parseDirectory(card("news-channel","Channel A","Entertainment"),"/live/news/world-news/");
+  assert.equal(results[0].country,"GB");assert.equal(results[0].category,"News");
+  const music=parseDirectory(card("mislabeled","Channel B","Entertainment"),"/live/music/");
+  assert.equal(music[0].excluded,true);
+  assert.equal(parseDirectory(card("random","Channel C","Entertainment"),"/tv/uk/gaming/")[0].excluded,true);
+  assert.equal(validMeta("fm-test","Test FM","entertainment","uk").excluded,true);
+  assert.equal(validMeta("radio-test","Rádio Test","entertainment","br").excluded,true);
+});
 test("public guide only uses exact sitemap slugs, correctly normalizes regions",()=>{
   const a=[["Sky News","","entertainment","uk",1],["Channel B","custom-slug","sports","saudi",1],["Radio Jazz","","music","us",1],["Not in sitemap","","sports","ca",0]];
   const rows=parseGuide("<script>window.__IDX="+JSON.stringify(a)+";window.__IDXURL=\"\";</script>",new Set(["sky-news","custom-slug","radio-jazz"]));
