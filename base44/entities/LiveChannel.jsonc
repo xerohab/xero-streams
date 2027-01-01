@@ -1,0 +1,90 @@
+{
+  "name": "LiveChannel",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "provider": {
+      "type": "string",
+      "enum": [
+        "framextv",
+        "watchnonstop"
+      ],
+      "default": "framextv"
+    },
+    "provider_key": {
+      "type": "string",
+      "maxLength": 160
+    },
+    "country": {
+      "type": "string",
+      "maxLength": 12
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "Entertainment",
+        "News",
+        "Sports",
+        "Movies",
+        "Documentary",
+        "Kids",
+        "Other"
+      ],
+      "default": "Other"
+    },
+    "watch_url": {
+      "type": "string",
+      "maxLength": 600
+    },
+    "embed_url": {
+      "type": "string",
+      "maxLength": 600
+    },
+    "is_active": {
+      "type": "boolean",
+      "default": true
+    }
+  },
+  "required": [
+    "title",
+    "provider",
+    "provider_key",
+    "country",
+    "category",
+    "watch_url",
+    "embed_url",
+    "is_active"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.is_active": true
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
