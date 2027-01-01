@@ -70,6 +70,7 @@ export default function Navbar() {
               <Link to="/" className={`transition-colors ${location.pathname === '/' ? 'text-foreground font-bold' : 'text-muted-foreground hover:text-foreground'}`}>Home</Link>
               <Link to="/movies" className={`transition-colors ${location.pathname === '/movies' ? 'text-foreground font-bold' : 'text-muted-foreground hover:text-foreground'}`}>Movies</Link>
               <Link to="/tv-series" className={`transition-colors ${location.pathname === '/tv-series' ? 'text-foreground font-bold' : 'text-muted-foreground hover:text-foreground'}`}>TV Series</Link>
+              {!activeProfile?.is_kids && <Link to="/live-tv" className={`whitespace-nowrap transition-colors ${location.pathname === '/live-tv' ? 'text-primary font-bold' : 'text-muted-foreground hover:text-foreground'}`}>Live TV</Link>}
               <Link to="/anime" className={`transition-colors ${location.pathname === '/anime' ? 'text-foreground font-bold' : 'text-muted-foreground hover:text-foreground'}`}>Anime</Link>
               {!activeProfile?.is_kids && <Link to="/music" className={'transition-colors '+(location.pathname==='/music'?'text-primary font-bold':'text-muted-foreground hover:text-foreground')}>Music</Link>}
               <Link to="/releases" className={`transition-colors ${location.pathname === '/releases' ? 'text-foreground font-bold' : 'text-muted-foreground hover:text-foreground'}`}>Releases</Link>
