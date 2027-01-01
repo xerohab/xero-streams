@@ -86,7 +86,7 @@ export default function LiveChannelPlayer({channel, feeds=[], onSelectFeed, onCl
       cancelled=true;
       try{hlsRef.current?.destroy();}catch{}
       hlsRef.current=null;
-      try{mpegtsRef.current?.unload();mpegtsRef.current?.detachMediaElement();mpegtsRef.current?.destroy();}catch{}
+      try{mpegtsRef.current?.pause();mpegtsRef.current?.unload();mpegtsRef.current?.detachMediaElement();mpegtsRef.current?.destroy();}catch{}
       mpegtsRef.current=null;
       try{shakaRef.current?.destroy();}catch{}
       shakaRef.current=null;
