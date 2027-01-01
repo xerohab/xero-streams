@@ -91,7 +91,7 @@ export default async function (req:Request):Promise<Response> {
       if (now<retryAt) throw Error('Backoff');
       const events=await fetchSportsSchedule(now);
       const snapshot={updatedAt:new Date().toISOString(),events};
-      // A single, pre-created schedule record; permanent LiveChannel rows are never accessed.
+      // Persist one schedule snapshot; permanent LiveChannel rows are never accessed.
       try {
         const cacheFields={key:KEY,fetched_at:snapshot.updatedAt,...encodeScheduleChunks(events)};
         if(row?.id) await db.LiveEventSchedule.update(row.id,cacheFields);
