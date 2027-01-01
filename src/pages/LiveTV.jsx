@@ -34,7 +34,7 @@ export default function LiveTV() {
   const playerRef=useRef(null);
   useEffect(()=>{const t=setTimeout(()=>setTerm(search.trim().slice(0,100)),250);return()=>clearTimeout(t);},[search]);
   useEffect(()=>{const previous=document.title;document.title="Live TV | Xero Streams";return()=>{document.title=previous;};},[]);
-  const filter=useMemo(()=>({is_active:true,...(category?{category}:{}),...(country?{country}:{}),...(term?{title:{$regex:escapeLiveSearch(term),$options:"i"}}:{})}),[category,country,term]);
+  const filter=useMemo(()=>({is_active:true,...(category?{category}:{}),...(country?{country:{$in:[country,"INTL"]}}:{}),...(term?{title:{$regex:escapeLiveSearch(term),$options:"i"}}:{})}),[category,country,term]);
   const channels=useInfiniteQuery({queryKey:["live-channels",filter,descending],enabled:!geoPending,initialPageParam:undefined,queryFn:({pageParam})=>base44.entities.LiveChannel.filter(filter,{sort:descending?"-title":"title",limit:48,cursor:pageParam}),getNextPageParam:p=>p.has_more?p.next_cursor:undefined,staleTime:60000});
   const count=useQuery({queryKey:["live-channels","count",filter],enabled:!geoPending,queryFn:()=>base44.entities.LiveChannel.count(filter),staleTime:60000});
   const countries=useQuery({queryKey:["live-channel-countries"],queryFn:()=>base44.entities.LiveChannel.list({distinct:"country",limit:500}),staleTime:300000});
