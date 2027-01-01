@@ -1,37 +1,64 @@
 import React, {useEffect, useMemo, useRef, useState} from "react";
 import {useInfiniteQuery, useQuery} from "@tanstack/react-query";
-import {Loader2, Play, Radio, Search, Tv} from "lucide-react";
+import {ArrowDownAZ, Clapperboard, Film, Globe2, Grid2X2, List, Loader2, Newspaper, Play, Radio, Search, Trophy, Tv, X, Baby} from "lucide-react";
 import {base44} from "@/api/base44Client";
 import Navbar from "@/components/browse/Navbar";
 import Footer from "@/components/browse/Footer";
 import LiveChannelPlayer from "@/components/browse/LiveChannelPlayer";
 import {LIVE_CATEGORIES, escapeLiveSearch, liveCountry, validLiveChannel} from "@/lib/liveChannels";
 
+const CATEGORY_ICONS={Entertainment:Tv,News:Newspaper,Sports:Trophy,Movies:Film,Documentary:Clapperboard,Kids:Baby,Other:Radio};
+const categoryStyle={Entertainment:"bg-primary/10 text-primary",News:"bg-sky-500/10 text-sky-400",Sports:"bg-emerald-500/10 text-emerald-400",Movies:"bg-violet-500/10 text-violet-400",Documentary:"bg-amber-500/10 text-amber-400",Kids:"bg-pink-500/10 text-pink-400",Other:"bg-secondary text-muted-foreground"};
+
+function ChannelButton({channel,selected,onChoose,list}){
+  const Icon=CATEGORY_ICONS[channel.category]||Tv;
+  return <button type="button" aria-pressed={selected} onClick={()=>onChoose(channel)}
+    className={"group relative flex min-w-0 items-center gap-3 rounded-xl border p-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary "+(selected?"border-primary bg-primary/10":"border-border/70 bg-card hover:border-primary/60 hover:bg-secondary/60")+(list?" min-h-16":" min-h-[78px]")}>
+    <span className={"flex h-11 w-11 shrink-0 items-center justify-center rounded-lg "+(categoryStyle[channel.category]||categoryStyle.Other)}><Icon className="h-5 w-5"/></span>
+    <span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold text-foreground" title={channel.title}>{channel.title}</span><span className="mt-1 block truncate text-xs text-muted-foreground">{liveCountry(channel.country)} <span className="px-0.5">·</span> {channel.category}</span></span>
+    <span className={"flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition "+(selected?"bg-primary text-primary-foreground":"bg-secondary text-muted-foreground group-hover:bg-primary group-hover:text-primary-foreground")}><Play size={14} fill="currentColor"/></span>
+  </button>
+}
+
 export default function LiveTV() {
   const [search, setSearch] = useState(""), [term, setTerm] = useState("");
   const [category, setCategory] = useState(""), [country, setCountry] = useState("");
-  const [selected, setSelected] = useState(null);
+  const [selected, setSelected] = useState(null), [view,setView]=useState("grid"), [descending,setDescending]=useState(false);
   const playerRef=useRef(null);
-  useEffect(()=>{const t=setTimeout(()=>setTerm(search.trim().slice(0,100)),300);return()=>clearTimeout(t);},[search]);
+  useEffect(()=>{const t=setTimeout(()=>setTerm(search.trim().slice(0,100)),250);return()=>clearTimeout(t);},[search]);
   useEffect(()=>{const previous=document.title;document.title="Live TV | Xero Streams";return()=>{document.title=previous;};},[]);
   const filter=useMemo(()=>({is_active:true,...(category?{category}:{}),...(country?{country}:{}),...(term?{title:{$regex:escapeLiveSearch(term),$options:"i"}}:{})}),[category,country,term]);
-  const channels=useInfiniteQuery({queryKey:["live-channels",filter],initialPageParam:undefined,queryFn:({pageParam})=>base44.entities.LiveChannel.filter(filter,{sort:"title",limit:48,cursor:pageParam}),getNextPageParam:p=>p.has_more?p.next_cursor:undefined,staleTime:60000});
+  const channels=useInfiniteQuery({queryKey:["live-channels",filter,descending],initialPageParam:undefined,queryFn:({pageParam})=>base44.entities.LiveChannel.filter(filter,{sort:descending?"-title":"title",limit:48,cursor:pageParam}),getNextPageParam:p=>p.has_more?p.next_cursor:undefined,staleTime:60000});
   const count=useQuery({queryKey:["live-channels","count",filter],queryFn:()=>base44.entities.LiveChannel.count(filter),staleTime:60000});
   const countries=useQuery({queryKey:["live-channel-countries"],queryFn:()=>base44.entities.LiveChannel.list({distinct:"country"}),staleTime:300000});
   const codes=[...new Set(["INTL","GB",...(countries.data?.items||[]).filter(v=>typeof v==="string")])].sort((a,b)=>liveCountry(a).localeCompare(liveCountry(b)));
-  const items=channels.data?.pages.flatMap(p=>p.items||[]).filter(c=>validLiveChannel(c))||[];
+  const items=useMemo(()=>{const seen=new Set();return (channels.data?.pages||[]).flatMap(p=>p.items||[]).filter(c=>{if(seen.has(c.id)||!validLiveChannel(c))return false;seen.add(c.id);return true;});},[channels.data]);
   const choose=(channel)=>{setSelected(channel);requestAnimationFrame(()=>playerRef.current?.scrollIntoView({behavior:"smooth",block:"start"}));};
+  const reset=()=>{setSearch("");setTerm("");setCategory("");setCountry("");};
+  const filtered=!!(search||category||country);
+  const total=typeof count.data==="number"?count.data:null;
   return <div className="flex min-h-screen flex-col bg-background pb-16 md:pb-0"><Navbar/>
-    <main className="xero-container flex-1 pt-24 md:pt-28">
-      <header className="xero-page-header flex flex-wrap items-end justify-between gap-4"><div><div className="mb-3 flex items-center gap-2 text-sm font-bold text-primary"><Radio size={18}/> Xero Live</div><h1 className="text-4xl font-black tracking-tight md:text-5xl">Live TV</h1><p className="mt-2 text-muted-foreground">Watch live news, sport, entertainment and round-the-clock channels.</p></div></header>
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
-        <div ref={playerRef} className="scroll-mt-24"><LiveChannelPlayer channel={selected} onClose={()=>setSelected(null)}/></div>
-        <section aria-label="Channel guide" className="min-w-0 space-y-4">
-          <div className="flex items-center justify-between gap-2"><h2 className="text-xl font-bold">Channel guide</h2><span className="text-sm text-muted-foreground">{typeof count.data==="number"&&count.data>items.length?items.length+" of "+count.data:items.length+(channels.hasNextPage?"+":"")} {count.data===1||items.length===1&&!channels.hasNextPage?"channel":"channels"}</span></div>
-          <div className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground"/><input className="h-10 w-full rounded-lg border border-border bg-card pl-10 pr-3 text-sm focus:border-primary focus:outline-none" type="search" aria-label="Search live channels" placeholder="Search channels" value={search} onChange={e=>setSearch(e.target.value)}/></div>
-          <div className="grid grid-cols-2 gap-2"><select aria-label="Country" value={country} onChange={e=>setCountry(e.target.value)} className="xero-filter-select w-full"><option value="">All countries</option>{codes.map(c=><option key={c} value={c}>{liveCountry(c)}</option>)}</select><select aria-label="Category" value={category} onChange={e=>setCategory(e.target.value)} className="xero-filter-select w-full"><option value="">All categories</option>{LIVE_CATEGORIES.map(c=><option key={c}>{c}</option>)}</select></div>
-          {channels.isPending?<div role="status" className="flex justify-center p-8"><Loader2 className="animate-spin text-primary"/></div>:channels.isError?<div role="alert" className="rounded-lg border border-border p-5 text-sm text-muted-foreground">Could not load channels. <button onClick={()=>channels.refetch()} className="font-bold text-primary">Retry</button></div>:items.length===0?<div className="rounded-lg border border-border p-8 text-center text-muted-foreground">No matching channels. <button onClick={()=>{setSearch("");setCategory("");setCountry("");}} className="block mx-auto mt-2 text-sm font-bold text-primary">Clear filters</button></div>:<div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">{items.map(channel=><button type="button" aria-pressed={selected?.id===channel.id} onClick={()=>choose(channel)} key={channel.id} className={"flex items-center gap-3 rounded-lg border p-3 text-left transition hover:border-primary "+(selected?.id===channel.id?"border-primary bg-primary/10":"border-border bg-card")}><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-secondary text-primary"><Tv size={21}/></span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold">{channel.title}</span><span className="mt-1 block truncate text-xs text-muted-foreground">{liveCountry(channel.country)} · {channel.category}</span></span><Play size={16} className="shrink-0 text-primary"/></button>)}</div>}
-          {channels.hasNextPage&&<button type="button" disabled={channels.isFetchingNextPage} onClick={()=>channels.fetchNextPage()} className="w-full rounded-lg border border-border px-4 py-3 text-sm font-bold hover:border-primary">{channels.isFetchingNextPage?"Loading…":"Load more channels"}</button>}
+    <main className="xero-container flex-1 pt-24 pb-10 md:pt-28">
+      <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div className="flex items-center gap-4"><div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary md:h-14 md:w-14"><Tv className="h-7 w-7"/></div><div><h1 className="text-3xl font-black tracking-tight md:text-4xl">Live TV</h1><p className="mt-1 text-sm text-muted-foreground">Find a channel and start watching.</p></div></div>
+        {total!==null&&<div className="flex items-center gap-2 rounded-full border border-border px-3 py-1.5 text-sm text-muted-foreground"><Radio size={15} className="text-primary"/><span className="font-bold text-foreground tabular-nums">{total.toLocaleString()}</span> {total===1?"channel":"channels"}{filtered?" found":""}</div>}
+      </header>
+      <section aria-label="Channel filters" className="mb-5 rounded-xl border border-border/70 bg-card p-3 sm:p-4">
+        <div className="flex flex-col gap-3 lg:flex-row">
+          <div className="relative min-w-0 flex-1"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground"/><input className="h-10 w-full rounded-lg border border-border bg-background pl-10 pr-10 text-sm focus:border-primary focus:outline-none" type="search" aria-label="Search live channels" placeholder="Search any channel..." value={search} onChange={e=>setSearch(e.target.value)}/>{search&&<button aria-label="Clear search" onClick={()=>{setSearch("");setTerm("");}} className="absolute right-2 top-1.5 rounded p-1.5 text-muted-foreground hover:text-foreground"><X size={16}/></button>}</div>
+          <div className="flex min-w-0 gap-2"><div className="relative min-w-0 flex-1 lg:w-55"><Globe2 size={16} className="pointer-events-none absolute left-3 top-3 text-muted-foreground"/><select aria-label="Country" value={country} onChange={e=>setCountry(e.target.value)} className="h-10 w-full rounded-lg border border-border bg-background pl-9 pr-3 text-sm focus:border-primary focus:outline-none"><option value="">All countries</option>{codes.map(c=><option key={c} value={c}>{liveCountry(c)}</option>)}</select></div>
+          <button type="button" aria-label={descending?"Sort A to Z":"Sort Z to A"} aria-pressed={descending} onClick={()=>setDescending(v=>!v)} className="flex h-10 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-background px-3 text-xs font-semibold hover:border-primary"><ArrowDownAZ size={16}/>{descending?"Z–A":"A–Z"}</button></div>
+        </div>
+        <div className="mt-3 flex gap-2 overflow-x-auto pb-1" aria-label="Categories">{["",...LIVE_CATEGORIES].map(c=>{const Icon=CATEGORY_ICONS[c]||Grid2X2;return <button type="button" key={c||"all"} aria-pressed={category===c} onClick={()=>setCategory(c)} className={"flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition "+(category===c?"bg-primary text-primary-foreground":"bg-secondary/70 text-muted-foreground hover:text-foreground")}><Icon size={15}/>{c||"All channels"}</button>})}</div>
+      </section>
+      <div className={selected?"grid items-start gap-5 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]":"block"}>
+        {selected&&<div ref={playerRef} className="scroll-mt-24 lg:sticky lg:top-24"><LiveChannelPlayer channel={selected} onClose={()=>setSelected(null)}/></div>}
+        <section aria-label="Channel guide" className="min-w-0">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div className="flex items-baseline gap-2"><h2 className="text-lg font-bold">{selected?"Up next":"Channel guide"}</h2><span className="text-xs text-muted-foreground">{items.length.toLocaleString()}{total!==null&&total>items.length?" of "+total.toLocaleString():channels.hasNextPage?"+":""} shown</span></div><div className="flex items-center gap-2">{filtered&&<button onClick={reset} className="text-xs font-semibold text-primary">Clear filters</button>}<div className="flex rounded-lg border border-border bg-card p-0.5" aria-label="Channel layout"><button aria-label="Grid view" aria-pressed={view==="grid"} onClick={()=>setView("grid")} className={"rounded-md p-1.5 "+(view==="grid"?"bg-secondary text-primary":"text-muted-foreground")}><Grid2X2 size={16}/></button><button aria-label="List view" aria-pressed={view==="list"} onClick={()=>setView("list")} className={"rounded-md p-1.5 "+(view==="list"?"bg-secondary text-primary":"text-muted-foreground")}><List size={16}/></button></div></div></div>
+          <div className={selected?"lg:max-h-[calc(100vh-11rem)] lg:overflow-y-auto lg:pr-1":""}>
+          {channels.isPending?<div role="status" className="flex min-h-48 items-center justify-center gap-2 rounded-xl border border-border bg-card text-sm text-muted-foreground"><Loader2 className="animate-spin text-primary" size={20}/>Loading channels…</div>:channels.isError?<div role="alert" className="rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">Could not load channels. <button onClick={()=>channels.refetch()} className="font-bold text-primary">Retry</button></div>:items.length===0?<div className="rounded-xl border border-border bg-card p-10 text-center text-muted-foreground"><Search className="mx-auto mb-3 h-7 w-7"/>No matching channels. <button onClick={reset} className="mx-auto mt-3 block text-sm font-bold text-primary">Clear filters</button></div>:<div className={"grid gap-2 "+(view==="list"?"grid-cols-1":selected?"grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 2xl:grid-cols-2":"grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4")}>{items.map(channel=><ChannelButton key={channel.id} channel={channel} selected={selected?.id===channel.id} onChoose={choose} list={view==="list"}/>)}</div>}
+          {channels.hasNextPage&&<button type="button" disabled={channels.isFetchingNextPage} onClick={()=>channels.fetchNextPage()} className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-3 text-sm font-semibold hover:border-primary">{channels.isFetchingNextPage&&<Loader2 size={16} className="animate-spin"/>}{channels.isFetchingNextPage?"Loading…":"Load more channels"}</button>}
+          </div>
         </section>
       </div>
     </main><Footer/></div>;
