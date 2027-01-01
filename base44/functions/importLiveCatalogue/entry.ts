@@ -1,0 +1,101 @@
+import { createClientFromRequest } from "npm:@base44/sdk@0.8.54";
+
+const CATALOGUE = "https://api.framextv.app/api/live/channels";
+const PER_PAGE = 48;
+const CATEGORIES = new Set(["Entertainment", "News", "Sports", "Movies", "Documentary", "Kids", "Other"]);
+const validCountry = /^(?:[A-Z]{2}|INTL)$/;
+const validId = /^[a-zA-Z0-9_-]{1,120}$/;
+const musicTitle = /\b(?:music|totalmusic|MTV|NOW\s+(?:\d{2}s|Rock|Music)|clubbing\s*TV|music\s*(?:channel|network|TV))\b/i;
+
+function convert(data, requestedPage) {
+  const p = data?.pager;
+  if (data?.success !== true || data?.country !== "ALL" || !p ||
+      p.page !== requestedPage || p.perPage !== PER_PAGE || !Number.isInteger(p.totalCount) ||
+      p.totalCount < 1 || !Number.isInteger(p.totalPages) || p.totalPages < requestedPage ||
+      p.totalPages > 1000 || typeof p.hasMore !== "boolean" || p.hasMore !== (requestedPage < p.totalPages) ||
+      !Array.isArray(data.channels) || data.channels.length > PER_PAGE || !data.channels.length) {
+    throw new Error("Unexpected catalogue response; no channels added.");
+  }
+  const rows = [], seen = new Set(), examples = [];
+  let excluded = 0, invalid = 0, duplicates = 0;
+  for (const item of data.channels) {
+    const {title, countryCode: country, channelId: cid, category, sourceKind, streamCount} = item || {};
+    if (/music/i.test(String(category || "")) || musicTitle.test(String(title || "")) || /event/i.test(String(sourceKind || ""))) {
+      excluded++; continue;
+    }
+    const clean = typeof title === "string" ? title.trim() : "";
+    const slug = clean.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+    if (!clean || clean.length > 200 || !slug || slug.length > 181 ||
+        typeof country !== "string" || !validCountry.test(country) ||
+        typeof cid !== "string" || !validId.test(cid) ||
+        !Number.isInteger(streamCount) || streamCount < 1) {
+      invalid++;
+      if (examples.length < 5) examples.push(clean.slice(0, 100) || "(missing title)");
+      continue;
+    }
+    const key = country + ":" + cid;
+    if (seen.has(key)) { duplicates++; continue; }
+    seen.add(key);
+    const query = new URLSearchParams({country, cid}).toString();
+    const path = slug + "?" + query;
+    rows.push({title:clean, provider:"framextv", provider_key:key, country,
+      category:CATEGORIES.has(category) ? category : "Other",
+      watch_url:"https://framextv.app/live/" + path,
+      embed_url:"https://framextv.app/embed/live/" + path, is_active:true});
+  }
+  return {rows, excluded, invalid, duplicates, examples, pager:p, read:data.channels.length};
+}
+
+async function existingKeys(entity, keys) {
+  if (!keys.length) return new Set();
+  const result = await entity.filter({provider_key:{$in:keys}}, {limit:100});
+  if (!Array.isArray(result?.items) || result.has_more === true) throw new Error("Unable to safely check existing channels; retry this page.");
+  return new Set(result.items.map(row => row.provider_key));
+}
+
+export default async function(req: Request): Promise<Response> {
+  try {
+    if (req.method !== "POST") return Response.json({error:"Method not allowed."}, {status:405});
+    const base44 = createClientFromRequest(req);
+    const user = await base44.auth.me().catch(e => e.status === 401 ? null : Promise.reject(e));
+    if (!user || user.role !== "admin") return Response.json({error:"Admin access required."}, {status:403});
+    const body = await req.json().catch(() => null);
+    const page = body?.page, mode = body?.mode;
+    if (!Number.isInteger(page) || page < 1 || page > 1000 || !["preview","import"].includes(mode)) {
+      return Response.json({error:"Supply a valid page and preview or import mode."}, {status:400});
+    }
+    const url = CATALOGUE + "?" + new URLSearchParams({country:"ALL", page:String(page), perPage:String(PER_PAGE)});
+    let response, data;
+    try {
+      response = await fetch(url, {headers:{Accept:"application/json"}, redirect:"error", signal:AbortSignal.timeout(12000)});
+      if (!response.ok) return Response.json({error:"Catalogue request returned HTTP " + response.status + ". Import paused; no records changed on this page.",
+        upstreamStatus:response.status}, {status:response.status === 429 ? 429 : 502});
+      const length = Number(response.headers.get("content-length") || 0);
+      if (length > 1500000) throw new Error("Oversized catalogue page");
+      const content = await response.text();
+      if (content.length > 1500000) throw new Error("Oversized catalogue page");
+      data = JSON.parse(content);
+    } catch {
+      return Response.json({error:"Could not retrieve a valid catalogue response. Import paused; retry later."}, {status:502});
+    }
+    let parsed;
+    try { parsed = convert(data, page); }
+    catch (e) { return Response.json({error:e.message}, {status:502}); }
+    const entity = base44.entities.LiveChannel; // Current admin's RLS, never service-role escalation.
+    const existing = await existingKeys(entity, parsed.rows.map(r => r.provider_key));
+    const fresh = parsed.rows.filter(row => !existing.has(row.provider_key));
+    let added = 0;
+    if (mode === "import" && fresh.length) {
+      await entity.bulkCreate(fresh);
+      const confirmed = await existingKeys(entity, fresh.map(r => r.provider_key));
+      if (fresh.some(row => !confirmed.has(row.provider_key))) throw new Error("Insertion not fully confirmed; retry the same page to skip any already added.");
+      added = fresh.length;
+    }
+    return Response.json({ok:true, mode, page, totalPages:parsed.pager.totalPages, totalCount:parsed.pager.totalCount,
+      hasMore:parsed.pager.hasMore, read:parsed.read, eligible:parsed.rows.length, existing:parsed.rows.length-fresh.length,
+      newCount:fresh.length, added, excluded:parsed.excluded, invalid:parsed.invalid, duplicates:parsed.duplicates,
+      invalidExamples:parsed.examples, sample:mode === "preview" ? fresh.slice(0, 8).map(r=>({title:r.title,country:r.country,category:r.category})) : []});
+  } catch (error) {
+    return Response.json({error:"Import paused. No existing records are overwritten. Retry the same page to skip any records already inserted."}, {status:500});
+  }
+}
