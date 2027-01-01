@@ -3,7 +3,10 @@ import {createClientFromRequest} from "npm:@base44/sdk@0.8.54";
 const ORIGIN="https://watchnonstop.com";
 const SLUG=/^[a-z0-9][a-z0-9-]{0,144}$/;
 const DIR=/^\/tv\/([a-z0-9-]+)\/(?:(?:entertainment|sports|kids|business|music|gaming|cams)\/)?$/;
+const LIVE_DIR=/^\/live\/(news|gaming|tv|sports|music|kids|faith|webcams|movies|documentary|trading|series|fitness|real-estate)\/(?:[a-z0-9-]+\/){0,2}$/;
+const directoryPath=path=>DIR.test(path)||LIVE_DIR.test(path);
 const REGION={uk:"GB",saudi:"SA",uae:"AE",global:"INTL",latam:"INTL",africa:"INTL",mena:"INTL",asia:"INTL",gulf:"INTL",levant:"INTL",eu:"INTL"};
+const REGION_LABELS={"United States":"us","Latin America":"latam","India":"in","International":"global","Germany":"de","Russia":"ru","Spain":"es","France":"fr","Brazil":"br","Sweden":"se","Italy":"it","Turkey":"tr","Africa":"africa","Middle East & North Africa":"mena","Netherlands":"nl","Canada":"ca","Asia":"asia","Indonesia":"id","China":"cn","United Kingdom":"uk","Saudi Arabia":"saudi","Poland":"pl","Vietnam":"vn","Ukraine":"ua","Australia":"au","Greece":"gr","Pakistan":"pk","Thailand":"th","Portugal":"pt","United Arab Emirates":"uae","Egypt":"eg","Tunisia":"tn","Bangladesh":"bd","Qatar":"qa","South Korea":"kr","Japan":"jp","Morocco":"ma","Malaysia":"my","Iraq":"iq","Europe":"eu","Algeria":"dz","Gulf States":"gulf","Libya":"ly","Levant":"levant","Mexico":"mx","Argentina":"ar","Taiwan":"tw","Chile":"cl","Mauritania":"mr","Nigeria":"ng","Colombia":"co","Kenya":"ke","Ghana":"gh","South Africa":"za","Philippines":"ph","Uganda":"ug","Ethiopia":"et","Côte d'Ivoire":"ci","Afghanistan":"af","Albania":"al","Austria":"at","Azerbaijan":"az","Burkina Faso":"bf","Bolivia":"bo","Costa Rica":"cr","Czechia":"cz","Ecuador":"ec","Gabon":"ga","Croatia":"hr","Hungary":"hu","Iran":"ir","Iceland":"is","Jordan":"jo","Kazakhstan":"kz","Norway":"no","Panama":"pa","Peru":"pe","Palestine":"ps","Paraguay":"py","Romania":"ro","Slovenia":"si","Slovakia":"sk","Senegal":"sn","Tanzania":"tz","Venezuela":"ve","Yemen":"ye","Dominican Republic":"do","Lebanon":"lb","New Zealand":"nz","Ireland":"ie","Sri Lanka":"lk","Denmark":"dk","Finland":"fi","Bulgaria":"bg"};
 const CAT=new Set(["entertainment","sports","kids","business","music","gaming","cams"]);
 const STOP=/\b(?:music|totalmusic|radio|karaoke|concerts?|lo[ -]?fi|gaming|webcams?|live cams|MTV|clubbing\s*TV|K-?pop|DJ sets?|FM radio|nursery rhymes?|lullab(?:y|ies)|baby shark|cocomelon|sing[ -]?along|songs?|e-?sports|FM|IFM|NRJ|RFM|FIP|musica|musique|musik|muzik|musica|เพลง|音乐|音楽|뮤직|музыка)\b|\b\d+Music\b/i;
 const DELAY=650;
@@ -33,13 +36,19 @@ export function validMeta(slug,title,cat,region){
 }
 
 export function parseDirectory(html,path){
-  const match=DIR.exec(path); if(!match)throw new Error("Invalid directory path.");
+  const match=DIR.exec(path),genre=LIVE_DIR.exec(path); if(!match&&!genre)throw new Error("Invalid directory path.");
   const found=[];const seen=new Set();
   for(const a of html.matchAll(/<a\b[^>]*class="card"[^>]*href="\/channel\/([a-z0-9-]+)\/"[^>]*>([\s\S]*?)<\/a>/g)){
     const slug=a[1];const title=text(a[2].match(/<b>([\s\S]*?)<\/b>/)?.[1]||"");
     const extra=a[2].match(/<\/b>\s*<span[^>]*>([\s\S]*?)<\/span>/)?.[1]||"";
-    const cat=text(extra).split("·")[1]?.trim().toLowerCase().replace("live cams","cams");
-    const meta=validMeta(slug,title,cat,match[1]);
+    const parts=text(extra).split("·");
+    let cat=parts[1]?.trim().toLowerCase().replace("live cams","cams");
+    const region=match?.[1]||REGION_LABELS[parts[0]?.trim()];
+    const family=genre?.[1];
+    if(family==="music"||family==="gaming"||family==="webcams")cat=family==="webcams"?"cams":family;
+    const meta=validMeta(slug,title,cat,region);
+    if(meta&&!meta.excluded&&family&&["news","movies","documentary"].includes(family))
+      meta.category=family==="news"?"News":family==="movies"?"Movies":"Documentary";
     if(meta&&!seen.has(slug)){found.push(meta);seen.add(slug);}
   }
   if(!found.length)throw new Error("No recognized channel cards on the public directory page.");
@@ -80,7 +89,7 @@ export function parseDetail(html,slug){
 
 class UpstreamError extends Error{status:number;constructor(message,status=502){super(message);this.status=status;}}
 async function read(path,kind="html"){
-  if(!/^\/(?:robots\.txt|sitemap\.xml|sitemap-countries\.xml|sitemap-channels-\d+\.xml|guide\/|tv\/[a-z0-9-]+\/(?:[a-z]+\/)?|channel\/[a-z0-9-]+\/)$/.test(path))throw new UpstreamError("Unsupported public catalogue route.",400);
+  if(!/^\/(?:robots\.txt|sitemap\.xml|sitemap-countries\.xml|sitemap-live\.xml|sitemap-channels-\d+\.xml|guide\/|tv\/[a-z0-9-]+\/(?:[a-z]+\/)?|live\/[a-z0-9-]+\/(?:[a-z0-9-]+\/){0,2}|channel\/[a-z0-9-]+\/)$/.test(path))throw new UpstreamError("Unsupported public catalogue route.",400);
   const c=new AbortController(),tm=setTimeout(()=>c.abort(),12000);
   try{
     const response=await fetch(ORIGIN+path,{redirect:"manual",signal:c.signal,headers:{Accept:kind==="xml"?"application/xml,text/xml":kind==="robots"?"text/plain":"text/html","User-Agent":"XeroStreams catalogue importer (public TV guide metadata)"}});
@@ -95,7 +104,7 @@ function checkRobots(body){
   // The published robots file currently allows the sitemap, channel pages and TV guide.
   // Stop conservatively if any group adds a rule targeting those routes.
   const paths=body.split(/\r?\n/).map(x=>x.match(/^\s*Disallow:\s*([^#\s]+)/i)?.[1]).filter(Boolean);
-  if(paths.some(p=>["/","/guide/","/tv/","/channel/","/sitemap.xml"].some(route=>route.startsWith(p))||/^\/(?:tv|channel|guide|sitemap)[/*]/.test(p)))throw new UpstreamError("The provider's robots policy restricts this catalogue scan.");
+  if(paths.some(p=>["/","/guide/","/tv/","/live/","/channel/","/sitemap.xml"].some(route=>route.startsWith(p))||/^\/(?:tv|live|channel|guide|sitemap)[/*]/.test(p)))throw new UpstreamError("The provider's robots policy restricts this catalogue scan.");
 }
 export default async function(req:Request):Promise<Response>{
   try{
@@ -112,14 +121,19 @@ export default async function(req:Request):Promise<Response>{
       for(const path of channelMaps){await wait(DELAY);for(const url of urls(await read(path,"xml"))){const m=publicPath(url)?.match(/^\/channel\/([a-z0-9-]+)\/$/);if(m&&SLUG.test(m[1]))slugs.add(m[1]);}}
       if(!slugs.size||slugs.size>30000)throw new UpstreamError("Public channel sitemap was not recognized.");
       await wait(DELAY);
-      const directories=[...new Set(urls(await read("/sitemap-countries.xml","xml")).map(publicPath).filter(p=>p&&DIR.test(p)))];
-      if(!directories.length||directories.length>1000)throw new UpstreamError("Public country sitemap was not recognized.");
-      // First country pages and category folders provide richer, fresher metadata than the search index.
-      directories.sort((a,b)=>a.split("/").length-b.split("/").length||a.localeCompare(b));
+      const countries=urls(await read("/sitemap-countries.xml","xml")).map(publicPath).filter(p=>p&&DIR.test(p));
+      if(!countries.length||countries.length>1000)throw new UpstreamError("Public country sitemap was not recognized.");
+      let genres=[];
+      if(files.includes("/sitemap-live.xml")){await wait(DELAY);genres=urls(await read("/sitemap-live.xml","xml")).map(publicPath).filter(p=>p&&LIVE_DIR.test(p));}
+      const directories=[...new Set([...countries,...genres])];
+      if(directories.length>1500)throw new UpstreamError("Too many public directory pages.");
+      // Classified exclusions first, then genre pages, then country pages, before the search-index fallback.
+      const priority=p=>/\/(?:music|gaming|cams|webcams)\//.test(p)?0:p.startsWith("/live/")?1:2;
+      directories.sort((a,b)=>priority(a)-priority(b)||a.split("/").length-b.split("/").length||a.localeCompare(b));
       await wait(DELAY);const guide=parseGuide(await read("/guide/"),slugs);
       return Response.json({ok:true,slugs:[...slugs],directories,guide});
     }
-    if(body?.mode==="directory"&&typeof body.path==="string"&&DIR.test(body.path)){
+    if(body?.mode==="directory"&&typeof body.path==="string"&&directoryPath(body.path)){
       try{
         const rows=parseDirectory(await read(body.path),body.path);
         return Response.json({ok:true,rows});
