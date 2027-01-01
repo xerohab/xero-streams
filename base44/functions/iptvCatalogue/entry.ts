@@ -41,6 +41,7 @@ const loadPlaylist = async () => {
         const source = new URL(line, url.href);
         if (!["http:", "https:"].includes(source.protocol)) throw new Error("bad scheme");
         pending.source = source.href;
+        pending.stream_type = source.pathname.toLowerCase().endsWith(".m3u8") ? "hls" : source.pathname.toLowerCase().endsWith(".mpd") ? "dash" : "mpegts";
         if (pending.title) records.push(pending);
       } catch { /* discard invalid source */ }
       pending = null;
@@ -65,7 +66,7 @@ export default async function(req: Request): Promise<Response> {
     const playlist = await loadPlaylist();
     if (body.action === "list") {
       const rows = [];
-      for (const row of playlist.rows) rows.push({ title: row.title, category: row.category, group: row.group, logo: row.logo, country: "INTL", provider_key: "iptv:" + (await hash(row.source)).slice(0, 12), iptv_source_id: await hash(row.source) });
+      for (const row of playlist.rows) rows.push({ title: row.title, category: row.category, group: row.group, logo: row.logo, country: "INTL", provider_key: "iptv:" + (await hash(row.source)).slice(0, 12), iptv_source_id: await hash(row.source), stream_type: row.stream_type });
       return Response.json({ ok: true, totalEntries: playlist.count, uniqueChannels: rows.length, channels: rows, truncated: false }, { headers: { "Cache-Control": "no-store" } });
     }
     const sourceId = String(body.source_id || "");
