@@ -16,7 +16,7 @@ function EventCard({event,now,selected,onChoose}){
 }
 export default function LiveSportsHub({country,geoPending,onChooseChannel,onSelectEvent,selectedEvent,onCloseEvent,onSkySports}){
   const [mode,setMode]=useState("all"),[sport,setSport]=useState(""),[eventSearch,setEventSearch]=useState(""),[limit,setLimit]=useState(8),[now,setNow]=useState(Date.now);
-  const eventPlayer=useRef(null),eventsRef=useRef(null);
+  const eventPlayer=useRef(null),eventsRef=useRef(null),knownEventIds=useRef(null);
   useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),30000);return()=>clearInterval(timer);},[]);
   const schedule=useQuery({queryKey:["live-sports-events"],queryFn:async()=>{const {data}=await base44.functions.invoke("liveSportsEvents",{});if(!Array.isArray(data?.events))throw Error("Invalid schedule");return data;},staleTime:45000,refetchInterval:60000,retry:1,refetchIntervalInBackground:false});
   const channels=useQuery({queryKey:["live-sports-highlighted",country],enabled:!geoPending,queryFn:async()=>{
@@ -28,6 +28,7 @@ export default function LiveSportsHub({country,geoPending,onChooseChannel,onSele
     return groupLiveChannels([...(featured.items||[]),...(regular.items||[])]).sort((a,b)=>sportsChannelRank(a.channel)-sportsChannelRank(b.channel)||a.channel.title.localeCompare(b.channel.title)).slice(0,8);
   },staleTime:180000});
   const events=useMemo(()=>(schedule.data?.events||[]).filter(e=>eventStatus(e,now)!=="ended").sort((a,b)=>Number(eventStatus(b,now)==="live")-Number(eventStatus(a,now)==="live")||a.startsAt-b.startsAt),[schedule.data,now]);
+  useEffect(()=>{if(!schedule.data)return;const ids=events.map(e=>e.id);if(knownEventIds.current===null){knownEventIds.current=new Set(ids);return;}const fresh=events.filter(e=>!knownEventIds.current.has(e.id));knownEventIds.current=new Set(ids);if(localStorage.getItem("xero_live_event_alerts")==="1"&&"Notification" in window&&Notification.permission==="granted"){fresh.slice(0,3).forEach(e=>new Notification("New event on XeroStreams",{body:e.title+" · "+eventStartLabel(e),tag:"xero-event-"+e.id}));}},[schedule.data,events]);
   const sports=[...new Set(events.map(e=>e.sport))].sort();
   const liveCount=events.filter(e=>eventStatus(e,now)==="live").length;
   const filtered=events.filter(e=>(mode==="all"||eventStatus(e,now)===mode)&&(!sport||e.sport===sport)&&(!eventSearch||e.title.toLowerCase().includes(eventSearch.toLowerCase())));
