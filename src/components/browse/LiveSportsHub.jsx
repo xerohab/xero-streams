@@ -16,7 +16,7 @@ function EventCard({event,now,selected,onChoose}){
 }
 export default function LiveSportsHub({country,geoPending,onChooseChannel,onSelectEvent,selectedEvent,onCloseEvent,onSkySports}){
   const [mode,setMode]=useState("all"),[sport,setSport]=useState(""),[eventSearch,setEventSearch]=useState(""),[limit,setLimit]=useState(8),[now,setNow]=useState(Date.now);
-  const eventPlayer=useRef(null),eventsRef=useRef(null);
+  const eventPlayer=useRef(null);
   useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),30000);return()=>clearInterval(timer);},[]);
   const schedule=useQuery({queryKey:["live-sports-events"],queryFn:async()=>{const {data}=await base44.functions.invoke("liveSportsEvents",{});if(!Array.isArray(data?.events))throw Error("Invalid schedule");return data;},staleTime:45000,refetchInterval:60000,retry:1,refetchIntervalInBackground:false});
   const channels=useQuery({queryKey:["live-sports-highlighted",country],enabled:!geoPending,queryFn:async()=>{
