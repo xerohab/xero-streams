@@ -119,7 +119,7 @@ export default function WatchNonStopCatalogueImport({busy,setBusy,onRefresh}){
     <div><h2 className="text-xl font-bold">WatchNonstop automatic catalogue</h2><p className="mt-1 text-sm text-muted-foreground">Scans the public sitemap, TV directory and any remaining channel pages. Adds only new channel identities, including checks against disabled records and other providers. Music, radio, gaming and webcams are excluded.</p></div>
     <div className="flex flex-wrap gap-2">
       <Button disabled={busy} onClick={()=>begin(!plan||progress.done,progress.done)}>{plan&&!progress.done?"Resume automatic scan":progress.done?"Start new scan":"Continue automatic scan"}</Button>
-      {!running&&<Button variant="outline" disabled={busy} onClick={()=>begin(true,true)}>Full catalogue rescan</Button>
+      {!running&&<Button variant="outline" disabled={busy} onClick={()=>begin(true,true)}>Full catalogue rescan</Button>}
       {running&&<Button variant="outline" onClick={()=>{stop.current=true;setMessage("Pausing after the current request…");}}>Pause</Button>}
       {plan&&!running&&<Button variant="outline" disabled={busy} onClick={()=>{remove(PLAN);remove(PROGRESS);setPlan(null);setProgress(initial());setMessage("Scan checkpoint cleared. All channel records are preserved.");}}>Reset scan checkpoint</Button>}
     </div>
