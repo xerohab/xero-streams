@@ -44,8 +44,8 @@ export function parseDirectory(html,path){
     const parts=text(extra).split("·");
     let cat=parts[1]?.trim().toLowerCase().replace("live cams","cams");
     const region=match?.[1]||REGION_LABELS[parts[0]?.trim()];
-    const family=genre?.[1];
-    if(family==="music"||family==="gaming"||family==="webcams")cat=family==="webcams"?"cams":family;
+    const family=genre?.[1]||path.split("/")[3];
+    if(["music","gaming","webcams","cams"].includes(family))cat=family==="webcams"?"cams":family;
     const meta=validMeta(slug,title,cat,region);
     if(meta&&!meta.excluded&&family&&["news","movies","documentary"].includes(family))
       meta.category=family==="news"?"News":family==="movies"?"Movies":"Documentary";
@@ -134,11 +134,15 @@ export default async function(req:Request):Promise<Response>{
       return Response.json({ok:true,slugs:[...slugs],directories,guide});
     }
     if(body?.mode==="directory"&&typeof body.path==="string"&&directoryPath(body.path)){
-      try{
-        const rows=parseDirectory(await read(body.path),body.path);
-        return Response.json({ok:true,rows});
-      }catch(error){
-        if(error instanceof UpstreamError&&error.status===404)return Response.json({ok:true,rows:[],unavailable:true});
+      let html;
+      try{html=await read(body.path);}
+      catch(error){if(error instanceof UpstreamError&&error.status===404)return Response.json({ok:true,rows:[],unavailable:true});throw error;}
+      try{return Response.json({ok:true,rows:parseDirectory(html,body.path)});}
+      catch(error){
+        // A genuine empty directory can be covered later by the sitemap detail pass;
+        // an unrecognized access/challenge response must pause the scan.
+        const canonical=html.match(/<link\s+rel="canonical"\s+href="([^"]+)"/)?.[1];
+        if(canonical===ORIGIN+body.path)return Response.json({ok:true,rows:[],unavailable:true});
         throw error;
       }
     }
