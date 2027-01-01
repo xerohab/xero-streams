@@ -45,7 +45,8 @@ export default async function(req: Request): Promise<Response> {
     }
     if (!found) return Response.json({ error: "Channel source has changed or is no longer available." }, { status: 404 });
     const token = await makeToken(found);
-    return Response.json({ url: "/functions/iptvPlayback?t=" + encodeURIComponent(token) }, { headers: { "Cache-Control": "no-store" } });
+    const origin = req.headers.get("X-Base44-App-Url") || new URL(req.url).origin;
+    return Response.json({ url: new URL("/api/apps/" + (Deno.env.get("BASE44_APP_ID") || "") + "/functions/iptvPlayback?t=" + encodeURIComponent(token), origin).href }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("IPTV playback ticket failed", String(error?.message || error).slice(0, 250));
     return Response.json({ error: "Unable to prepare this channel for playback." }, { status: 502 });
