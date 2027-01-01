@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {parseTraceCountry,visitorCountry,eventStatus,eventChannel,westHamEvent,sportsChannelRank} from "../src/lib/liveSports.js";
+import {parseTraceCountry,visitorCountry,eventStatus,eventChannel,sportsChannelRank} from "../src/lib/liveSports.js";
 import {validLiveChannel} from "../src/lib/liveChannels.js";
 import {normalizeSportsEvent,fetchSportsSchedule,encodeScheduleChunks} from "../base44/functions/liveSportsEvents/entry.ts";
 const now=Date.now(),seconds=Math.floor(now/1000);
-const raw=(n=1,extra={})=>({sourceKind:"sports",category:"Sports",liveState:"upcoming",title:"West Ham vs. Team "+n,channelId:"ppv-"+n,countryCode:"INTL",sport:"Football",startsAt:seconds+600,endsAt:seconds+7200,feedCount:2,...extra});
+const raw=(n=1,extra={})=>({sourceKind:"sports",category:"Sports",liveState:"upcoming",title:"Team A vs. Team "+n,channelId:"ppv-"+n,countryCode:"INTL",sport:"Football",startsAt:seconds+600,endsAt:seconds+7200,feedCount:2,...extra});
 const page=(p,rows,total=2)=>new Response(JSON.stringify({success:true,source:"events",pager:{page:p,perPage:100,totalPages:total,hasMore:p<total},channels:rows}),{headers:{"content-type":"application/json"}});
 test("country lookup reads only the coarse ISO code; fallback on errors",async()=>{
   assert.equal(parseTraceCountry("ip=203.0.113.1\nloc=GB\n"),"GB");
@@ -17,8 +17,7 @@ test("valid sports event is normalized without media URLs",()=>{
   assert.equal(e.id,"INTL:ppv-1");assert.equal(e.feedCount,2);assert.equal(e.url,undefined);assert.equal(e.image,undefined);
   assert.equal(eventStatus(e,now),"upcoming");assert.equal(eventStatus({...e,state:"live",startsAt:seconds-60},now),"live");
   assert.equal(eventStatus({...e,endsAt:seconds-60},now),"ended");
-  assert.ok(westHamEvent(e));
-  const ch=eventChannel(e);assert.ok(validLiveChannel(ch));assert.equal(ch.embed_url,"https://framextv.app/embed/live/west-ham-vs-team-1?country=INTL&cid=ppv-1");
+  const ch=eventChannel(e);assert.ok(validLiveChannel(ch));assert.equal(ch.embed_url,"https://framextv.app/embed/live/team-a-vs-team-1?country=INTL&cid=ppv-1");
 });
 test("reject non-sports, expired, malformed and unsupported event rows",()=>{
   for(const extra of [{sport:""},{sourceKind:"music"},{category:"Music"},{endsAt:seconds-2},{channelId:"/malicious"},{countryCode:"bad"},{liveState:"unknown"},{startsAt:NaN}])assert.equal(normalizeSportsEvent(raw(1,extra),now),null);
