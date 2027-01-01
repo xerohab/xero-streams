@@ -12,9 +12,10 @@ test("country lookup reads only the coarse ISO code; fallback on errors",async()
   assert.equal(await visitorCountry(async(url,opts)=>{assert.equal(url,"/cdn-cgi/trace");assert.equal(opts.credentials,"omit");return new Response("loc=FR\n");}),"FR");
   assert.equal(await visitorCountry(async()=>{throw Error("blocked");}),"");
 });
-test("valid sports event is normalized without media URLs",()=>{
-  const e=normalizeSportsEvent(raw(1,{image:"https://example.test/unused",url:"https://example.test/unused"}),now);
-  assert.equal(e.id,"INTL:ppv-1");assert.equal(e.feedCount,2);assert.equal(e.url,undefined);assert.equal(e.image,undefined);
+test("valid sports event keeps safe HTTPS artwork metadata but never stream URLs",()=>{
+  const e=normalizeSportsEvent(raw(1,{image:"https://images.example.test/event.jpg",url:"https://example.test/stream.m3u8"}),now);
+  assert.equal(e.id,"INTL:ppv-1");assert.equal(e.feedCount,2);assert.equal(e.url,undefined);assert.equal(e.imageUrl,"https://images.example.test/event.jpg");
+  assert.equal(normalizeSportsEvent(raw(2,{image:"http://images.example.test/event.jpg"}),now).imageUrl,undefined);
   assert.equal(eventStatus(e,now),"upcoming");assert.equal(eventStatus({...e,state:"live",startsAt:seconds-60},now),"live");
   assert.equal(eventStatus({...e,endsAt:seconds-60},now),"ended");
   const ch=eventChannel(e);assert.ok(validLiveChannel(ch));assert.equal(ch.embed_url,"https://framextv.app/embed/live/team-a-vs-team-1?country=INTL&cid=ppv-1");
