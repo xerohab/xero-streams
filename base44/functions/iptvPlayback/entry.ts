@@ -43,7 +43,7 @@ export default async function(req: Request): Promise<Response> {
     const key = await keyFor();
     const source = await open(token, key);
     const target = safeTarget(source, playlistUrl().href);
-    const headers = new Headers({ Accept: req.headers.get("Accept") || "*/*" });
+    const headers = new Headers({ Accept: req.headers.get("Accept") || "*/*", "User-Agent": "IPTV Smarters Pro/3.1.5", Referer: playlistUrl().origin + "/" });
     const range = req.headers.get("Range");
     if (range && /^bytes=\d*-\d*$/.test(range)) headers.set("Range", range);
     const upstream = await fetch(target.href, { headers, redirect: "follow", signal: AbortSignal.timeout(20000) });
