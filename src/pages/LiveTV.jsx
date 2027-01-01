@@ -1,6 +1,6 @@
 import React, {useEffect, useMemo, useRef, useState} from "react";
 import {useInfiniteQuery, useQuery} from "@tanstack/react-query";
-import {ArrowDownAZ, Clapperboard, Film, Globe2, Grid2X2, List, Loader2, Newspaper, Play, Radio, Search, Trophy, Tv, X, Baby} from "lucide-react";
+import {ArrowDownAZ, Clapperboard, Film, Globe2, Grid2X2, List, Loader2, Newspaper, Play, Radio, Search, Trophy, Tv, X, Baby, CalendarDays, Bell, Compass} from "lucide-react";
 import {base44} from "@/api/base44Client";
 import Navbar from "@/components/browse/Navbar";
 import Footer from "@/components/browse/Footer";
@@ -27,6 +27,8 @@ export default function LiveTV() {
   const [search, setSearch] = useState(""), [term, setTerm] = useState("");
   const [category, setCategory] = useState(""), [countryChoice, setCountryChoice] = useState("__local");
   const [selectedEvent,setSelectedEvent]=useState(null);
+  const [liveTab,setLiveTab]=useState("discover");
+  const [notificationsEnabled,setNotificationsEnabled]=useState(()=>typeof window!=="undefined"&&localStorage.getItem("xero_live_event_alerts")==="1");
   const geo=useQuery({queryKey:["live-visitor-country"],queryFn:()=>visitorCountry(),staleTime:3600000,retry:false});
   const country=countryChoice==="__local"?(geo.data||""):countryChoice;
   const geoPending=countryChoice==="__local"&&geo.isPending;
@@ -63,6 +65,12 @@ export default function LiveTV() {
         </div>
         <div className="mt-3 flex gap-2 overflow-x-auto pb-1" aria-label="Categories">{["",...LIVE_CATEGORIES].map(c=>{const Icon=CATEGORY_ICONS[c]||Grid2X2;return <button type="button" key={c||"all"} aria-pressed={category===c} onClick={()=>{setCategory(c);if(c&&c!=="Sports")setSelectedEvent(null);}} className={"flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition "+(category===c?"bg-primary text-primary-foreground":"bg-secondary/70 text-muted-foreground hover:text-foreground")}><Icon size={15}/>{c||"All channels"}</button>})}</div>
       </section>
+      <div className="mb-5 flex flex-wrap items-center gap-2 border-b border-border pb-3" aria-label="Live TV sections">
+        <button type="button" onClick={()=>setLiveTab("discover")} aria-pressed={liveTab==="discover"} className={"inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold "+(liveTab==="discover"?"bg-primary text-primary-foreground":"bg-card text-muted-foreground hover:text-foreground")}><Compass size={16}/> Discover channels</button>
+        <button type="button" onClick={()=>setLiveTab("guide")} aria-pressed={liveTab==="guide"} className={"inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold "+(liveTab==="guide"?"bg-primary text-primary-foreground":"bg-card text-muted-foreground hover:text-foreground")}><CalendarDays size={16}/> TV Guide</button>
+        <button type="button" onClick={async()=>{if(!("Notification" in window)){return;}const permission=await Notification.requestPermission();if(permission==="granted"){localStorage.setItem("xero_live_event_alerts","1");setNotificationsEnabled(true);new Notification("XeroStreams alerts enabled",{body:"You'll receive supported live event reminders while this page is open."});}}} className={"ml-auto inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold "+(notificationsEnabled?"border-emerald-500/40 text-emerald-400":"border-border text-muted-foreground hover:text-foreground")}><Bell size={14}/>{notificationsEnabled?"Event alerts enabled":"Enable event alerts"}</button>
+      </div>
+      {liveTab==="discover"&&<>
       {(!category||category==="Sports")&&!term&&<LiveSportsHub country={country} geoPending={geoPending} onChooseChannel={choose} selectedEvent={selectedEvent} onSelectEvent={event=>{setSelected(null);setSelectedEvent(event);}} onCloseEvent={()=>setSelectedEvent(null)} onSkySports={findSky}/>}
       <div className={selected?"grid items-start gap-5 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]":"block"}>
         {selected&&<div ref={playerRef} className="scroll-mt-24 lg:sticky lg:top-24"><LiveChannelPlayer channel={selected} feeds={feeds} onSelectFeed={setSelected} onClose={()=>setSelected(null)}/></div>}
@@ -74,5 +82,12 @@ export default function LiveTV() {
           </div>
         </section>
       </div>
+      </>}
+      {liveTab==="guide"&&<section className="space-y-4" aria-label="Electronic programme guide">
+        <div className="rounded-2xl border border-border bg-card p-5 sm:p-6"><div className="flex flex-wrap items-start justify-between gap-3"><div><div className="flex items-center gap-2 text-primary"><CalendarDays size={20}/><span className="text-xs font-bold uppercase tracking-widest">XeroStreams EPG</span></div><h2 className="mt-2 text-2xl font-black">Electronic TV Guide</h2><p className="mt-1 max-w-2xl text-sm text-muted-foreground">Browse your channel lineup and programme schedule in one place. Channel listings are available now; programme times will appear once a licensed XMLTV or EPG feed is connected.</p></div><span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-semibold text-amber-400">Programme feed not connected</span></div>
+        <div className="mt-5 grid gap-3 sm:grid-cols-3"><div className="rounded-xl border border-border bg-background p-4"><Tv className="mb-2 text-primary" size={19}/><div className="text-xl font-black tabular-nums">{groups.length}</div><div className="text-xs text-muted-foreground">Channels loaded</div></div><div className="rounded-xl border border-border bg-background p-4"><Clock className="mb-2 text-primary" size={19}/><div className="text-xl font-black">Now &amp; Next</div><div className="text-xs text-muted-foreground">Ready for EPG data</div></div><div className="rounded-xl border border-border bg-background p-4"><Bell className="mb-2 text-primary" size={19}/><div className="text-xl font-black">{notificationsEnabled?"Enabled":"Optional"}</div><div className="text-xs text-muted-foreground">Live event alerts</div></div></div></div>
+        <div className="overflow-hidden rounded-xl border border-border bg-card"><div className="flex items-center justify-between border-b border-border px-4 py-3"><h3 className="font-bold">Channel schedule</h3><span className="text-xs text-muted-foreground">{liveCountry(country||"INTL")} · Local time</span></div>{groups.length?groups.slice(0,60).map(g=><div key={g.key} className="flex flex-wrap items-center gap-3 border-b border-border/70 px-4 py-3 last:border-0"><div className="flex min-w-0 flex-1 items-center gap-3"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"><Tv size={17}/></span><div className="min-w-0"><div className="truncate text-sm font-semibold">{g.channel.title}</div><div className="text-xs text-muted-foreground">{g.channel.category} · {liveCountry(g.channel.country)}</div></div></div><div className="min-w-[180px] flex-1 rounded-lg border border-dashed border-border px-3 py-2 text-xs text-muted-foreground">Programme information will appear when an EPG feed is connected.</div><button type="button" onClick={()=>{setLiveTab("discover");choose(g);}} className="rounded-lg border border-border px-3 py-2 text-xs font-semibold hover:border-primary">Open channel</button></div>):<div className="p-8 text-center text-sm text-muted-foreground">Loading channel lineup or no channels are available for this region.</div>}</div>
+        <p className="text-xs text-muted-foreground">No programme names or times are fabricated. To complete the guide, connect a provider-supplied XMLTV URL or documented EPG API through the admin settings.</p>
+      </section>}
     </main><Footer/></div>;
 }
