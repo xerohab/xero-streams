@@ -2,6 +2,7 @@ import HomepageCacheStatus from "@/components/admin/HomepageCacheStatus";
 import CommunityModeration from "@/components/admin/CommunityModeration";
 import ScheduledPublishing from "@/components/admin/ScheduledPublishing";
 import LicensedEmbeds from "@/components/admin/LicensedEmbeds";
+import LiveChannelManager from "@/components/admin/LiveChannelManager";
 import NontongoTest from "@/components/admin/NontongoTest";
 import CatalogDiscovery from "@/components/admin/CatalogDiscovery";
 import AuthorizedImporter from "@/components/admin/AuthorizedImporter";
@@ -115,6 +116,7 @@ const ADMIN_SECTIONS = [
       },
       {
         "id": "licensed-embeds", "label": "External Playback" },
+      { "id": "live-channels", "label": "Live TV Channels" },
       { "id": "nontongo-test", "label": "Server 4 Test" },
       { "id": "catalogue-discovery", "label": "Catalogue Discovery" },
       { "id": "authorized-importer", "label": "Media Importer" },
@@ -372,6 +374,7 @@ export default function Admin() {
           <TabsContent value="community-moderation"><CommunityModeration /></TabsContent>
           <TabsContent value="scheduled-publishing"><ScheduledPublishing /></TabsContent>
           <TabsContent value="licensed-embeds"><LicensedEmbeds seriesList={seriesList}/></TabsContent>
+          <TabsContent value="live-channels"><LiveChannelManager /></TabsContent>
           <TabsContent value="nontongo-test"><NontongoTest /></TabsContent>
           <TabsContent value="catalogue-discovery"><CatalogDiscovery /></TabsContent>
           <TabsContent value="authorized-importer"><AuthorizedImporter seriesList={seriesList}/></TabsContent>
