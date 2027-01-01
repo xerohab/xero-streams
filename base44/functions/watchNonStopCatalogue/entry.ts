@@ -5,7 +5,7 @@ const SLUG=/^[a-z0-9][a-z0-9-]{0,144}$/;
 const DIR=/^\/tv\/([a-z0-9-]+)\/(?:(?:entertainment|sports|kids|business|music|gaming|cams)\/)?$/;
 const REGION={uk:"GB",saudi:"SA",uae:"AE",global:"INTL",latam:"INTL",africa:"INTL",mena:"INTL",asia:"INTL",gulf:"INTL",levant:"INTL",eu:"INTL"};
 const CAT=new Set(["entertainment","sports","kids","business","music","gaming","cams"]);
-const STOP=/\b(?:music|totalmusic|radio|karaoke|concerts?|lo[ -]?fi|gaming|webcams?|live cams|MTV|clubbing\s*TV|K-?pop|DJ sets?|FM radio)\b|\b\d+Music\b/i;
+const STOP=/\b(?:music|totalmusic|radio|karaoke|concerts?|lo[ -]?fi|gaming|webcams?|live cams|MTV|clubbing\s*TV|K-?pop|DJ sets?|FM radio|nursery rhymes?|lullab(?:y|ies)|baby shark|cocomelon|sing[ -]?along|songs?|e-?sports)\b|\b\d+Music\b/i;
 const DELAY=650;
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const text=(value)=>String(value??"").replace(/<[^>]*>/g,"").replace(/&(?:amp|lt|gt|quot|apos|nbsp|middot|rsaquo|ndash|mdash|#\d+|#x[0-9a-f]+);/gi,(m)=>{
@@ -84,7 +84,7 @@ async function read(path,kind="html"){
   const c=new AbortController(),tm=setTimeout(()=>c.abort(),12000);
   try{
     const response=await fetch(ORIGIN+path,{redirect:"manual",signal:c.signal,headers:{Accept:kind==="xml"?"application/xml,text/xml":kind==="robots"?"text/plain":"text/html","User-Agent":"XeroStreams catalogue importer (public TV guide metadata)"}});
-    if(!response.ok)throw new UpstreamError("Public catalogue returned HTTP "+response.status+". Scan paused.",response.status===429?429:502);
+    if(!response.ok)throw new UpstreamError("Public catalogue returned HTTP "+response.status+". Scan paused.",response.status===429?429:response.status===404?404:502);
     if(Number(response.headers.get("content-length")||0)>3500000)throw new UpstreamError("Public catalogue response too large.");
     const body=await response.text();
     if(body.length>3500000)throw new UpstreamError("Public catalogue response too large.");
@@ -120,12 +120,22 @@ export default async function(req:Request):Promise<Response>{
       return Response.json({ok:true,slugs:[...slugs],directories,guide});
     }
     if(body?.mode==="directory"&&typeof body.path==="string"&&DIR.test(body.path)){
-      const rows=parseDirectory(await read(body.path),body.path);
-      return Response.json({ok:true,rows});
+      try{
+        const rows=parseDirectory(await read(body.path),body.path);
+        return Response.json({ok:true,rows});
+      }catch(error){
+        if(error instanceof UpstreamError&&error.status===404)return Response.json({ok:true,rows:[],unavailable:true});
+        throw error;
+      }
     }
     if(body?.mode==="detail"&&typeof body.slug==="string"&&SLUG.test(body.slug)){
-      const row=parseDetail(await read("/channel/"+body.slug+"/"),body.slug);
-      return Response.json({ok:true,rows:[row]});
+      let html;
+      try{html=await read("/channel/"+body.slug+"/");}
+      catch(error){if(error instanceof UpstreamError&&error.status===404)return Response.json({ok:true,rows:[],unavailable:true});throw error;}
+      try{
+        const row=parseDetail(html,body.slug);
+        return Response.json({ok:true,rows:[row]});
+      }catch{return Response.json({ok:true,rows:[],unavailable:true});}
     }
     return Response.json({error:"Invalid catalogue scan request."},{status:400});
   }catch(error){
