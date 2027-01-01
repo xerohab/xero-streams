@@ -55,6 +55,10 @@
     "logo_url": {
       "type": "string",
       "maxLength": 600
+    },
+    "stream_type": {
+      "type": "string",
+      "maxLength": 20
     }
   },
   "required": [
