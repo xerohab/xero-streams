@@ -49,6 +49,20 @@ export function validLiveChannel(channel) {
 
 export const liveTitleIdentity = (channel) => String(channel.country)+"|"+String(channel.title).normalize("NFKC").trim().toLowerCase().replace(/\s+/g," ");
 
+export const liveDisplayKey=channel=>liveTitleIdentity(channel)+"|"+String(channel.category);
+// Preserve every stored feed; only group matching titles in the guide.
+export function groupLiveChannels(rows){
+  const groups=new Map(),seen=new Set();
+  for(const channel of rows){
+    if(!channel?.id||seen.has(channel.id)||!validLiveChannel(channel))continue;
+    seen.add(channel.id);
+    const key=liveDisplayKey(channel);
+    if(!groups.has(key))groups.set(key,{key,channel,feeds:[]});
+    groups.get(key).feeds.push(channel);
+  }
+  return [...groups.values()];
+}
+
 const attr = (source, name) => {
   const match = source.match(new RegExp("(?:^|\\s)" + name + "\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)')", "i"));
   return match?.[1] ?? match?.[2] ?? "";
