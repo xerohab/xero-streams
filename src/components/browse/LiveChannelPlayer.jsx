@@ -20,6 +20,9 @@ export default function LiveChannelPlayer({channel, feeds=[], onSelectFeed, onCl
         const ticket=await base44.functions.invoke("iptvPlaybackTicket",{source_id:channel.iptv_source_id});
         const source=ticket?.data?.url;
         if(!source)throw new Error(ticket?.data?.error||"Could not prepare this channel.");
+        const playbackUrl=new URL(source,window.location.origin);
+        if(playbackUrl.origin===window.location.origin)playbackUrl.pathname="/api/apps/"+import.meta.env.VITE_BASE44_APP_ID+"/functions/iptvPlayback";
+        const resolvedSource=playbackUrl.href;
         const url=new URL(source,window.location.origin).href;
         const isDash=url.toLowerCase().includes(".mpd");
         if(isDash){
