@@ -16,6 +16,7 @@ import Admin from '@/pages/Admin';
 import SeriesDetail from '@/pages/SeriesDetail';
 import MoviesBrowse from '@/pages/MoviesBrowse';
 import SeriesBrowse from '@/pages/SeriesBrowse';
+import LiveTV from '@/pages/LiveTV';
 import AnimeBrowse from '@/pages/AnimeBrowse';
 import Music from '@/pages/Music';
 import MusicReview from '@/pages/MusicReview';
@@ -45,7 +46,7 @@ function ProfileRouteGate(){
  const {user}=useAuth(),{activeProfile,loading}=useProfile()||{},location=useLocation();
  if(user&&loading)return <div className="fixed inset-0 bg-background" role="status" aria-label="Loading"><div className="h-0.5 w-full overflow-hidden bg-muted"><div className="h-full w-1/3 animate-pulse bg-primary"/></div></div>;
  if(user&&!activeProfile&&!["/privacy","/terms","/callback"].includes(location.pathname.toLowerCase()))return <Navigate to="/profiles" replace state={{from:location.pathname+location.search}}/>;
- if(activeProfile?.is_kids&&["/music","/music/review","/community","/admin","/leaks","/leaks/section","/cast","/books","/dashboard","/franchise","/donate"].includes(location.pathname.toLowerCase().replace(/\/+$/,"")))return <Navigate to="/" replace/>;
+ if(activeProfile?.is_kids&&["/live-tv","/music","/music/review","/community","/admin","/leaks","/leaks/section","/cast","/books","/dashboard","/franchise","/donate"].includes(location.pathname.toLowerCase().replace(/\/+$/,"")))return <Navigate to="/" replace/>;
  if(activeProfile?.is_kids&&location.pathname.toLowerCase().startsWith("/dl/"))return <Navigate to="/" replace/>;
  return <Outlet/>;
 }
@@ -106,6 +107,7 @@ const AuthenticatedApp = () => {
       <Route path="/series" element={<SeriesDetail />} />
       <Route path="/movies" element={<MoviesBrowse />} />
       <Route path="/tv-series" element={<SeriesBrowse />} />
+      <Route path="/live-tv" element={<LiveTV />} />
       <Route path="/anime" element={<AnimeBrowse />} />
       <Route path="/music" element={<Music />} />
       <Route path="/music/review" element={<MusicReview />} />
