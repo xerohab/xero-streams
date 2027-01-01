@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {parseTraceCountry,visitorCountry,eventStatus,eventChannel,westHamEvent,sportsChannelRank} from "../src/lib/liveSports.js";
 import {validLiveChannel} from "../src/lib/liveChannels.js";
-import {normalizeSportsEvent,fetchSportsSchedule} from "../base44/functions/liveSportsEvents/entry.ts";
+import {normalizeSportsEvent,fetchSportsSchedule,encodeScheduleChunks} from "../base44/functions/liveSportsEvents/entry.ts";
 const now=Date.now(),seconds=Math.floor(now/1000);
 const raw=(n=1,extra={})=>({sourceKind:"sports",category:"Sports",liveState:"upcoming",title:"West Ham vs. Team "+n,channelId:"ppv-"+n,countryCode:"INTL",sport:"Football",startsAt:seconds+600,endsAt:seconds+7200,feedCount:2,...extra});
 const page=(p,rows,total=2)=>new Response(JSON.stringify({success:true,source:"events",pager:{page:p,perPage:100,totalPages:total,hasMore:p<total},channels:rows}),{headers:{"content-type":"application/json"}});
@@ -31,6 +31,14 @@ test("schedule walks all pages, deduplicates, excludes expired and sorts live fi
 test("partial and redirect schedules are rejected instead of replacing good data",async()=>{
   await assert.rejects(fetchSportsSchedule(now,async()=>new Response(null,{status:302,headers:{location:"https://example.test/"}})));
   await assert.rejects(fetchSportsSchedule(now,async(url)=>url.searchParams.get("page")==="1"?page(1,[raw(1)]):page(2,[raw(2)],3)));
+});
+test("large schedule snapshot is split into bounded atomic fields",()=>{
+  const events=Array.from({length:110},(_,i)=>normalizeSportsEvent(raw(i+1),now));
+  const fields=encodeScheduleChunks(events);
+  assert.equal(Object.keys(fields).length,32);
+  assert.ok(Object.values(fields).every(s=>s.length<=2500));
+  assert.deepEqual(JSON.parse(Object.values(fields).join("")),events);
+  assert.throws(()=>encodeScheduleChunks([{title:"x".repeat(90000)}]));
 });
 test("recognized broadcasters have featured ordering without changing catalogue rows",()=>{
   assert.equal(sportsChannelRank({title:"Sky Sports Football"}),0);assert.equal(sportsChannelRank({title:"ESPN"}),1);assert.equal(sportsChannelRank({title:"Local Sports"}),2);
