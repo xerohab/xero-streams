@@ -19,7 +19,7 @@ const slugify=(title)=>(title.normalize("NFKD").replace(/[^\x00-\x7F]/g,"").repl
 
 function urls(xml){return Array.from(xml.matchAll(/<loc>\s*([^<]+?)\s*<\/loc>/g),m=>text(m[1]));}
 function publicPath(url){try{const u=new URL(url);return u.origin===ORIGIN&&!u.search&&!u.hash&&!u.username&&!u.password?u.pathname:null;}catch{return null;}}
-function validMeta(slug,title,cat,region){
+export function validMeta(slug,title,cat,region){
   const clean=typeof title==="string"?title.trim():"";
   if(!SLUG.test(slug)||!clean||clean.length>200||!CAT.has(cat)||!country(region))return null;
   const excluded=!["entertainment","sports","kids","business"].includes(cat)||STOP.test(clean);
