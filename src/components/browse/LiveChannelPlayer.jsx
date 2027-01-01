@@ -74,6 +74,7 @@ export default function LiveChannelPlayer({channel, feeds=[], onSelectFeed, onCl
           });
           player.attachMediaElement(video);
           player.load();
+          player.play().catch(()=>{});
         }
         if(!cancelled)setIptvStatus("Stream connected · Press play if playback does not start.");
         video.play().catch(()=>{});
