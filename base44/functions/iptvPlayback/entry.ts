@@ -64,9 +64,10 @@ export default async function(req: Request): Promise<Response> {
     if (isManifest) {
       let body = await upstream.text();
       if (body.length > 4000000) return new Response("Manifest too large", { status: 413 });
+      const manifestBase = upstream.url || target.href;
       const proxy = async value => {
         if (!value || value.startsWith("#")) return value;
-        const resolved = safeTarget(value, target.href);
+        const resolved = safeTarget(value, manifestBase);
         const expires = Date.now() + 10 * 60 * 1000;
         const signed = await sign(JSON.stringify({ url: resolved.href, exp: expires }), key);
         return new URL("/functions/iptvPlayback?t=" + encodeURIComponent(signed), incoming.origin).href;
@@ -89,7 +90,8 @@ export default async function(req: Request): Promise<Response> {
         }
         body = rewritten.join("\n");
       }
-      responseHeaders.set("Content-Type", target.pathname.endsWith(".mpd") ? "application/dash+xml" : "application/vnd.apple.mpegurl");
+      responseHeaders.set("Content-Length", String(new TextEncoder().encode(body).length));
+      responseHeaders.set("Content-Type", target.pathname.endsWith(".mpd") || type.includes("dash") ? "application/dash+xml" : "application/vnd.apple.mpegurl");
       return new Response(body, { status: 200, headers: responseHeaders });
     }
     return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
