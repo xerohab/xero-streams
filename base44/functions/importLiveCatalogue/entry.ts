@@ -65,19 +65,43 @@ export default async function(req: Request): Promise<Response> {
       return Response.json({error:"Supply a valid page and preview or import mode."}, {status:400});
     }
     const url = CATALOGUE + "?" + new URLSearchParams({country:"ALL", page:String(page), perPage:String(PER_PAGE)});
-    let response, data;
+    let response, data, stage = "fetch";
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12000);
     try {
-      response = await fetch(url, {headers:{Accept:"application/json"}, redirect:"error", signal:AbortSignal.timeout(12000)});
-      if (!response.ok) return Response.json({error:"Catalogue request returned HTTP " + response.status + ". Import paused; no records changed on this page.",
-        upstreamStatus:response.status}, {status:response.status === 429 ? 429 : 502});
+      response = await fetch(url, {headers:{Accept:"application/json"}, redirect:"error", signal:controller.signal});
+      if (!response.ok) {
+        console.warn("Live catalogue upstream HTTP", response.status, "page", page);
+        return Response.json({error:"Catalogue request returned HTTP " + response.status + ". Import paused; no records changed on this page.",
+          upstreamStatus:response.status, stage:"http"}, {status:response.status === 429 ? 429 : 502});
+      }
+      stage = "body";
       const length = Number(response.headers.get("content-length") || 0);
       if (length > 1500000) throw new Error("Oversized catalogue page");
       const content = await response.text();
       if (content.length > 1500000) throw new Error("Oversized catalogue page");
+      stage = "json";
       data = JSON.parse(content);
-    } catch {
-      return Response.json({error:"Could not retrieve a valid catalogue response. Import paused; retry later."}, {status:502});
-    }
+    } catch (error) {
+      const detail = String(error?.message || "");
+      let reason = "The catalogue could not be reached from the server.";
+      let code = "network";
+      if (controller.signal.aborted || error?.name === "TimeoutError" || error?.name === "AbortError") {
+        reason = "The catalogue request timed out."; code = "timeout";
+      } else if (stage === "json") {
+        reason = "The catalogue returned HTTP " + (response?.status || 200) + " but its response was not valid JSON."; code = "not_json";
+      } else if (/oversized/i.test(detail)) {
+        reason = "The catalogue page exceeded the safe response size."; code = "size";
+      } else if (/redirect/i.test(detail)) {
+        reason = "The catalogue redirected the request; the importer did not follow it."; code = "redirect";
+      } else if (/denied|blocked|not allowed|forbidden|unapproved|egress/i.test(detail)) {
+        reason = "The catalogue request was rejected by the server or network policy."; code = "denied";
+      } else if (stage === "body") {
+        reason = "The catalogue response could not be read."; code = "body";
+      }
+      console.warn("Live catalogue request failed", JSON.stringify({page, stage, code, http:response?.status || null, errorName:String(error?.name || "Error").slice(0,80)}));
+      return Response.json({error:reason+" Import paused; no records changed on this page.", stage, code}, {status:502});
+    } finally { clearTimeout(timeout); }
     let parsed;
     try { parsed = convert(data, page); }
     catch (e) { return Response.json({error:e.message}, {status:502}); }
