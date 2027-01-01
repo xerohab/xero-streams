@@ -13,7 +13,7 @@ function setup({role="admin",payload=pageOne,status=200,fetchFailure=false,start
     filter:async(query,options)=>{assert.equal(options.limit,100);return {items:data.filter(r=>query.provider_key.$in.includes(r.provider_key)),has_more:false}},
     bulkCreate:async(rows)=>{writes++;data.push(...rows.map(r=>({...r})));return rows},
   }}};
-  globalThis.fetch=async (url,options)=>{fetches++;requested.push(url);assert.equal(options.redirect,"error");assert.ok(options.signal);assert.ok(url.startsWith("https://api.framextv.app/api/live/channels?country=ALL&page="));if(fetchFailure)throw new Error("offline");return new Response(JSON.stringify(payload),{status,headers:{"Content-Type":"application/json"}});};
+  globalThis.fetch=async (url,options)=>{fetches++;requested.push(url);assert.equal(options.redirect,"manual");assert.ok(options.signal);assert.ok(url.startsWith("https://api.framextv.app/api/live/channels?country=ALL&page="));if(fetchFailure)throw new Error("offline");return new Response(JSON.stringify(payload),{status,headers:{"Content-Type":"application/json"}});};
   return {data,get writes(){return writes},get fetches(){return fetches},requested};
 }
 
@@ -63,3 +63,34 @@ test("catalogue failures report actionable stages without writing records",async
     assert.ok(data.error.includes("no records changed"));
   }
 });
+
+test("same-origin canonical redirect preserves query and permits only valid catalogue data",async()=>{
+  const env=setup();const calls=[];
+  globalThis.fetch=async(url,options)=>{
+    calls.push(url);assert.equal(options.redirect,"manual");
+    if(calls.length===1)return new Response(null,{status:308,headers:{Location:"/api/live/channels/?perPage=48&page=1&country=ALL"}});
+    return new Response(JSON.stringify(pageOne),{status:200,headers:{"Content-Type":"application/json"}});
+  };
+  const result=await (await handler(request("preview"))).json();
+  assert.equal(result.ok,true);assert.equal(result.newCount,45);assert.equal(env.writes,0);assert.equal(calls.length,2);
+  assert.equal(calls[1],"https://api.framextv.app/api/live/channels/?perPage=48&page=1&country=ALL");
+});
+test("redirects outside the catalogue, altered queries and loops stop before writes or further requests",async()=>{
+  for(const [location,code] of [
+    ["https://unrelated.example/api/live/channels?country=ALL&page=1&perPage=48","redirect_other_origin"],
+    ["https://framextv.app/api/live/channels?country=ALL&page=1&perPage=48","redirect_other_origin"],
+    ["http://api.framextv.app/api/live/channels?country=ALL&page=1&perPage=48","redirect_other_origin"],
+    ["/login?country=ALL&page=1&perPage=48","redirect_other_route"],
+    ["/cdn-cgi/challenge-platform?country=ALL&page=1&perPage=48","redirect_other_route"],
+    ["/api/live/channels/?country=ALL&page=99&perPage=48","redirect_query_changed"],
+    ["/api/live/channels?country=ALL&page=1&perPage=48&token=unexpected","redirect_query_changed"],
+    ["/api/live/channels?country=ALL&page=1&perPage=48","redirect_loop"],
+    [null,"redirect_no_location"]
+  ]){
+    const env=setup();let calls=0;
+    globalThis.fetch=async()=>{calls++;return new Response(null,{status:302,headers:location?{Location:location}:{}})};
+    const response=await handler(request("import")), data=await response.json();
+    assert.equal(response.status,502);assert.equal(data.code,code);assert.equal(calls,1);assert.equal(env.writes,0);
+  }
+});
+
