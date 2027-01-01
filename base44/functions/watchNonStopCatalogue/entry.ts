@@ -5,7 +5,7 @@ const SLUG=/^[a-z0-9][a-z0-9-]{0,144}$/;
 const DIR=/^\/tv\/([a-z0-9-]+)\/(?:(?:entertainment|sports|kids|business|music|gaming|cams)\/)?$/;
 const REGION={uk:"GB",saudi:"SA",uae:"AE",global:"INTL",latam:"INTL",africa:"INTL",mena:"INTL",asia:"INTL",gulf:"INTL",levant:"INTL",eu:"INTL"};
 const CAT=new Set(["entertainment","sports","kids","business","music","gaming","cams"]);
-const STOP=/\b(?:music|totalmusic|radio|karaoke|concerts?|lo[ -]?fi|gaming|webcams?|live cams|MTV|clubbing\s*TV|K-?pop|DJ sets?|FM radio|nursery rhymes?|lullab(?:y|ies)|baby shark|cocomelon|sing[ -]?along|songs?|e-?sports)\b|\b\d+Music\b/i;
+const STOP=/\b(?:music|totalmusic|radio|karaoke|concerts?|lo[ -]?fi|gaming|webcams?|live cams|MTV|clubbing\s*TV|K-?pop|DJ sets?|FM radio|nursery rhymes?|lullab(?:y|ies)|baby shark|cocomelon|sing[ -]?along|songs?|e-?sports|FM|IFM|NRJ|RFM|FIP|musica|musique|musik|muzik|musica|เพลง|音乐|音楽|뮤직|музыка)\b|\b\d+Music\b/i;
 const DELAY=650;
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const text=(value)=>String(value??"").replace(/<[^>]*>/g,"").replace(/&(?:amp|lt|gt|quot|apos|nbsp|middot|rsaquo|ndash|mdash|#\d+|#x[0-9a-f]+);/gi,(m)=>{
@@ -22,7 +22,7 @@ function publicPath(url){try{const u=new URL(url);return u.origin===ORIGIN&&!u.s
 export function validMeta(slug,title,cat,region){
   const clean=typeof title==="string"?title.trim():"";
   if(!SLUG.test(slug)||!clean||clean.length>200||!CAT.has(cat)||!country(region))return null;
-  const excluded=!["entertainment","sports","kids","business"].includes(cat)||STOP.test(clean);
+  const excluded=!["entertainment","sports","kids","business"].includes(cat)||STOP.test(clean.normalize("NFKD").replace(/\p{M}/gu,""));
   let category=cat==="sports"?"Sports":cat==="kids"?"Kids":cat==="business"?"News":"Entertainment";
   if(cat==="entertainment"){
     if(/\b(?:news|noticias|notizie|nachrichten|actualit[eé]s|journal|newsroom|news24|euronews|france\s*24|news\s*24)\b/i.test(clean))category="News";
