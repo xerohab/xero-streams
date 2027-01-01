@@ -62,6 +62,7 @@ export default function Home() {
             {showMovies&&<button type="button" aria-pressed={active === "movies"} onClick={() => setSelected("movies")}><Film size={19} /> Movies</button>}
             {showTv&&<button type="button" aria-pressed={active === "tv"} onClick={() => setSelected("tv")}><Tv size={19} /> TV Series</button>}
             <button type="button" aria-pressed={active==="anime"} onClick={()=>setSelected("anime")}><Sparkles size={19} aria-hidden="true" /> Anime</button>
+            {!activeProfile?.is_kids&&<button type="button" onClick={()=>navigate("/live-tv")}><Tv size={19} aria-hidden="true"/> Live TV</button>}
             {!activeProfile?.is_kids&&<button type="button" onClick={()=>navigate("/music")}><Music2 size={19} aria-hidden="true"/> Music</button>}
             {wrestlingRoot(catalog.franchises)&&<button type="button" onClick={()=>navigate("/franchise?id="+encodeURIComponent(wrestlingRoot(catalog.franchises).id))}><Trophy size={19} aria-hidden="true" /> Wrestling</button>}
           </div>}
