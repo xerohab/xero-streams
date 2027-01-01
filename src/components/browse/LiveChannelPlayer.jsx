@@ -1,7 +1,7 @@
 import React, {useEffect,useRef,useState} from "react";
 import { Tv, X, Loader2 } from "lucide-react";
 import Hls from "hls.js";
-import shaka from "shaka-player";
+
 import {base44} from "@/api/base44Client";
 import { liveCountry, validLiveChannel } from "@/lib/liveChannels";
 
@@ -23,6 +23,8 @@ export default function LiveChannelPlayer({channel, feeds=[], onSelectFeed, onCl
         const url=source.startsWith("/")?new URL(source,window.location.origin).href:source;
         const isDash=url.toLowerCase().includes(".mpd");
         if(isDash){
+          const shaka=window.shaka;
+          if(!shaka)throw new Error("DASH playback library is unavailable.");
           shaka.polyfill.installAll();
           const player=new shaka.Player(video);shakaRef.current=player;
           player.addEventListener("error",event=>{if(!cancelled)setIptvError(event.detail?.message||"Stream playback failed.");});
