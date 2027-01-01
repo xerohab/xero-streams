@@ -20,7 +20,7 @@ export default function LiveSportsHub({country,geoPending,onChooseChannel,onSele
   useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),30000);return()=>clearInterval(timer);},[]);
   const schedule=useQuery({queryKey:["live-sports-events"],queryFn:async()=>{const {data}=await base44.functions.invoke("liveSportsEvents",{});if(!Array.isArray(data?.events))throw Error("Invalid schedule");return data;},staleTime:45000,refetchInterval:60000,retry:1,refetchIntervalInBackground:false});
   const channels=useQuery({queryKey:["live-sports-highlighted",country],enabled:!geoPending,queryFn:async()=>{
-    const filter={is_active:true,category:"Sports",...(country?{country}:{})};
+    const filter={is_active:true,category:"Sports",...(country?{country:{$in:[country,"INTL"]}}:{})};
     const [regular,featured]=await Promise.all([
       base44.entities.LiveChannel.filter(filter,{sort:"title",limit:48}),
       base44.entities.LiveChannel.filter({...filter,title:{$regex:"sky sports|tnt sports|espn|beIN sports|sportsnet|eurosport|dazn|super.?sport|canal.? sport",$options:"i"}},{sort:"title",limit:75})
