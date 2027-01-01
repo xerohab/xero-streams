@@ -23,11 +23,31 @@ export function parseLiveUrl(value) {
   } catch { return null; }
 }
 
+// WatchNonstop provides public channel-detail and official player URLs, not media URLs.
+export function parseWatchNonStopUrl(value, country) {
+  try {
+    const url = new URL(String(value).trim());
+    if (url.origin !== "https://watchnonstop.com" || url.username || url.password || url.search || url.hash) return null;
+    const match = url.pathname.match(/^\/(?:embed|channel)\/([a-z0-9][a-z0-9-]{0,144})\/?$/);
+    if (!match || !/^(?:[A-Z]{2}|INTL)$/.test(country || "")) return null;
+    const slug = match[1];
+    return {country, provider_key:"watchnonstop:"+slug, provider:"watchnonstop", slug,
+      watch_url:"https://watchnonstop.com/channel/"+slug+"/", embed_url:"https://watchnonstop.com/embed/"+slug+"/"};
+  } catch { return null; }
+}
+
 export function validLiveChannel(channel) {
+  if (channel?.provider === "watchnonstop") {
+    const p = parseWatchNonStopUrl(channel.embed_url, channel.country), w = parseWatchNonStopUrl(channel.watch_url, channel.country);
+    return p && w && p.embed_url === w.embed_url && p.provider_key === channel.provider_key &&
+      p.embed_url === channel.embed_url && w.watch_url === channel.watch_url ? p : null;
+  }
   const p = parseLiveUrl(channel?.embed_url), w = parseLiveUrl(channel?.watch_url);
   return p && w && p.embed_url === w.embed_url && p.provider_key === channel.provider_key &&
     p.country === channel.country && channel.provider === "framextv" ? p : null;
 }
+
+export const liveTitleIdentity = (channel) => String(channel.country)+"|"+String(channel.title).normalize("NFKC").trim().toLowerCase().replace(/\s+/g," ");
 
 const attr = (source, name) => {
   const match = source.match(new RegExp("(?:^|\\s)" + name + "\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)')", "i"));
