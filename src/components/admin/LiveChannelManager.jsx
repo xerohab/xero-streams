@@ -10,7 +10,6 @@ import WatchNonStopCatalogueImport from "./WatchNonStopCatalogueImport";
 export default function LiveChannelManager(){
   const [raw,setRaw]=useState(""), [category,setCategory]=useState("Entertainment"), [status,setStatus]=useState(""), [busy,setBusy]=useState(false), [search,setSearch]=useState("");
   const [manifest,setManifest]=useState(null);
-  const [iptvPreview,setIptvPreview]=useState(null);
   const [iptvHost,setIptvHost]=useState("http://cf.strong1.top");
   const [iptvUser,setIptvUser]=useState("");
   const [iptvPass,setIptvPass]=useState("");
