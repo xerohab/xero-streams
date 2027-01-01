@@ -16,7 +16,6 @@ export default function LiveChannelPlayer({channel, feeds=[], onSelectFeed, onCl
     const load=async()=>{
       setIptvError("");setIptvStatus("Connecting to channel…");
       try{
-        await new Promise((resolve,reject)=>{if(window.shaka){resolve();return;}const script=document.createElement("script");script.src="https://cdnjs.cloudflare.com/ajax/libs/shaka-player/4.11.2/shaka-player.compiled.js";script.onload=resolve;script.onerror=()=>reject(new Error("DASH playback library failed to load."));document.head.appendChild(script);});
         const ticket=await base44.functions.invoke("iptvPlaybackTicket",{source_id:channel.iptv_source_id});
         const source=ticket?.data?.url;
         if(!source)throw new Error(ticket?.data?.error||"Could not prepare this channel.");
