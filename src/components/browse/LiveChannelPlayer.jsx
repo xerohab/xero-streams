@@ -66,7 +66,7 @@ export default function LiveChannelPlayer({channel, feeds=[], onSelectFeed, onCl
             throw new Error("This browser cannot play HLS streams.");
           }
         }else{
-          if(!mpegts.isSupported())throw new Error("This browser does not support MPEG-TS playback.");
+          if(!mpegts.isSupported() || !mpegts.getFeatureList().mseLivePlayback)throw new Error("This browser does not support MPEG-TS live playback.");
           const player=mpegts.createPlayer({type:"mpegts",isLive:true,url,hasAudio:true,hasVideo:true});
           mpegtsRef.current=player;
           player.on(mpegts.Events.ERROR,(type,detail)=>{
