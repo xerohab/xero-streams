@@ -38,7 +38,7 @@ export default function WatchNonStopCatalogueImport({busy,setBusy,onRefresh}){
     const snapshot={...state,seen:[...seen]};save(PROGRESS,snapshot);
     if(mounted.current)setProgress(snapshot);
   }
-  async function begin(fresh=false){
+  async function begin(fresh=false,fullRescan=false){
     if(busy||active.current)return;
     active.current=true;stop.current=false;setBusy(true);setRunning(true);setMessage("Checking the public catalogue…");
     let current=initial(),source=plan,seen=new Set();
@@ -48,6 +48,12 @@ export default function WatchNonStopCatalogueImport({busy,setBusy,onRefresh}){
         const data=await call({mode:"discover"});
         if(!Array.isArray(data.slugs)||!Array.isArray(data.directories)||!Array.isArray(data.guide))throw new Error("The catalogue plan is incomplete.");
         source={slugs:data.slugs,directories:data.directories,guide:data.guide};
+        // Resume the completed initial directory pass only when the upstream sitemap fingerprint matches.
+        if(!fullRescan&&Array.isArray(data.initialCoverage?.pending)){
+          const pending=new Set(data.initialCoverage.pending);
+          seen=new Set(source.slugs.filter(slug=>!pending.has(slug)));
+          current={...initial(),phase:"detail",seen:[...seen]};
+        }
         save(PLAN,source);save(PROGRESS,current);if(mounted.current){setPlan(source);setProgress(current);}
       }
       const allowed=new Set(source.slugs);
@@ -112,12 +118,13 @@ export default function WatchNonStopCatalogueImport({busy,setBusy,onRefresh}){
   return <section className="rounded-xl border border-border bg-card p-5 space-y-3">
     <div><h2 className="text-xl font-bold">WatchNonstop automatic catalogue</h2><p className="mt-1 text-sm text-muted-foreground">Scans the public sitemap, TV directory and any remaining channel pages. Adds only new channel identities, including checks against disabled records and other providers. Music, radio, gaming and webcams are excluded.</p></div>
     <div className="flex flex-wrap gap-2">
-      <Button disabled={busy} onClick={()=>begin(!plan||progress.done)}>{plan&&!progress.done?"Resume automatic scan":"Start automatic scan"}</Button>
+      <Button disabled={busy} onClick={()=>begin(!plan||progress.done,progress.done)}>{plan&&!progress.done?"Resume automatic scan":progress.done?"Start new scan":"Continue automatic scan"}</Button>
+      {!running&&<Button variant="outline" disabled={busy} onClick={()=>begin(true,true)}>Full catalogue rescan</Button>
       {running&&<Button variant="outline" onClick={()=>{stop.current=true;setMessage("Pausing after the current request…");}}>Pause</Button>}
       {plan&&!running&&<Button variant="outline" disabled={busy} onClick={()=>{remove(PLAN);remove(PROGRESS);setPlan(null);setProgress(initial());setMessage("Scan checkpoint cleared. All channel records are preserved.");}}>Reset scan checkpoint</Button>}
     </div>
-    {total>0&&<div className="space-y-2 rounded-lg border border-border p-3 text-sm"><div className="flex justify-between gap-2"><span className="font-semibold">{checked.toLocaleString()} of {total.toLocaleString()} catalogue listings checked</span><span>{percent}%</span></div><div className="h-2 overflow-hidden rounded-full bg-secondary"><div className="h-full bg-primary transition-all" style={{width:percent+"%"}}/></div><p>Added {progress.added.toLocaleString()} · Skipped existing {progress.skipped.toLocaleString()} · Excluded {progress.excluded.toLocaleString()} · Unavailable {progress.unavailable.toLocaleString()}</p></div>}
-    <p className="text-xs text-muted-foreground">Keep this tab open during the scan. Progress is saved on this browser. The last phase checks uncategorized pages slowly and may take several hours. Listings do not guarantee live playback.</p>
+    {total>0&&<div className="space-y-2 rounded-lg border border-border p-3 text-sm"><div className="flex justify-between gap-2"><span className="font-semibold">{checked.toLocaleString()} of {total.toLocaleString()} catalogue listings checked</span><span>{percent}%</span></div><div className="h-2 overflow-hidden rounded-full bg-secondary"><div className="h-full bg-primary transition-all" style={{width:percent+"%"}}/></div><p>Added this run {progress.added.toLocaleString()} · Skipped existing {progress.skipped.toLocaleString()} · Excluded {progress.excluded.toLocaleString()} · Unavailable {progress.unavailable.toLocaleString()}</p></div>}
+    <p className="text-xs text-muted-foreground">Keep this tab open during the scan. Progress is saved on this browser. Continue resumes the previous directory pass when the sitemap is unchanged; Full catalogue rescan starts from the beginning. Individual channel checks are paced to avoid overloading the provider. Listings do not guarantee live playback.</p>
     {message&&<p role="status" aria-live="polite" className="text-sm">{message}</p>}
   </section>;
 }
