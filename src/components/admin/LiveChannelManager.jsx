@@ -2,7 +2,7 @@ import React, {useMemo,useState} from "react";
 import {useInfiniteQuery, useQueryClient} from "@tanstack/react-query";
 import {base44} from "@/api/base44Client";
 import {Button} from "@/components/ui/button";
-import {FRAME_LIVE_DIRECTORY, LIVE_CATEGORIES, liveCountry, parseLiveImport} from "@/lib/liveChannels";
+import {FRAME_LIVE_DIRECTORY, LIVE_CATEGORIES, liveCountry, parseLiveImport, liveTitleIdentity} from "@/lib/liveChannels";
 import {parseLiveManifest} from "@/lib/liveManifest";
 import LiveCatalogueImport from "./LiveCatalogueImport";
 
@@ -20,11 +20,24 @@ export default function LiveChannelManager(){
     setBusy(true);setStatus("");
     try{
       let added=0,skipped=0;
+      // Include disabled records and all existing providers when checking new WatchNonstop titles.
+      const existingTitles=new Set();
+      if(imports.rows.some(r=>r.provider==="watchnonstop")){
+        let cursor, previous;
+        do {
+          const page=await base44.entities.LiveChannel.list({sort:"id",limit:500,cursor});
+          if(!Array.isArray(page.items))throw new Error("Unable to verify existing channels.");
+          page.items.forEach(row=>existingTitles.add(liveTitleIdentity(row)));
+          previous=cursor;cursor=page.has_more?page.next_cursor:undefined;
+          if(page.has_more&&(!cursor||cursor===previous))throw new Error("Existing catalogue pagination incomplete.");
+        }while(cursor);
+      }
       for(let offset=0;offset<imports.rows.length;offset+=100){
         const batch=imports.rows.slice(offset,offset+100),keys=batch.map(r=>r.provider_key);
         const old=await base44.entities.LiveChannel.filter({provider_key:{$in:keys}},{limit:100});
         const existing=new Set((old.items||[]).map(r=>r.provider_key));
-        const next=batch.filter(r=>!existing.has(r.provider_key));
+        const next=batch.filter(r=>!existing.has(r.provider_key)&&(r.provider!=="watchnonstop"||!existingTitles.has(liveTitleIdentity(r))));
+        next.forEach(r=>existingTitles.add(liveTitleIdentity(r)));
         if(next.length)await base44.entities.LiveChannel.bulkCreate(next);
         added+=next.length;skipped+=batch.length-next.length;
         setStatus("Processed "+(added+skipped)+" of "+imports.rows.length+" · Added "+added+" · Skipped "+skipped);
@@ -39,11 +52,11 @@ export default function LiveChannelManager(){
     try{await base44.entities.LiveChannel.update(channel.id,{is_active:!channel.is_active});await refresh();setStatus(channel.title+(channel.is_active?" disabled.":" enabled."));}
     catch(error){setStatus("Unable to update: "+(error.message||"Try again."));}finally{setBusy(false);}
   }
-  return <div className="space-y-6"><LiveCatalogueImport busy={busy} setBusy={setBusy} onRefresh={refresh}/><section className="rounded-xl border border-border bg-card p-5 space-y-3"><h2 className="text-xl font-bold">Live TV channel imports</h2><p className="text-sm text-muted-foreground">Copy official iframe snippets from <a className="text-primary underline" href={FRAME_LIVE_DIRECTORY} target="_blank" rel="noopener noreferrer">FrameXTV’s directory</a> or paste its public channel-detail URLs. Paste up to 100 channels, or upload an official JSON/CSV catalogue of up to 15,000 channels. Existing channels are never overwritten.</p>
-    <label className="block text-sm font-semibold" htmlFor="live-manifest">Bulk catalogue file (JSON or CSV)</label><input id="live-manifest" type="file" accept=".json,.csv,application/json,text/csv" disabled={busy} onChange={e=>{const file=e.target.files?.[0];e.target.value="";loadManifest(file);}} className="block w-full text-sm text-muted-foreground"/><p className="text-xs text-muted-foreground">Required fields: title, url (or embed_url/watch_url); optional category. JSON accepts an array or a channels array.</p>{manifest&&<div className="flex items-center justify-between gap-2 text-sm"><span>{manifest.name}</span><button type="button" disabled={busy} onClick={()=>setManifest(null)} className="text-primary">Clear file</button></div>}
+  return <div className="space-y-6"><LiveCatalogueImport busy={busy} setBusy={setBusy} onRefresh={refresh}/><section className="rounded-xl border border-border bg-card p-5 space-y-3"><h2 className="text-xl font-bold">Live TV channel imports</h2><p className="text-sm text-muted-foreground">Copy official iframe snippets from <a className="text-primary underline" href={FRAME_LIVE_DIRECTORY} target="_blank" rel="noopener noreferrer">FrameXTV’s directory</a> or paste its public channel-detail URLs. Paste up to 100 channels, or upload an official FrameXTV or WatchNonstop JSON/CSV catalogue of up to 15,000 channels. Existing channels are never overwritten.</p>
+    <label className="block text-sm font-semibold" htmlFor="live-manifest">Bulk catalogue file (JSON or CSV)</label><input id="live-manifest" type="file" accept=".json,.csv,application/json,text/csv" disabled={busy} onChange={e=>{const file=e.target.files?.[0];e.target.value="";loadManifest(file);}} className="block w-full text-sm text-muted-foreground"/><p className="text-xs text-muted-foreground">Required fields: title, url (or embed_url/watch_url); optional category. WatchNonstop also requires country (two-letter code or INTL). JSON accepts an array or a channels array.</p>{manifest&&<div className="flex items-center justify-between gap-2 text-sm"><span>{manifest.name}</span><button type="button" disabled={busy} onClick={()=>setManifest(null)} className="text-primary">Clear file</button></div>}
     <label className="block text-sm font-semibold" htmlFor="live-category">Category for this batch</label><select id="live-category" value={category} disabled={busy||!!manifest} onChange={e=>setCategory(e.target.value)} className="xero-filter-select">{LIVE_CATEGORIES.map(c=><option key={c}>{c}</option>)}</select>
     <label htmlFor="live-paste" className="block text-sm font-semibold">Iframe snippets or Title | URL (one per line)</label><textarea id="live-paste" className="min-h-36 w-full rounded-lg border border-border bg-background p-3 font-mono text-sm" value={raw} disabled={busy||!!manifest} onChange={e=>setRaw(e.target.value)} placeholder="Paste official FrameXTV iframe code or channel URLs"/>
-    {(manifest||raw.trim())&&<div className="space-y-2 text-sm"><p>{imports.rows.length} valid unique channels{imports.duplicates?" · "+imports.duplicates+" duplicates":""}{imports.excluded?" · "+imports.excluded+" excluded music entries":""}</p>{imports.errors.length>0&&<ul className="text-destructive">{imports.errors.slice(0,8).map(e=><li key={e}>{e}</li>)}</ul>}{imports.rows.length>0&&<div className="max-h-28 overflow-auto rounded border border-border p-2">{imports.rows.slice(0,30).map(c=><p key={c.provider_key}>{c.title} · {liveCountry(c.country)}</p>)}</div>}</div>}
+    {(manifest||raw.trim())&&<div className="space-y-2 text-sm"><p>{imports.rows.length} valid unique channels{imports.duplicates?" · "+imports.duplicates+" duplicates":""}{imports.excluded?" · "+imports.excluded+" excluded entries":""}</p>{imports.errors.length>0&&<ul className="text-destructive">{imports.errors.slice(0,8).map(e=><li key={e}>{e}</li>)}</ul>}{imports.rows.length>0&&<div className="max-h-28 overflow-auto rounded border border-border p-2">{imports.rows.slice(0,30).map(c=><p key={c.provider_key}>{c.title} · {liveCountry(c.country)}</p>)}</div>}</div>}
     <Button disabled={busy||!imports.rows.length||imports.errors.length>0} onClick={addChannels}>{busy?"Working…":"Import channels"}</Button>{status&&<p role="status" className="text-sm">{status}</p>}</section>
     <section className="rounded-xl border border-border bg-card p-5 space-y-3"><h2 className="text-xl font-bold">Manage channels</h2><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Filter loaded channels…" aria-label="Filter loaded channels" className="w-full rounded-lg border border-border bg-background p-2 text-sm"/>
       {records.isPending?<p className="text-muted-foreground">Loading…</p>:records.isError?<p role="alert">Unable to load channels. <button onClick={()=>records.refetch()} className="text-primary">Retry</button></p>:all.filter(c=>c.title.toLowerCase().includes(search.toLowerCase())).map(c=><div key={c.id} className="flex flex-wrap items-center gap-3 border-b border-border py-3"><div className="flex-1 min-w-32"><p className="font-semibold">{c.title}</p><p className="text-xs text-muted-foreground">{liveCountry(c.country)} · {c.category} · {c.is_active?"Enabled":"Disabled"}</p></div><Button variant="outline" size="sm" disabled={busy} onClick={()=>toggle(c)}>{c.is_active?"Disable":"Enable"}</Button></div>)}
