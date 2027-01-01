@@ -21,7 +21,7 @@ export function normalizeSportsEvent(row: any, now = Date.now()) {
   const title = typeof row.title === 'string' ? row.title.trim() : '';
   const sport = typeof row.sport === 'string' ? row.sport.trim() : '';
   // West Ham-specific fixtures/channels were retired; keep the sports hub generic.
-  if (/\\bwest[\\s-]*ham\\b/i.test(title) || /\\bwest[\\s-]*ham\\b/i.test(sport)) return null;
+  if (/\bwest[\s-]*ham\b/i.test(title) || /\bwest[\s-]*ham\b/i.test(sport)) return null;
   const channelId = row.channelId, country = row.countryCode;
   const startsAt = row.startsAt, endsAt = row.endsAt;
   if (!title || title.length > 200 || !sport || sport.length > 60 || typeof channelId !== 'string' || !/^[a-zA-Z0-9_-]{1,120}$/.test(channelId) || typeof country !== 'string' || !/^(?:[A-Z]{2}|INTL)$/.test(country)) return null;
@@ -69,7 +69,7 @@ function readSnapshot(row:any) {
   try {
     const events=JSON.parse(CHUNK_FIELDS.map(field=>row?.[field]||'').join('') || '[]');
     if (!Array.isArray(events) || !Number.isFinite(Date.parse(row?.fetched_at))) return null;
-    const filtered = events.filter((event:any) => !/\\bwest[\\s-]*ham\\b/i.test(String(event?.title || "")) && !/\\bwest[\\s-]*ham\\b/i.test(String(event?.sport || "")));
+    const filtered = events.filter((event:any) => !/\bwest[\s-]*ham\b/i.test(String(event?.title || "")) && !/\bwest[\s-]*ham\b/i.test(String(event?.sport || "")));
     return {updatedAt:row.fetched_at,events:filtered};
   } catch { return null; }
 }
