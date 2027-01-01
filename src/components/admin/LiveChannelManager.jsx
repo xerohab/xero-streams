@@ -16,11 +16,32 @@ export default function LiveChannelManager(){
     if(busy)return;
     setBusy(true);setStatus("");setIptvPreview(null);
     try{
-      const response=await base44.functions.invoke("previewIptvPlaylist",{});
+      const response=await base44.functions.invoke("iptvCatalogue",{action:"list"});
       if(!response?.data?.ok)throw new Error(response?.data?.error||"Playlist preview failed.");
       setIptvPreview(response.data);
       setStatus("Playlist loaded successfully. Review the channel matches below.");
     }catch(error){setStatus("IPTV preview failed: "+(error.message||"Provider request failed."));}
+    finally{setBusy(false);}
+  }
+  async function importIptv(){
+    if(busy||!iptvPreview?.channels?.length)return;
+    setBusy(true);setStatus("");
+    try{
+      const rows=iptvPreview.channels.map(c=>({title:c.title,provider:"iptv",provider_key:c.provider_key,country:c.country||"INTL",category:c.category,watch_url:"https://iptv.xerostreams.invalid/player",embed_url:"https://iptv.xerostreams.invalid/player",is_active:true,iptv_source_id:c.iptv_source_id,logo_url:c.logo||""}));
+      const existingKeys=new Set();let cursor,previous;
+      do{
+        const page=await base44.entities.LiveChannel.list({sort:"id",limit:500,cursor});
+        if(!Array.isArray(page.items))throw new Error("Unable to verify existing channels.");
+        page.items.forEach(row=>existingKeys.add(row.provider_key));
+        previous=cursor;cursor=page.has_more?page.next_cursor:undefined;
+        if(page.has_more&&(!cursor||cursor===previous))throw new Error("Existing catalogue pagination incomplete.");
+      }while(cursor);
+      const next=rows.filter(row=>!existingKeys.has(row.provider_key));
+      let added=0;
+      for(let offset=0;offset<next.length;offset+=100){await base44.entities.LiveChannel.bulkCreate(next.slice(offset,offset+100));added+=Math.min(100,next.length-offset);setStatus("Imported "+added+" of "+next.length+" channels…");}
+      setStatus("IPTV import finished · Added "+added+" new channels · Preserved "+(rows.length-next.length)+" existing IPTV records.");
+      await refresh();
+    }catch(error){setStatus("IPTV import paused: "+(error.message||"Try again."));await refresh();}
     finally{setBusy(false);}
   }
   const records=useInfiniteQuery({queryKey:["admin-live-channels"],initialPageParam:undefined,queryFn:({pageParam})=>base44.entities.LiveChannel.list({sort:"title",limit:100,cursor:pageParam}),getNextPageParam:p=>p.has_more?p.next_cursor:undefined});
